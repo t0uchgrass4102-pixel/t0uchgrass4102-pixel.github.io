@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Xies Next — ReCloak preview</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: #0b0e14; color: #e6eaf2; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; touch-action: manipulation; }
+  .hidden { display: none !important; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 14px 60px; }
+  .topline { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 16px 0 12px; }
+  .brand { font-size: 1.05rem; font-weight: 800; letter-spacing: .02em; }
+  .brand span { font-size: .7rem; font-weight: 600; color: #7c8aa5; margin-left: 6px; }
+  .tools { display: flex; gap: 6px; flex-wrap: wrap; }
+  .btn { appearance: none; border: 1px solid #2a3650; border-radius: 999px; background: #172131; color: #dbe3f2; padding: 7px 11px; font-size: .76rem; font-weight: 650; }
+  .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .btn.warn { background: #2a1d1d; border-color: #5b2f2f; color: #fca5a5; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:active:not(:disabled) { transform: scale(.97); }
+
+  /* teacher-view preview */
+  .browser { border-radius: 16px; overflow: hidden; border: 1px solid #263248; box-shadow: 0 18px 50px rgba(0, 0, 0, .45); background: #fff; }
+  .tabrow { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0; background: #dfe3ea; }
+  .mocktab { display: flex; align-items: center; gap: 8px; max-width: 70%; padding: 8px 12px; border-radius: 10px 10px 0 0; background: #fff; color: #202124; font-size: .78rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .badge { display: inline-grid; place-items: center; flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; background: #2563eb; color: #fff; font-size: .6rem; font-weight: 800; overflow: hidden; }
+  .newtab { color: #5f6368; font-size: 1.05rem; line-height: 1; padding: 0 4px 6px; }
+  .addrrow { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: #fff; border-bottom: 1px solid #e4e7ec; }
+  .nav { border: 0; background: transparent; color: #5f6368; font-size: .95rem; width: 24px; height: 28px; border-radius: 50%; }
+  .addr { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: #f1f3f4; color: #202124; font-size: .8rem; overflow: hidden; }
+  .addr span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .lockicon { font-size: .66rem; }
+  .pillet { flex: 0 0 auto; font-size: .62rem; font-weight: 700; color: #166534; background: #dcfce7; border-radius: 999px; padding: 4px 8px; }
+  .stage { background: #f8fafc; color: #1f2937; padding: 26px 22px 30px; min-height: 190px; }
+  .stagepage { max-width: 560px; margin: 0 auto; }
+  .stagepage h2 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 700; }
+  .stagepage p { margin: 0 0 16px; color: #5b6472; font-size: .82rem; line-height: 1.5; }
+  .skel { height: 12px; border-radius: 999px; background: #e5e9f0; margin: 10px 0; }
+  .skel.w60 { width: 60%; } .skel.w85 { width: 85%; } .skel.w40 { width: 40%; }
+  .caption { margin: 8px 2px 0; color: #6b7a93; font-size: .68rem; }
+
+  .banner { margin-top: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid #5b4a1f; background: #2a2416; color: #fde68a; font-size: .78rem; line-height: 1.45; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 14px; }
+  .card { padding: 14px; border-radius: 18px; border: 1px solid #223048; background: #111826; }
+  .card.locked { opacity: .55; }
+  .card h3 { margin: 0 0 4px; font-size: .96rem; }
+  .card .sub { color: #7c8aa5; font-size: .74rem; line-height: 1.45; margin: 0 0 12px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .preset { appearance: none; border: 1px solid #2b3750; border-radius: 999px; background: #172131; color: #b9c6dc; padding: 6px 10px; font-size: .72rem; font-weight: 650; }
+  .preset.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; min-width: 0; flex: 1; }
+  .field label { font-size: .68rem; font-weight: 650; color: #8b99b0; }
+  .field input, .field select { width: 100%; height: 38px; border-radius: 10px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 10px; font-size: .82rem; outline: none; }
+  .field input:focus, .field select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
+  .field input[type="color"] { padding: 3px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > .btn { flex: 1 1 auto; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: #cbd5e1; flex: 1 1 150px; }
+  .check input { width: 16px; height: 16px; accent-color: #2563eb; }
+  .note { margin: 10px 0 0; color: #6b7a93; font-size: .7rem; line-height: 1.45; }
+  .note.warn { color: #fca5a5; }
+  .mini { margin: 8px 0 0; color: #7c8aa5; font-size: .72rem; }
+
+  /* looper overlay */
+  .looper { position: fixed; inset: 0; z-index: 90; background: #000; overflow: hidden; }
+  .loopchrome { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: #dfe3ea; }
+  .looper .tabrow { padding: 8px 10px 0; }
+  .loopmedia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 1; }
+  .looper .loopchrome { box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
+  .looper .loopchrome .mocktab { max-width: 60%; }
+  .exitloop { position: absolute; right: 14px; bottom: 14px; z-index: 4; appearance: none; border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; background: rgba(10, 14, 22, .55); color: #fff; padding: 7px 11px; font-size: .72rem; font-weight: 600; opacity: .35; }
+  .exitloop:hover, .exitloop:focus { opacity: 1; }
+
+  /* lock */
+  .lock { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: radial-gradient(700px 420px at 50% 0%, #1c2740, #0b0e14 70%); }
+  .lockcard { width: min(100%, 400px); padding: 24px 20px; border-radius: 22px; border: 1px solid #2a3650; background: #121925; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); text-align: center; }
+  .locklogo { width: 46px; height: 46px; margin: 0 auto 10px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(135deg, #60a5fa, #a78bfa); color: #fff; font-weight: 800; font-size: 1.2rem; }
+  .lockcard h1 { margin: 0 0 4px; font-size: 1.3rem; }
+  .lockcard > p { margin: 0 0 16px; color: #8b99b0; font-size: .8rem; line-height: 1.45; }
+  .lockform { display: flex; gap: 8px; }
+  .lockform input { flex: 1; min-width: 0; height: 42px; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 12px; outline: none; }
+  .lockform input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
+  .lockform button { appearance: none; border: 0; border-radius: 12px; height: 42px; padding: 0 14px; background: #2563eb; color: #fff; font-weight: 700; font-size: .82rem; }
+
+  /* modal + dev */
+  .modal { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px; background: rgba(5, 8, 14, .74); }
+  .modalcard { width: min(100%, 380px); padding: 18px; border-radius: 20px; border: 1px solid #2a3650; background: #121925; }
+  .modalcard h3 { margin: 0 0 4px; font-size: 1rem; }
+  .modalcard p { margin: 0 0 12px; color: #8b99b0; font-size: .78rem; line-height: 1.45; }
+  .dev { grid-column: 1 / -1; }
+  .devcode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; letter-spacing: .14em; font-weight: 700; color: #bfdbfe; padding: 10px 12px; border-radius: 12px; background: #0c121d; border: 1px solid #223048; text-align: center; margin: 4px 0 4px; }
+  .coderow, .personrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #1a2434; font-size: .76rem; }
+  .coderow code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86rem; color: #e6eaf2; letter-spacing: .08em; }
+  .coderow span, .personrow span { color: #93a0b8; flex: 1; min-width: 120px; }
+  .tinybtn { appearance: none; border: 1px solid #2a3650; border-radius: 999px; background: #172131; color: #bfdbfe; padding: 5px 9px; font-size: .68rem; font-weight: 650; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 99; padding: 9px 14px; border-radius: 999px; background: #162132; border: 1px solid #2f4160; color: #dbe3f2; font-size: .78rem; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .toast.show { opacity: 1; }
+  footer { margin-top: 16px; color: #6b7a93; font-size: .7rem; line-height: 1.5; }
+  @media (max-width: 420px) {
+    .pillet { display: none; }
+    .stage { padding: 18px 14px 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="lock" id="lock">
+  <div class="lockcard">
+    <div class="locklogo">X</div>
+    <h1>Xies Next</h1>
+    <p>ReCloak preview · kept separate from Xies v27 for now</p>
+    <form class="lockform" id="lockForm">
+      <input id="codeInput" placeholder="Activation code or email" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit">Unlock</button>
+    </form>
+    <p class="note" id="lockMsg">Enter today's code. Codes change every day at midnight.</p>
+    <p class="note">Developer? The secret number on its own opens Developer tools.</p>
+  </div>
+</div>
+
+<div class="wrap hidden" id="app">
+  <header class="topline">
+    <div class="brand">Xies <span>Next · ReCloak preview</span></div>
+    <div class="tools">
+      <button class="btn" id="studioJump" type="button">Re-cloak</button>
+      <button class="btn" id="loopJump" type="button">Looper</button>
+      <button class="btn" id="devBtn" type="button">Developer</button>
+      <button class="btn warn" id="lockBtn" type="button">Lock device</button>
+    </div>
+  </header>
+
+  <div class="banner hidden" id="tierBanner"></div>
+
+  <section class="browser" aria-label="Teacher view preview">
+    <div class="tabrow">
+      <div class="mocktab"><span class="badge" id="fakeBadge">C</span><span id="fakeTitle">ClassLink</span></div>
+      <span class="newtab">+</span>
+    </div>
+    <div class="addrrow">
+      <span class="nav">←</span><span class="nav">→</span><span class="nav">↻</span>
+      <div class="addr"><span class="lockicon">🔒</span><span id="fakeUrl">https://launchpad.classlink.com/</span></div>
+      <span class="pillet" id="allPill">Every site cloaked</span>
+    </div>
+    <div class="stage">
+      <div class="stagepage">
+        <h2 id="stageTitle">ClassLink</h2>
+        <p id="stageSub">Teacher view preview — the address bar, tab name and icon can show this while the page you are on stays the same.</p>
+        <div class="skel w60"></div>
+        <div class="skel w85"></div>
+        <div class="skel w40"></div>
+      </div>
+    </div>
+  </section>
+  <p class="caption">This bar is the preview of what a teacher sees. In the full update it would cloak every site you open.</p>
+
+  <div class="grid">
+    <section class="card" id="studioCard">
+      <h3>Re-cloak</h3>
+      <p class="sub">Change the displayed URL, tab name and logo only. You stay on the page you are actually on.</p>
+      <div class="presets" id="presets">
+        <button class="preset active" type="button" data-preset="classlink">ClassLink</button>
+        <button class="preset" type="button" data-preset="forms">Google Forms</button>
+        <button class="preset" type="button" data-preset="ixl">IXL</button>
+        <button class="preset" type="button" data-preset="edpuzzle">Edpuzzle</button>
+        <button class="preset" type="button" data-preset="blooket">Blooket</button>
+        <button class="preset" type="button" data-preset="gimkit">Gimkit</button>
+        <button class="preset" type="button" data-preset="kahoot">Kahoot</button>
+        <button class="preset" type="button" data-preset="classroom">Classroom</button>
+        <button class="preset" type="button" data-preset="custom">Custom</button>
+      </div>
+      <div class="field"><label for="cUrl">Displayed URL</label><input id="cUrl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label for="cTitle">Tab name</label><input id="cTitle" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="row">
+        <div class="field"><label for="cLogo">Logo text</label><input id="cLogo" type="text" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="field"><label for="cColor">Logo colour</label><input id="cColor" type="color"></div>
+      </div>
+      <div class="row">
+        <label class="check"><input id="cAll" type="checkbox" checked> Cloak every site I open</label>
+        <button class="btn primary" id="cApply" type="button">Apply cloak</button>
+      </div>
+      <p class="note">Saved on this device. Changing the cloak never changes the app you are in.</p>
+    </section>
+
+    <section class="card" id="loopCard">
+      <h3>Looper cover screen</h3>
+      <p class="sub">Record or upload the work you are supposed to be doing, then loop it behind the cloaked address bar.</p>
+      <div class="row">
+        <button class="btn" id="recBtn" type="button">Record 30s</button>
+        <button class="btn" id="uploadBtn" type="button">Upload video or picture</button>
+        <input type="file" id="loopFile" accept="video/*,image/*" hidden>
+      </div>
+      <p class="note" id="loopNote">No clip saved yet. Record your screen for up to 30 seconds, or upload a clip or picture.</p>
+      <div class="row">
+        <button class="btn primary" id="loopStart" type="button">Start looper</button>
+        <button class="btn" id="loopClear" type="button">Clear saved clip</button>
+      </div>
+      <p class="note">Start the looper, then press Esc (or double-tap) to come back. While it plays, it covers the whole screen and repeats the clip behind the fake browser bar.</p>
+    </section>
+
+    <section class="card" id="accessCard">
+      <h3>Your access</h3>
+      <p class="sub" id="accessSub">Not unlocked yet.</p>
+      <p class="note" id="accessDetails"></p>
+      <p class="note">Code endings: A = everything until stopped · B = everything for 7 days · C = everything for 24 hours · D = AI only until stopped.</p>
+      <div class="row">
+        <button class="btn warn" id="lockNow" type="button">Lock this device</button>
+      </div>
+    </section>
+
+    <section class="card dev hidden" id="devPanel">
+      <div class="row" style="justify-content:space-between">
+        <h3>Developer tools</h3>
+        <button class="btn" id="devLock" type="button">Lock developer tools</button>
+      </div>
+      <p class="sub">Only the owner code opens this panel. Today's secret number changes at midnight.</p>
+      <div class="devcode" id="todayNumber">------</div>
+      <p class="note" id="todayDate"></p>
+      <div id="codeRows"></div>
+      <p class="note">Email access (saved on this device in the preview):</p>
+      <div class="row">
+        <div class="field"><label for="personEmail">Email</label><input id="personEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="field"><label for="personTier">Access</label><select id="personTier"><option value="A">A · Everything, until stopped</option><option value="B">B · Everything, 7 days</option><option value="C">C · Everything, 24 hours</option><option value="D">D · AI only, until stopped</option></select></div>
+        <div class="field"><label for="personDays">Extra days (0 = use tier)</label><input id="personDays" type="number" min="0" max="365" value="0"></div>
+      </div>
+      <div class="row"><button class="btn primary" id="personAdd" type="button">Add person</button></div>
+      <div id="peopleList" style="margin-top:8px"></div>
+      <p class="note" id="devNote">The full update will share email access through a real server. In this preview it stays on this device.</p>
+    </section>
+  </div>
+
+  <footer>
+    This is a standalone preview kept apart from the main Xies v27, which is saved in <code>save/v27</code>. Nothing here changes the main Xies yet. School-safe, no outside redirects.
+  </footer>
+</div>
+
+<div class="looper hidden" id="looper">
+  <div class="loopchrome">
+    <div class="tabrow">
+      <div class="mocktab"><span class="badge" id="loopBadge">C</span><span id="loopTitle">ClassLink</span></div>
+      <span class="newtab">+</span>
+    </div>
+    <div class="addrrow">
+      <span class="nav">←</span><span class="nav">→</span><span class="nav">↻</span>
+      <div class="addr"><span class="lockicon">🔒</span><span id="loopUrl">https://launchpad.classlink.com/</span></div>
+      <span class="pillet" id="loopPill">Every site cloaked</span>
+    </div>
+  </div>
+  <video class="loopmedia hidden" id="loopVideo" muted loop playsinline></video>
+  <img class="loopmedia hidden" id="loopImg" alt="">
+  <button class="exitloop" id="exitLoop" type="button">Exit cover (Esc)</button>
+</div>
+
+<div class="modal hidden" id="devGate">
+  <div class="modalcard">
+    <h3>Developer tools</h3>
+    <p>Enter today's owner code to open Developer tools.</p>
+    <form id="devGateForm">
+      <div class="field"><label for="devCode">Owner code</label><input id="devCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="row"><button class="btn primary" type="submit">Open</button><button class="btn" id="devCancel" type="button">Cancel</button></div>
+    </form>
+    <p class="note warn" id="devGateMsg"></p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  var DAY_MS = 86400000;
+  var SEED = 'XIES-FREEMILK-RECLOAK-2026';
+  var KEYS = {
+    cloak: 'xies_next_cloak',
+    access: 'xies_next_access',
+    people: 'xies_next_people',
+    dev: 'xies_next_dev'
+  };
+  var TIERS = {
+    A: { label: 'Everything · until stopped', days: 0, all: true },
+    B: { label: 'Everything · 7 days', days: 7, all: true },
+    C: { label: 'Everything · 24 hours', days: 1, all: true },
+    D: { label: 'AI only · until stopped', days: 0, all: false }
+  };
+  var PRESETS = {
+    classlink: { title: 'ClassLink', url: 'https://launchpad.classlink.com/', logo: 'C', color: '#2563eb' },
+    forms: { title: 'Google Forms', url: 'https://docs.google.com/forms/u/0/', logo: 'F', color: '#673ab7' },
+    ixl: { title: 'IXL | Math, Language Arts, Science, Social Studies, and Spanish', url: 'https://www.ixl.com/', logo: 'IXL', color: '#0aa3a3' },
+    edpuzzle: { title: 'Edpuzzle', url: 'https://edpuzzle.com/', logo: 'E', color: '#f59e0b' },
+    blooket: { title: 'Blooket', url: 'https://www.blooket.com/', logo: 'B', color: '#06b6d4' },
+    gimkit: { title: 'Gimkit', url: 'https://www.gimkit.com/', logo: 'G', color: '#8b5cf6' },
+    kahoot: { title: 'Kahoot!', url: 'https://kahoot.it/', logo: 'K', color: '#7c3aed' },
+    classroom: { title: 'Classes', url: 'https://classroom.google.com/', logo: 'C', color: '#0f9d58' },
+    custom: null
+  };
+  var DEFAULT_CLOAK = { title: PRESETS.classlink.title, url: PRESETS.classlink.url, logo: PRESETS.classlink.logo, color: PRESETS.classlink.color, all: true };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function readJson(key, fallback) {
+    try { var raw = JSON.parse(localStorage.getItem(key) || 'null'); return raw == null ? fallback : raw; } catch (e) { return fallback; }
+  }
+  function writeJson(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+  var toastTimer = null;
+  function toast(text) {
+    var el = $('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function copyText(text) {
+    var done = function () { toast('Copied: ' + text); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        document.execCommand('copy'); document.body.removeChild(ta); done();
+      } catch (e) { toast(text); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+    else fallback();
+  }
+
+  // ---------- daily codes ----------
+  function dayStr(d) {
+    var x = d || new Date();
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  }
+  function hash32(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function dailyNumber(d) {
+    return String(100000 + (hash32(SEED + '|' + dayStr(d)) % 900000));
+  }
+  function checkCode(raw) {
+    var s = String(raw || '').trim().toUpperCase();
+    if (!s) return null;
+    var num = dailyNumber();
+    if (s === num || s === num + 'A') return { owner: true, tier: 'A' };
+    var m = s.match(/^(\d{6})([A-D])$/);
+    if (!m || m[1] !== num) return null;
+    return { owner: m[2] === 'A', tier: m[2] };
+  }
+
+  // ---------- access ----------
+  var access = readJson(KEYS.access, null);
+  var devUnlocked = false;
+  try { devUnlocked = sessionStorage.getItem(KEYS.dev) === '1'; } catch (e) {}
+
+  function getAccess() {
+    if (!access) return null;
+    if (access.expiresAt && Date.now() >= access.expiresAt) {
+      access = null;
+      try { localStorage.removeItem(KEYS.access); } catch (e) {}
+      return null;
+    }
+    return access;
+  }
+  function grantAccess(tier, source, label, expiresAt) {
+    var t = TIERS[tier] ? tier : 'D';
+    var exp = expiresAt || 0;
+    if (!exp && TIERS[t].days) exp = Date.now() + TIERS[t].days * DAY_MS;
+    access = { tier: t, source: source, label: label || '', at: Date.now(), expiresAt: exp };
+    writeJson(KEYS.access, access);
+    applyAccess();
+  }
+  function readPeople() {
+    var list = readJson(KEYS.people, []);
+    if (!Array.isArray(list)) list = [];
+    return list.filter(function (p) { return p && p.email && TIERS[p.tier]; });
+  }
+  function savePeople(list) { writeJson(KEYS.people, list); }
+  function leftText(expiresAt) {
+    if (!expiresAt) return 'until stopped';
+    var ms = expiresAt - Date.now();
+    if (ms <= 0) return 'expired';
+    var days = Math.floor(ms / DAY_MS);
+    var hours = Math.ceil((ms % DAY_MS) / 3600000);
+    return days > 0 ? (days + ' day' + (days === 1 ? '' : 's') + ' left') : (Math.max(1, hours) + ' hour' + (Math.max(1, hours) === 1 ? '' : 's') + ' left');
+  }
+  function applyAccess() {
+    var a = getAccess();
+    var app = $('app');
+    var lock = $('lock');
+    if (!a) {
+      app.classList.add('hidden');
+      lock.classList.remove('hidden');
+      $('codeInput').value = '';
+      $('codeInput').focus();
+      return;
+    }
+    lock.classList.add('hidden');
+    app.classList.remove('hidden');
+    var t = TIERS[a.tier];
+    var all = !!t.all;
+    $('tierBanner').classList.toggle('hidden', all);
+    if (!all) $('tierBanner').textContent = 'Code ' + a.tier + ' gives AI access only. Xies AI and FreeMilk AI are unlocked; Re-cloak and Looper are locked.';
+    var cards = [$('studioCard'), $('loopCard')];
+    cards.forEach(function (card) {
+      card.classList.toggle('locked', !all);
+      Array.prototype.forEach.call(card.querySelectorAll('button, input'), function (el) { el.disabled = !all; });
+    });
+    var modeText = a.source === 'owner' ? 'Owner' : (a.source === 'email' ? 'Email sign-in' : 'Activation code');
+    $('accessSub').textContent = a.tier + ' · ' + t.label;
+    $('accessDetails').textContent = modeText + (a.label ? ' (' + a.label + ')' : '') + ' · ' + leftText(a.expiresAt) + ' · Changes every day at midnight.';
+  }
+  function unlock(raw) {
+    var val = String(raw || '').trim();
+    if (!val) return;
+    var code = checkCode(val);
+    if (code) {
+      if (code.owner) {
+        devUnlocked = true;
+        try { sessionStorage.setItem(KEYS.dev, '1'); } catch (e) {}
+      }
+      grantAccess(code.tier, code.owner ? 'owner' : 'code', code.owner ? 'Owner code' : (code.tier + ' code'), 0);
+      if (code.owner) { $('devPanel').classList.remove('hidden'); renderDev(); $('devBtn').scrollIntoView({ block: 'nearest' }); }
+      return;
+    }
+    var email = val.toLowerCase();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      var people = readPeople();
+      var person = people.filter(function (p) { return String(p.email).toLowerCase() === email; })[0];
+      if (person && (!person.expiresAt || Date.now() < person.expiresAt)) {
+        grantAccess(person.tier, 'email', person.email, person.expiresAt || 0);
+        return;
+      }
+    }
+    $('lockMsg').textContent = "That code or email isn't valid today. Codes change at midnight.";
+  }
+
+  $('lockForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    unlock($('codeInput').value);
+  });
+  $('lockNow').addEventListener('click', function () {
+    access = null;
+    try { localStorage.removeItem(KEYS.access); } catch (e) {}
+    applyAccess();
+    $('lockMsg').textContent = 'Locked. Enter a code or email to unlock again.';
+  });
+  $('lockBtn').addEventListener('click', function () { $('lockNow').click(); });
+
+  // ---------- re-cloak ----------
+  var cloak = readJson(KEYS.cloak, DEFAULT_CLOAK);
+  cloak = {
+    title: String(cloak.title || DEFAULT_CLOAK.title).slice(0, 80),
+    url: String(cloak.url || DEFAULT_CLOAK.url).slice(0, 300),
+    logo: String(cloak.logo || DEFAULT_CLOAK.logo).replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'X',
+    color: /^#[0-9a-fA-F]{6}$/.test(cloak.color || '') ? cloak.color : DEFAULT_CLOAK.color,
+    all: cloak.all !== false
+  };
+
+  function applyCloak(save) {
+    var title = cloak.title || 'New Tab';
+    var url = cloak.url || 'https://';
+    var logo = cloak.logo || 'X';
+    var color = cloak.color || '#2563eb';
+    [['fakeBadge', 'fakeTitle', 'fakeUrl', 'stageTitle'], ['loopBadge', 'loopTitle', 'loopUrl', 'stageTitle']].forEach(function (ids, i) {
+      $(ids[0]).textContent = logo;
+      $(ids[0]).style.background = color;
+      $(ids[1]).textContent = title;
+      $(ids[2]).textContent = url;
+      if (i === 1) $('loopTitle').textContent = title;
+    });
+    $('allPill').textContent = cloak.all ? 'Every site cloaked' : 'This tab only';
+    $('loopPill').textContent = cloak.all ? 'Every site cloaked' : 'This tab only';
+    $('stageTitle').textContent = title;
+    $('fakeBadge').style.fontSize = logo.length > 1 ? '.46rem' : '.6rem';
+    $('loopBadge').style.fontSize = logo.length > 1 ? '.46rem' : '.6rem';
+    document.title = title;
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="' + color + '"/><text x="32" y="' + (logo.length > 1 ? 40 : 43) + '" text-anchor="middle" font-family="Arial,sans-serif" font-size="' + (logo.length > 1 ? 24 : 34) + '" font-weight="700" fill="#fff">' + logo + '</text></svg>';
+    $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(svg);
+    if (save !== false) writeJson(KEYS.cloak, cloak);
+  }
+  function syncCloakInputs() {
+    $('cUrl').value = cloak.url;
+    $('cTitle').value = cloak.title;
+    $('cLogo').value = cloak.logo;
+    $('cColor').value = cloak.color;
+    $('cAll').checked = cloak.all !== false;
+  }
+  function readCloakInputs() {
+    cloak.url = $('cUrl').value.trim().slice(0, 300);
+    cloak.title = $('cTitle').value.trim().slice(0, 80) || 'New Tab';
+    cloak.logo = ($('cLogo').value.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'X');
+    cloak.color = /^#[0-9a-fA-F]{6}$/.test($('cColor').value) ? $('cColor').value : '#2563eb';
+    cloak.all = $('cAll').checked;
+    $('cLogo').value = cloak.logo;
+    applyCloak(true);
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#presets .preset'), function (btn) {
+    btn.addEventListener('click', function () {
+      var key = btn.getAttribute('data-preset');
+      Array.prototype.forEach.call(document.querySelectorAll('#presets .preset'), function (b) { b.classList.toggle('active', b === btn); });
+      if (PRESETS[key]) {
+        cloak.title = PRESETS[key].title;
+        cloak.url = PRESETS[key].url;
+        cloak.logo = PRESETS[key].logo;
+        cloak.color = PRESETS[key].color;
+        syncCloakInputs();
+        applyCloak(true);
+      } else {
+        $('cTitle').focus();
+      }
+    });
+  });
+  ['cUrl', 'cTitle', 'cLogo', 'cColor'].forEach(function (id) {
+    $(id).addEventListener('input', readCloakInputs);
+  });
+  $('cAll').addEventListener('change', readCloakInputs);
+  $('cApply').addEventListener('click', function () { readCloakInputs(); toast('Cloak applied: ' + cloak.title); });
+  $('studioJump').addEventListener('click', function () { $('studioCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  $('loopJump').addEventListener('click', function () { $('loopCard').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+
+  // ---------- looper ----------
+  var loopBlob = null;
+  var loopUrl = '';
+  var recStream = null;
+  var recorder = null;
+  var recChunks = [];
+  var recTimer = null;
+  var recSeconds = 0;
+
+  function openLoopDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('no db')); return; }
+      var req = indexedDB.open('xies_next_db', 1);
+      req.onupgradeneeded = function () {
+        try { req.result.createObjectStore('loops'); } catch (e) {}
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error || new Error('db error')); };
+    });
+  }
+  function saveLoopDb(blob) {
+    return openLoopDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('loops', 'readwrite');
+        tx.objectStore('loops').put(blob, 'loop');
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
+  function loadLoopDb() {
+    return openLoopDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction('loops', 'readonly');
+        var r = tx.objectStore('loops').get('loop');
+        r.onsuccess = function () { resolve(r.result || null); };
+        r.onerror = function () { reject(r.error); };
+      });
+    });
+  }
+  function clearLoopDb() {
+    return openLoopDb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction('loops', 'readwrite');
+        tx.objectStore('loops').delete('loop');
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { resolve(); };
+      });
+    });
+  }
+  function loopLabel() {
+    if (!loopBlob) return 'No clip saved yet. Record your screen for up to 30 seconds, or upload a clip or picture.';
+    var kind = /^video\//.test(loopBlob.type || '') ? 'Video' : 'Picture';
+    var size = loopBlob.size > 1048576 ? (loopBlob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(loopBlob.size / 1024)) + ' KB';
+    return kind + ' saved on this device (' + size + '). Start the looper to play it on repeat.';
+  }
+  function refreshLoopUi() {
+    $('loopNote').textContent = loopLabel();
+    $('loopStart').disabled = !loopBlob;
+    $('loopClear').disabled = !loopBlob;
+    $('recBtn').textContent = recorder && recorder.state === 'recording' ? 'Stop recording (' + recSeconds + 's)' : 'Record 30s';
+  }
+  function rememberLoop(blob, message) {
+    loopBlob = blob;
+    refreshLoopUi();
+    saveLoopDb(blob).then(function () { if (message) toast(message); }).catch(function () { if (message) toast(message); });
+  }
+  function stopRecStream() {
+    if (recStream) {
+      try { recStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      recStream = null;
+    }
+  }
+  function stopRecording() {
+    if (recTimer) { clearInterval(recTimer); recTimer = null; }
+    try { if (recorder && recorder.state === 'recording') recorder.stop(); } catch (e) {}
+  }
+  function toggleRecording() {
+    if (recorder && recorder.state === 'recording') { stopRecording(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) {
+      $('loopNote').textContent = 'Recording is not available here. Upload a clip or picture instead.';
+      return;
+    }
+    navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }).then(function (stream) {
+      recStream = stream;
+      var types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      var type = '';
+      for (var i = 0; i < types.length; i++) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { type = types[i]; break; }
+      }
+      recorder = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      recChunks = [];
+      recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+      recorder.onstop = function () {
+        var blob = new Blob(recChunks, { type: recorder.mimeType || 'video/webm' });
+        stopRecStream();
+        recorder = null;
+        recSeconds = 0;
+        if (blob.size) rememberLoop(blob, 'Saved the recording. Start the looper to play it.');
+        refreshLoopUi();
+      };
+      try {
+        stream.getVideoTracks()[0].addEventListener('ended', function () { if (recorder && recorder.state === 'recording') stopRecording(); });
+      } catch (e) {}
+      recorder.start();
+      recSeconds = 30;
+      refreshLoopUi();
+      $('loopNote').textContent = 'Recording for up to 30 seconds. Choose the tab you want to loop when your browser asks.';
+      recTimer = setInterval(function () {
+        recSeconds--;
+        if (recSeconds <= 0) { stopRecording(); } else { refreshLoopUi(); }
+      }, 1000);
+    }).catch(function () {
+      stopRecStream();
+      $('loopNote').textContent = 'Recording was cancelled or blocked. You can upload a clip or picture instead.';
+    });
+  }
+  $('recBtn').addEventListener('click', toggleRecording);
+  $('uploadBtn').addEventListener('click', function () { $('loopFile').click(); });
+  $('loopFile').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    if (!/^(video|image)\//.test(file.type || '')) {
+      $('loopNote').textContent = 'Pick a video or picture file.';
+      return;
+    }
+    rememberLoop(file, 'Saved ' + (file.type.indexOf('video/') === 0 ? 'the video' : 'the picture') + '. Start the looper to play it.');
+  });
+  function stopLooper() {
+    $('looper').classList.add('hidden');
+    try { $('loopVideo').pause(); } catch (e) {}
+  }
+  function startLooper() {
+    if (!loopBlob) { $('loopNote').textContent = 'Record or upload a clip first.'; return; }
+    applyCloak(false);
+    if (loopUrl) { try { URL.revokeObjectURL(loopUrl); } catch (e) {} }
+    loopUrl = URL.createObjectURL(loopBlob);
+    var isVid = /^video\//.test(loopBlob.type || '');
+    var video = $('loopVideo');
+    var img = $('loopImg');
+    video.classList.toggle('hidden', !isVid);
+    img.classList.toggle('hidden', isVid);
+    if (isVid) {
+      video.src = loopUrl;
+      video.loop = true;
+      video.muted = true;
+      try { video.currentTime = 0; video.play().catch(function () {}); } catch (e) {}
+    } else {
+      img.src = loopUrl;
+    }
+    $('looper').classList.remove('hidden');
+  }
+  $('loopStart').addEventListener('click', startLooper);
+  $('exitLoop').addEventListener('click', stopLooper);
+  $('looper').addEventListener('dblclick', stopLooper);
+  $('loopClear').addEventListener('click', function () {
+    loopBlob = null;
+    clearLoopDb();
+    refreshLoopUi();
+    $('loopNote').textContent = 'Saved clip cleared.';
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (!$('looper').classList.contains('hidden')) { stopLooper(); return; }
+      if (!$('devGate').classList.contains('hidden')) { $('devGate').classList.add('hidden'); }
+    }
+  });
+  loadLoopDb().then(function (blob) { if (blob) loopBlob = blob; refreshLoopUi(); }).catch(function () { refreshLoopUi(); });
+
+  // ---------- developer tools ----------
+  function renderDev() {
+    var num = dailyNumber();
+    $('todayNumber').textContent = num;
+    $('todayDate').textContent = 'Today is ' + dayStr() + ' · resets every day at midnight. Only the owner and FreeMilk AI know this number.';
+    var rows = $('codeRows');
+    rows.textContent = '';
+    ['A', 'B', 'C', 'D'].forEach(function (letter) {
+      var code = num + letter;
+      var row = document.createElement('div');
+      row.className = 'coderow';
+      var c = document.createElement('code');
+      c.textContent = code;
+      var s = document.createElement('span');
+      s.textContent = letter + ' — ' + TIERS[letter].label;
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tinybtn';
+      b.textContent = 'Copy';
+      b.addEventListener('click', function () { copyText(code); });
+      row.appendChild(c); row.appendChild(s); row.appendChild(b);
+      rows.appendChild(row);
+    });
+    renderPeople();
+  }
+  function renderPeople() {
+    var list = $('peopleList');
+    list.textContent = '';
+    var people = readPeople();
+    if (!people.length) {
+      var empty = document.createElement('p');
+      empty.className = 'note';
+      empty.textContent = 'No email access added on this device yet.';
+      list.appendChild(empty);
+      return;
+    }
+    people.forEach(function (p, i) {
+      var row = document.createElement('div');
+      row.className = 'personrow';
+      var email = document.createElement('span');
+      email.textContent = p.email;
+      var info = document.createElement('span');
+      info.textContent = p.tier + ' · ' + leftText(p.expiresAt || 0);
+      var stop = document.createElement('button');
+      stop.type = 'button';
+      stop.className = 'tinybtn';
+      stop.textContent = 'Stop';
+      stop.addEventListener('click', function () {
+        var next = readPeople();
+        next.splice(i, 1);
+        savePeople(next);
+        renderPeople();
+        toast('Removed ' + p.email);
+      });
+      row.appendChild(email); row.appendChild(info); row.appendChild(stop);
+      list.appendChild(row);
+    });
+  }
+  $('personAdd').addEventListener('click', function () {
+    var email = $('personEmail').value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('devNote').textContent = 'Type a full email address first.'; return; }
+    var tier = $('personTier').value;
+    var days = Math.max(0, parseInt($('personDays').value, 10) || 0);
+    var list = readPeople();
+    if (list.some(function (p) { return String(p.email).toLowerCase() === email; })) {
+      $('devNote').textContent = 'That email is already on the list. Stop it first to change it.';
+      return;
+    }
+    list.unshift({ email: email, tier: TIERS[tier] ? tier : 'A', expiresAt: days ? Date.now() + days * DAY_MS : 0, at: Date.now() });
+    savePeople(list);
+    $('personEmail').value = '';
+    $('personDays').value = '0';
+    renderPeople();
+    $('devNote').textContent = 'Added ' + email + ' with ' + (TIERS[tier] ? tier : 'A') + ' access. On this device it unlocks when they enter their email.';
+    toast('Email access added');
+  });
+  function openDev() {
+    if (!devUnlocked) {
+      $('devGate').classList.remove('hidden');
+      $('devCode').value = '';
+      $('devGateMsg').textContent = '';
+      $('devCode').focus();
+      return;
+    }
+    $('devPanel').classList.remove('hidden');
+    renderDev();
+    $('devPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('devBtn').addEventListener('click', openDev);
+  $('devGateForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var val = String($('devCode').value || '').trim().toUpperCase();
+    var num = dailyNumber();
+    if (val === num || val === num + 'A') {
+      devUnlocked = true;
+      try { sessionStorage.setItem(KEYS.dev, '1'); } catch (e2) {}
+      $('devGate').classList.add('hidden');
+      grantAccess('A', 'owner', 'Owner code', 0);
+      $('devPanel').classList.remove('hidden');
+      renderDev();
+      $('devPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast('Developer tools unlocked');
+    } else {
+      $('devGateMsg').textContent = "That owner code isn't valid today.";
+    }
+  });
+  $('devCancel').addEventListener('click', function () { $('devGate').classList.add('hidden'); });
+  $('devLock').addEventListener('click', function () {
+    devUnlocked = false;
+    try { sessionStorage.removeItem(KEYS.dev); } catch (e) {}
+    $('devPanel').classList.add('hidden');
+    toast('Developer tools locked');
+  });
+
+  // ---------- start ----------
+  syncCloakInputs();
+  applyCloak(false);
+  refreshLoopUi();
+  if (devUnlocked) { $('devPanel').classList.remove('hidden'); renderDev(); }
+  applyAccess();
+})();
+</script>
+</body>
+</html>
