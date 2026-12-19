@@ -718,6 +718,48 @@
     };
   }
 
+  function youtubeEmbedUrl(yt) {
+    const params = new URLSearchParams();
+    params.set('rel', '0');
+    params.set('playsinline', '1');
+    if (yt.start) params.set('start', yt.start);
+    if (yt.id) {
+      if (yt.list) params.set('list', yt.list);
+      return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
+    }
+    params.set('list', yt.list);
+    params.set('listType', 'playlist');
+    return 'https://www.youtube-nocookie.com/embed/videoseries?' + params.toString();
+  }
+
+  function resetFrame(tab) {
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('src');
+    frame.removeAttribute('allow');
+    frame.removeAttribute('allowfullscreen');
+    frame.removeAttribute('referrerpolicy');
+    frame.allowFullscreen = false;
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.srcdoc = LOADING_DOC;
+  }
+
+  function ensureSandboxFrame(tab) {
+    if (!tab.frame.hasAttribute('sandbox')) resetFrame(tab);
+  }
+
+  function loadYouTube(tab, yt) {
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('sandbox');
+    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+    frame.setAttribute('allowfullscreen', '');
+    frame.allowFullscreen = true;
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.src = youtubeEmbedUrl(yt);
+  }
+
   function youtubeDoc(yt, originalUrl) {
     const params = new URLSearchParams();
     params.set('rel', '0');
@@ -996,16 +1038,17 @@
     const yt = parseYouTube(url);
     if (yt) {
       tab.loading = false;
-      tab.title = yt.id ? 'YouTube' : 'YouTube playlist';
+      tab.title = 'YouTube';
       tab.rawHtml = null;
       tab.pageUrl = url;
-      tab.frame.srcdoc = youtubeDoc(yt, url);
+      loadYouTube(tab, yt);
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
       return;
     }
 
+    ensureSandboxFrame(tab);
     fetchViaProxy(url).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       tab.title = extractTitle(html, url);
@@ -1119,7 +1162,7 @@
     tab.rawHtml = null;
     tab.pageUrl = '';
     tab.title = 'New tab';
-    tab.frame.srcdoc = LOADING_DOC;
+    resetFrame(tab);
     renderTabs();
     syncChrome();
     startEl.classList.add('active');
