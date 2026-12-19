@@ -81,10 +81,11 @@
   .locklogo { width: 46px; height: 46px; margin: 0 auto 10px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(135deg, #60a5fa, #a78bfa); color: #fff; font-weight: 800; font-size: 1.2rem; }
   .lockcard h1 { margin: 0 0 4px; font-size: 1.3rem; }
   .lockcard > p { margin: 0 0 16px; color: #8b99b0; font-size: .8rem; line-height: 1.45; }
-  .lockform { display: flex; gap: 8px; }
-  .lockform input { flex: 1; min-width: 0; height: 42px; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 12px; outline: none; }
+  .lockform { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .lockform .field { margin-bottom: 0; }
+  .lockform input { width: 100%; height: 42px; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 12px; outline: none; }
   .lockform input:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
-  .lockform button { appearance: none; border: 0; border-radius: 12px; height: 42px; padding: 0 14px; background: #2563eb; color: #fff; font-weight: 700; font-size: .82rem; }
+  .lockform button { appearance: none; border: 0; border-radius: 12px; width: 100%; height: 42px; padding: 0 14px; background: #2563eb; color: #fff; font-weight: 700; font-size: .82rem; }
 
   /* modal + dev */
   .modal { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 18px; background: rgba(5, 8, 14, .74); }
@@ -114,11 +115,18 @@
     <h1>Xies Next</h1>
     <p>ReCloak preview · kept separate from Xies v27 for now</p>
     <form class="lockform" id="lockForm">
-      <input id="codeInput" placeholder="Activation code or email" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <button type="submit">Unlock</button>
+      <div class="field">
+        <label for="joinEmail">Your email</label>
+        <input id="joinEmail" type="email" placeholder="name@school.org" autocomplete="email" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="codeInput">Activation code (owner emails can skip this)</label>
+        <input id="codeInput" type="text" placeholder="Today's code, if the owner gave you one" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <button type="submit">Join Xies Next</button>
     </form>
-    <p class="note" id="lockMsg">Enter today's code. Codes change every day at midnight.</p>
-    <p class="note">Developer? The secret number on its own opens Developer tools.</p>
+    <p class="note" id="lockMsg">Enter your email to join. Owner emails open everything and Developer tools; other people need today's activation code.</p>
+    <p class="note">Codes change every day at midnight. The owner's secret number also opens Developer tools.</p>
   </div>
 </div>
 
@@ -219,6 +227,7 @@
       <p class="sub">Only the owner code opens this panel. Today's secret number changes at midnight.</p>
       <div class="devcode" id="todayNumber">------</div>
       <p class="note" id="todayDate"></p>
+      <p class="note" id="ownerList"></p>
       <div id="codeRows"></div>
       <p class="note">Email access (saved on this device in the preview):</p>
       <div class="row">
@@ -257,9 +266,9 @@
 <div class="modal hidden" id="devGate">
   <div class="modalcard">
     <h3>Developer tools</h3>
-    <p>Enter today's owner code to open Developer tools.</p>
+    <p>Enter an owner email to open Developer tools.</p>
     <form id="devGateForm">
-      <div class="field"><label for="devCode">Owner code</label><input id="devCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="field"><label for="devCode">Owner email (or owner secret number)</label><input id="devCode" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
       <div class="row"><button class="btn primary" type="submit">Open</button><button class="btn" id="devCancel" type="button">Cancel</button></div>
     </form>
     <p class="note warn" id="devGateMsg"></p>
@@ -277,8 +286,18 @@
     cloak: 'xies_next_cloak',
     access: 'xies_next_access',
     people: 'xies_next_people',
-    dev: 'xies_next_dev'
+    dev: 'xies_next_dev',
+    email: 'xies_next_email'
   };
+  // Owner emails given to FreeMilk AI. Only these emails open Developer tools.
+  // Gmail ignores dots, so both spellings of the owner Gmail are listed.
+  var OWNER_EMAILS = [
+    'mymythosss@gmail.com',
+    'rb386401@princetonisd.net',
+    'sj320624@princetonisd.net',
+    't0uchgrass4102@gmail.com',
+    't0uchgrass.4102@gmail.com'
+  ];
   var TIERS = {
     A: { label: 'Everything · until stopped', days: 0, all: true },
     B: { label: 'Everything · 7 days', days: 7, all: true },
@@ -345,16 +364,29 @@
     var s = String(raw || '').trim().toUpperCase();
     if (!s) return null;
     var num = dailyNumber();
-    if (s === num || s === num + 'A') return { owner: true, tier: 'A' };
+    if (s === num) return { owner: true, tier: 'A' };
     var m = s.match(/^(\d{6})([A-D])$/);
     if (!m || m[1] !== num) return null;
-    return { owner: m[2] === 'A', tier: m[2] };
+    return { owner: false, tier: m[2] };
   }
 
   // ---------- access ----------
   var access = readJson(KEYS.access, null);
   var devUnlocked = false;
   try { devUnlocked = sessionStorage.getItem(KEYS.dev) === '1'; } catch (e) {}
+
+  function ownerEmails() {
+    return OWNER_EMAILS.map(function (e) { return String(e || '').trim().toLowerCase(); }).filter(Boolean);
+  }
+  function isOwnerEmail(email) {
+    return ownerEmails().indexOf(String(email || '').trim().toLowerCase()) !== -1;
+  }
+  function currentEmail() {
+    try { return String(localStorage.getItem(KEYS.email) || '').trim().toLowerCase(); } catch (e) { return ''; }
+  }
+  function saveEmail(email) {
+    try { localStorage.setItem(KEYS.email, String(email || '').trim().toLowerCase()); } catch (e) {}
+  }
 
   function getAccess() {
     if (!access) return null;
@@ -398,12 +430,18 @@
       $('devPanel').classList.add('hidden');
       app.classList.add('hidden');
       lock.classList.remove('hidden');
+      $('joinEmail').value = currentEmail();
       $('codeInput').value = '';
-      $('codeInput').focus();
+      $('joinEmail').focus();
       return;
     }
     lock.classList.add('hidden');
     app.classList.remove('hidden');
+    if (a.source !== 'owner' && !isOwnerEmail(currentEmail())) {
+      devUnlocked = false;
+      try { sessionStorage.removeItem(KEYS.dev); } catch (e) {}
+    }
+    $('devBtn').classList.toggle('hidden', !(devUnlocked || isOwnerEmail(currentEmail())));
     if (devUnlocked) {
       $('devPanel').classList.remove('hidden');
       renderDev();
@@ -421,42 +459,66 @@
     });
     var modeText = a.source === 'owner' ? 'Owner' : (a.source === 'email' ? 'Email sign-in' : 'Activation code');
     $('accessSub').textContent = a.tier + ' · ' + t.label;
-    $('accessDetails').textContent = modeText + (a.label ? ' (' + a.label + ')' : '') + ' · ' + leftText(a.expiresAt) + ' · Changes every day at midnight.';
+    $('accessDetails').textContent = modeText + (a.label ? ' (' + a.label + ')' : '') + ' · Signed in as ' + (currentEmail() || 'this device') + ' · ' + leftText(a.expiresAt) + '.';
   }
-  function unlock(raw) {
-    var val = String(raw || '').trim();
-    if (!val) return;
-    var code = checkCode(val);
-    if (code) {
-      if (code.owner) {
-        devUnlocked = true;
-        try { sessionStorage.setItem(KEYS.dev, '1'); } catch (e) {}
-      }
-      grantAccess(code.tier, code.owner ? 'owner' : 'code', code.owner ? 'Owner code' : (code.tier + ' code'), 0);
-      if (code.owner) { $('devPanel').classList.remove('hidden'); renderDev(); $('devBtn').scrollIntoView({ block: 'nearest' }); }
+  function openOwner(email, label) {
+    if (email) saveEmail(email);
+    devUnlocked = true;
+    try { sessionStorage.setItem(KEYS.dev, '1'); } catch (e) {}
+    grantAccess('A', 'owner', label || '', 0);
+    if (!$('devPanel').classList.contains('hidden')) {
+      renderDev();
+      $('devPanel').scrollIntoView({ block: 'nearest' });
+    }
+  }
+  function join() {
+    var email = $('joinEmail').value.trim().toLowerCase();
+    var codeText = $('codeInput').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      $('lockMsg').textContent = 'Enter your email first to join.';
+      $('joinEmail').focus();
       return;
     }
-    var email = val.toLowerCase();
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      var people = readPeople();
-      var person = people.filter(function (p) { return String(p.email).toLowerCase() === email; })[0];
-      if (person && (!person.expiresAt || Date.now() < person.expiresAt)) {
-        grantAccess(person.tier, 'email', person.email, person.expiresAt || 0);
+    saveEmail(email);
+    if (isOwnerEmail(email)) {
+      openOwner(email, '');
+      return;
+    }
+    var people = readPeople();
+    var person = people.filter(function (p) { return String(p.email).toLowerCase() === email; })[0];
+    if (person && (!person.expiresAt || Date.now() < person.expiresAt)) {
+      grantAccess(person.tier, 'email', '', person.expiresAt || 0);
+      return;
+    }
+    if (codeText) {
+      var code = checkCode(codeText);
+      if (!code) {
+        $('lockMsg').textContent = "That code isn't valid today. Codes change at midnight.";
+        $('codeInput').focus();
         return;
       }
+      if (code.owner) {
+        $('codeInput').value = '';
+        openOwner(email, 'Owner secret number');
+        return;
+      }
+      grantAccess(code.tier, 'code', code.tier + ' code', 0);
+      $('codeInput').value = '';
+      return;
     }
-    $('lockMsg').textContent = "That code or email isn't valid today. Codes change at midnight.";
+    $('lockMsg').textContent = "Enter today's activation code to join, or ask the owner to add your email.";
+    $('codeInput').focus();
   }
 
   $('lockForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    unlock($('codeInput').value);
+    join();
   });
   $('lockNow').addEventListener('click', function () {
     access = null;
     try { localStorage.removeItem(KEYS.access); } catch (e) {}
     applyAccess();
-    $('lockMsg').textContent = 'Locked. Enter a code or email to unlock again.';
+    $('lockMsg').textContent = 'Locked. Enter your email and code to join again.';
   });
   $('lockBtn').addEventListener('click', function () { $('lockNow').click(); });
 
@@ -707,6 +769,7 @@
     var num = dailyNumber();
     $('todayNumber').textContent = num;
     $('todayDate').textContent = 'Today is ' + dayStr() + ' · resets every day at midnight. Only the owner and FreeMilk AI know this number.';
+    $('ownerList').textContent = 'Owner emails: ' + (ownerEmails().join(', ') || 'none set yet') + '.';
     var rows = $('codeRows');
     rows.textContent = '';
     ['A', 'B', 'C', 'D'].forEach(function (letter) {
@@ -793,19 +856,20 @@
   $('devBtn').addEventListener('click', openDev);
   $('devGateForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var val = String($('devCode').value || '').trim().toUpperCase();
-    var num = dailyNumber();
-    if (val === num || val === num + 'A') {
-      devUnlocked = true;
-      try { sessionStorage.setItem(KEYS.dev, '1'); } catch (e2) {}
+    var raw = String($('devCode').value || '').trim();
+    var email = raw.toLowerCase();
+    var secret = raw.toUpperCase() === dailyNumber();
+    if (isOwnerEmail(email)) {
       $('devGate').classList.add('hidden');
-      grantAccess('A', 'owner', 'Owner code', 0);
-      $('devPanel').classList.remove('hidden');
-      renderDev();
-      $('devPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      openOwner(email, '');
+      toast('Developer tools unlocked');
+    } else if (secret) {
+      $('devGate').classList.add('hidden');
+      openOwner(currentEmail(), 'Owner secret number');
       toast('Developer tools unlocked');
     } else {
-      $('devGateMsg').textContent = "That owner code isn't valid today.";
+      $('devGateMsg').textContent = "That email is not on the owner list. Use the owner's secret number if you know it.";
+      $('devCode').focus();
     }
   });
   $('devCancel').addEventListener('click', function () { $('devGate').classList.add('hidden'); });
