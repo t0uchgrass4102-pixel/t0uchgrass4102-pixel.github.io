@@ -25,6 +25,8 @@ npx wrangler deploy
 - `/health` — shows `{ "ok": true }`.
 - `/fetch?url=...` — Xies loads pages, search pages, JSON and images through your server.
 - `/page?url=...` — Xies loads games and apps in a full iframe through your server, with links kept inside Xies.
+- `/people` — stores the email access list from Developer tools so joined devices can share it when a server is set.
+- `/accounts` — stores the emails of people who accepted cookies, marked as Developer or Normal, so Developer tools can show them.
 
 Without a server, Xies still works with free public relays and the free video search APIs. With the server, pages, search, games and movies load faster and games run as real pages instead of a search fallback.
 

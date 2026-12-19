@@ -1473,7 +1473,7 @@
   function syncChrome() {
     const tab = activeTab();
     const url = tab ? currentUrl(tab) : '';
-    if (document.activeElement !== urlInput) urlInput.value = url;
+    if (document.activeElement !== urlInput) urlInput.value = rcCloakIsOn() ? (rc.cloak.url || '') : url;
     backBtn.disabled = !(tab && tab.index > 0);
     reloadBtn.disabled = !(tab && tab.index >= 0);
     homeBtn.disabled = !tab;
@@ -1997,6 +1997,9 @@
     if (decoyOpen) {
       document.title = 'Untitled document - Google Docs';
       faviconEl.href = ICON_DOCS;
+    } else if (rcCloakIsOn()) {
+      document.title = rc.cloak.title || 'Xies';
+      faviconEl.href = rcIconData(rc.cloak.logo, rc.cloak.color);
     } else if (cloaked) {
       document.title = 'Google Docs';
       faviconEl.href = ICON_DOCS;
@@ -2004,6 +2007,7 @@
       document.title = 'Xies — free web proxy';
       faviconEl.href = ICON_PROXY;
     }
+    rcUpdateChrome();
     syncCookie();
   }
 
@@ -3469,6 +3473,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v28', n: 'ReCloak is now built into Xies: change the displayed URL, tab name and logo, play a Looper cover clip, join with your email and a daily code (A/B/C/D access), and owner emails open hidden Developer tools.' },
     { v: 'v27', n: 'AI thinking strength (Fast, Balanced, Deep) and a time limit can now be chosen in Settings and the AI panel, shown in the AI footer, and used by both Xies AI and FreeMilk AI.' },
     { v: 'v26', n: 'YouTube home and search now open inside Xies with real video results, web search opens as a clean Xies page, Archive movies play inside Xies, games can run through a free Xies Server, and Fix Xies + FreeMilk AI with its milk animation are added.' },
     { v: 'v25', n: 'JavaScript now loads from a separate cached app.js file, so Xies buttons can work even when inline scripts are blocked.' },
@@ -3578,7 +3583,10 @@
 
   aiRender();
 
-  cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
+  cookieAccept.addEventListener('click', () => {
+    saveCookieChoice('accepted');
+    rcWireEmail();
+  });
   cookieDecline.addEventListener('click', () => saveCookieChoice('declined'));
 
   function showSlash() {
@@ -3598,7 +3606,895 @@
     startNoteEl.textContent = 'Ads and trackers are filtered out by default. Guest mode needs no account; some apps keep their own login. Tap AI for homework help.';
   }
 
+  // ===== ReCloak, looper, daily access and Developer tools =====
+  const RC_SEED = 'XIES-FREEMILK-RECLOAK-2026';
+  const RC_OWNER_EMAILS = [
+    'mymythosss@gmail.com',
+    'rb386401@princetonisd.net',
+    'sj320624@princetonisd.net',
+    't0uchgrass4102@gmail.com',
+    't0uchgrass.4102@gmail.com'
+  ];
+  const RC_PRESETS = {
+    classlink: { title: 'ClassLink', url: 'https://launchpad.classlink.com/', logo: 'C', color: '#2563eb' },
+    forms: { title: 'Google Forms', url: 'https://docs.google.com/forms/u/0/', logo: 'F', color: '#673ab7' },
+    ixl: { title: 'IXL | Math, Language Arts, Science, Social Studies, and Spanish', url: 'https://www.ixl.com/', logo: 'IXL', color: '#0aa3a3' },
+    edpuzzle: { title: 'Edpuzzle', url: 'https://edpuzzle.com/', logo: 'E', color: '#f59e0b' },
+    blooket: { title: 'Blooket', url: 'https://www.blooket.com/', logo: 'B', color: '#06b6d4' },
+    gimkit: { title: 'Gimkit', url: 'https://www.gimkit.com/', logo: 'G', color: '#8b5cf6' },
+    kahoot: { title: 'Kahoot!', url: 'https://kahoot.it/', logo: 'K', color: '#7c3aed' },
+    classroom: { title: 'Classes', url: 'https://classroom.google.com/', logo: 'C', color: '#0f9d58' },
+    custom: null
+  };
+  const RC_TIERS = {
+    A: { label: 'Everything · until stopped', days: 0, all: true },
+    B: { label: 'Everything · 7 days', days: 7, all: true },
+    C: { label: 'Everything · 24 hours', days: 1, all: true },
+    D: { label: 'AI only · until stopped', days: 0, all: false }
+  };
+  const RC_DAY_MS = 86400000;
+  const RC_KEYS = {
+    cloak: 'xies_rc_cloak',
+    access: 'xies_rc_access',
+    email: 'xies_rc_email',
+    people: 'xies_rc_people',
+    dev: 'xies_rc_dev',
+    accounts: 'xies_rc_accounts'
+  };
+  const rc = {
+    cloak: { on: true, title: RC_PRESETS.classlink.title, url: RC_PRESETS.classlink.url, logo: RC_PRESETS.classlink.logo, color: RC_PRESETS.classlink.color, all: true },
+    access: null,
+    devUnlocked: false,
+    loopBlob: null,
+    loopUrl: '',
+    recorder: null,
+    recStream: null,
+    recChunks: [],
+    recTimer: null,
+    recSeconds: 0
+  };
+  (function () {
+    try {
+      const saved = JSON.parse(storageGet(RC_KEYS.cloak) || 'null');
+      if (saved && typeof saved === 'object') {
+        rc.cloak = {
+          on: saved.on !== false,
+          title: String(saved.title || rc.cloak.title).slice(0, 80),
+          url: String(saved.url || rc.cloak.url).slice(0, 300),
+          logo: String(saved.logo || rc.cloak.logo).replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'X',
+          color: /^#[0-9a-fA-F]{6}$/.test(saved.color || '') ? saved.color : rc.cloak.color,
+          all: saved.all !== false
+        };
+      }
+    } catch (e) {}
+    try { rc.devUnlocked = sessionStorage.getItem(RC_KEYS.dev) === '1'; } catch (e) {}
+  })();
+
+  const rcEl = (id) => document.getElementById(id);
+  const rcJoinLock = rcEl('joinLock');
+  const rcJoinForm = rcEl('joinForm');
+  const rcJoinEmailInput = rcEl('joinEmail');
+  const rcJoinCodeInput = rcEl('joinCode');
+  const rcJoinMsg = rcEl('joinMsg');
+  const rcRecloakPanel = rcEl('recloakPanel');
+  const rcRecloakClose = rcEl('recloakClose');
+  const rcRecloakBtn = rcEl('recloakBtn');
+  const rcExploreRecloak = rcEl('exploreRecloak');
+  const rcLooperBtn = rcEl('looperBtn');
+  const rcExploreLooper = rcEl('exploreLooper');
+  const rcDevRow = rcEl('devRow');
+  const rcDevToolsBtn = rcEl('devToolsBtn');
+  const rcLockNowBtn = rcEl('lockNowBtn');
+  const rcRecloakRow = rcEl('recloakRow');
+  const rcLooperRow = rcEl('looperRow');
+  const rcPresets = rcEl('rcPresets');
+  const rcUrlInput = rcEl('rcUrl');
+  const rcTitleInput = rcEl('rcTitle');
+  const rcLogoInput = rcEl('rcLogo');
+  const rcColorInput = rcEl('rcColor');
+  const rcAllInput = rcEl('rcAll');
+  const rcOnInput = rcEl('rcOn');
+  const rcApplyBtn = rcEl('rcApply');
+  const rcLooperPanel = rcEl('looperPanel');
+  const rcLooperClose = rcEl('looperClose');
+  const rcLoopRec = rcEl('loopRec');
+  const rcLoopUpload = rcEl('loopUpload');
+  const rcLoopFile = rcEl('loopFile');
+  const rcLoopNote = rcEl('loopNote');
+  const rcLoopStart = rcEl('loopStart');
+  const rcLoopClear = rcEl('loopClear');
+  const rcLooperCover = rcEl('looperCover');
+  const rcLoopBadge = rcEl('loopBadge');
+  const rcLoopTitle = rcEl('loopTitle');
+  const rcLoopUrl = rcEl('loopUrl');
+  const rcLoopPill = rcEl('loopPill');
+  const rcLoopVideo = rcEl('loopVideo');
+  const rcLoopImg = rcEl('loopImg');
+  const rcLoopExit = rcEl('loopExit');
+  const rcDevPanel = rcEl('devPanel');
+  const rcDevClose = rcEl('devClose');
+  const rcDevToday = rcEl('devToday');
+  const rcDevDate = rcEl('devDate');
+  const rcDevOwner = rcEl('devOwner');
+  const rcDevCodes = rcEl('devCodes');
+  const rcDevPersonEmail = rcEl('devPersonEmail');
+  const rcDevPersonTier = rcEl('devPersonTier');
+  const rcDevPersonDays = rcEl('devPersonDays');
+  const rcDevPersonAdd = rcEl('devPersonAdd');
+  const rcDevPeople = rcEl('devPeople');
+  const rcDevAccounts = rcEl('devAccounts');
+  const rcDevLock = rcEl('devLock');
+  const rcDevNote = rcEl('devNote');
+  const rcDevGate = rcEl('devGate');
+  const rcDevGateForm = rcEl('devGateForm');
+  const rcDevGateInput = rcEl('devGateInput');
+  const rcDevGateCancel = rcEl('devGateCancel');
+  const rcDevGateMsg = rcEl('devGateMsg');
+
+  function rcDayStr(d) {
+    const x = d || new Date();
+    return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+  }
+  function rcHash32(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rcDailyNumber(d) {
+    return String(100000 + (rcHash32(RC_SEED + '|' + rcDayStr(d)) % 900000));
+  }
+  function rcCheckCode(raw) {
+    const s = String(raw || '').trim().toUpperCase();
+    if (!s) return null;
+    const num = rcDailyNumber();
+    if (s === num) return { owner: true, tier: 'A' };
+    const m = s.match(/^(\d{6})([A-D])$/);
+    if (!m || m[1] !== num) return null;
+    return { owner: false, tier: m[2] };
+  }
+  function rcOwnerEmails() {
+    return RC_OWNER_EMAILS.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean);
+  }
+  function rcIsOwnerEmail(email) {
+    return rcOwnerEmails().indexOf(String(email || '').trim().toLowerCase()) !== -1;
+  }
+  function rcEmail() {
+    try { return String(storageGet(RC_KEYS.email) || '').trim().toLowerCase(); } catch (e) { return ''; }
+  }
+  function rcSaveEmail(email) {
+    storageSet(RC_KEYS.email, String(email || '').trim().toLowerCase());
+  }
+  function rcGetAccess() {
+    let a = null;
+    try { a = JSON.parse(storageGet(RC_KEYS.access) || 'null'); } catch (e) { a = null; }
+    if (!a || !RC_TIERS[a.tier]) return null;
+    if (a.expiresAt && Date.now() >= a.expiresAt) {
+      storageSet(RC_KEYS.access, '');
+      return null;
+    }
+    return a;
+  }
+  function rcGrantAccess(tier, source, label, expiresAt) {
+    const t = RC_TIERS[tier] ? tier : 'D';
+    let exp = expiresAt || 0;
+    if (!exp && RC_TIERS[t].days) exp = Date.now() + RC_TIERS[t].days * RC_DAY_MS;
+    rc.access = { tier: t, source: source, label: label || '', at: Date.now(), expiresAt: exp };
+    storageSet(RC_KEYS.access, JSON.stringify(rc.access));
+    rcApplyAccess();
+    if (cookieChoice === 'accepted') rcWireEmail();
+  }
+  function rcReadPeople() {
+    let list = [];
+    try { list = JSON.parse(storageGet(RC_KEYS.people) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.filter((p) => p && p.email && RC_TIERS[p.tier]);
+  }
+  function rcSavePeople(list) {
+    storageSet(RC_KEYS.people, JSON.stringify(list));
+  }
+  function rcLeftText(exp) {
+    if (!exp) return 'until stopped';
+    const ms = exp - Date.now();
+    if (ms <= 0) return 'expired';
+    const days = Math.floor(ms / RC_DAY_MS);
+    const hours = Math.max(1, Math.ceil((ms % RC_DAY_MS) / 3600000));
+    return days > 0 ? (days + ' day' + (days === 1 ? '' : 's') + ' left') : (hours + ' hour' + (hours === 1 ? '' : 's') + ' left');
+  }
+  async function rcServerPeoplePush() {
+    const srv = serverBase();
+    if (!srv) return;
+    try {
+      await fetch(srv + '/people', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emails: rcReadPeople() })
+      });
+    } catch (e) {}
+  }
+  async function rcServerPeopleGet() {
+    const srv = serverBase();
+    if (!srv) return null;
+    try {
+      const res = await fetch(srv + '/people', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.emails)) return null;
+      return data.emails.filter((p) => p && p.email && RC_TIERS[p.tier]);
+    } catch (e) {
+      return null;
+    }
+  }
+  function rcReadAccounts() {
+    let list = [];
+    try { list = JSON.parse(storageGet(RC_KEYS.accounts) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.filter((p) => p && p.email);
+  }
+  function rcSaveAccounts(list) {
+    storageSet(RC_KEYS.accounts, JSON.stringify((list || []).slice(0, 300)));
+  }
+  function rcMergeAccounts(a, b) {
+    const map = {};
+    (a || []).concat(b || []).forEach((p) => {
+      if (!p || !p.email) return;
+      const key = String(p.email).toLowerCase();
+      const prev = map[key];
+      if (!prev || (Number(p.acceptedAt) || 0) > (Number(prev.acceptedAt) || 0)) map[key] = p;
+    });
+    return Object.keys(map).map((k) => map[k]).sort((x, y) => (Number(y.acceptedAt) || 0) - (Number(x.acceptedAt) || 0)).slice(0, 300);
+  }
+  async function rcServerAccountsPush(rec) {
+    const srv = serverBase();
+    if (!srv) return;
+    try {
+      await fetch(srv + '/accounts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accounts: [rec] })
+      });
+    } catch (e) {}
+  }
+  async function rcServerAccountsGet() {
+    const srv = serverBase();
+    if (!srv) return null;
+    try {
+      const res = await fetch(srv + '/accounts', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data && Array.isArray(data.accounts) ? data.accounts.filter((p) => p && p.email) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  function rcWireEmail() {
+    const email = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    const a = rcGetAccess();
+    const dev = !!(rcIsOwnerEmail(email) || (a && a.source === 'owner'));
+    const rec = {
+      email: email,
+      dev: dev,
+      tier: a ? a.tier : '',
+      source: a ? (a.source || '') : '',
+      acceptedAt: Date.now()
+    };
+    rcSaveAccounts(rcMergeAccounts([rec], rcReadAccounts()));
+    rcServerAccountsPush(rec);
+    if (rcPanelIsOpen(rcDevPanel)) rcRenderAccounts();
+  }
+  function rcRenderAccounts() {
+    if (!rcDevAccounts) return;
+    rcDevAccounts.textContent = '';
+    const list = rcReadAccounts();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'review-note';
+      empty.textContent = 'No cookie acceptances yet. When someone accepts cookies, their joined email and Developer or Normal tag appear here.';
+      rcDevAccounts.appendChild(empty);
+      return;
+    }
+    list.forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      const email = document.createElement('span');
+      email.textContent = p.email;
+      const tag = document.createElement('span');
+      tag.textContent = p.dev ? 'Developer' : 'Normal';
+      tag.style.cssText = 'flex:0 0 auto;min-width:0;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (p.dev ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
+      const info = document.createElement('span');
+      info.textContent = (p.tier ? p.tier + ' · ' : '') + (p.acceptedAt ? new Date(p.acceptedAt).toLocaleString() : '');
+      row.appendChild(email);
+      row.appendChild(tag);
+      row.appendChild(info);
+      rcDevAccounts.appendChild(row);
+    });
+  }
+  function rcFeaturesAllowed() {
+    const a = rcGetAccess();
+    return !!(a && RC_TIERS[a.tier].all);
+  }
+  function rcCloakIsOn() {
+    return !!(rc.cloak && rc.cloak.on);
+  }
+  function rcIconData(logo, color) {
+    const l = String(logo || 'X').replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'X';
+    const c = /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#2563eb';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="' + c + '"/><text x="32" y="' + (l.length > 1 ? 40 : 43) + '" text-anchor="middle" font-family="Arial,sans-serif" font-size="' + (l.length > 1 ? 24 : 34) + '" font-weight="700" fill="#fff">' + l + '</text></svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+  function rcUpdateChrome() {
+    if (rcLoopBadge) {
+      rcLoopBadge.textContent = rc.cloak.logo || 'X';
+      rcLoopBadge.style.background = rc.cloak.color || '#2563eb';
+      rcLoopBadge.style.fontSize = (rc.cloak.logo || 'X').length > 1 ? '.46rem' : '.6rem';
+    }
+    if (rcLoopTitle) rcLoopTitle.textContent = rc.cloak.title || 'Xies';
+    if (rcLoopUrl) rcLoopUrl.textContent = rc.cloak.url || 'https://';
+    if (rcLoopPill) rcLoopPill.textContent = rc.cloak.on ? (rc.cloak.all ? 'Every site cloaked' : 'This tab only') : 'Re-cloak off';
+  }
+  function rcSyncCloakInputs() {
+    if (!rcUrlInput) return;
+    rcUrlInput.value = rc.cloak.url;
+    rcTitleInput.value = rc.cloak.title;
+    rcLogoInput.value = rc.cloak.logo;
+    rcColorInput.value = rc.cloak.color;
+    rcAllInput.checked = rc.cloak.all !== false;
+    rcOnInput.checked = rc.cloak.on !== false;
+  }
+  function rcReadCloakInputs() {
+    if (!rcUrlInput) return;
+    rc.cloak.url = rcUrlInput.value.trim().slice(0, 300);
+    rc.cloak.title = rcTitleInput.value.trim().slice(0, 80) || 'Xies';
+    rc.cloak.logo = rcLogoInput.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'X';
+    rc.cloak.color = /^#[0-9a-fA-F]{6}$/.test(rcColorInput.value) ? rcColorInput.value : '#2563eb';
+    rc.cloak.all = rcAllInput.checked;
+    rc.cloak.on = rcOnInput.checked;
+    rcLogoInput.value = rc.cloak.logo;
+    storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
+    rcUpdateChrome();
+    applyDocumentChrome();
+    syncChrome();
+  }
+  function rcSetDisabled(el, disabled, note) {
+    if (!el) return;
+    el.disabled = !!disabled;
+    if (note !== undefined) el.title = disabled ? note : '';
+  }
+  function rcPanelIsOpen(el) {
+    return !!(el && el.classList.contains('show'));
+  }
+  function rcCloseOtherSettings() {
+    if (settingsOpen) openSettings(false);
+    if (fixOpen) openFix(false);
+    if (bgOpen) openBGPanel(false);
+    if (soundOpen) openSound(false);
+    if (reviewOpen) openReview(false);
+    if (accessOpen) openAccess(false);
+  }
+  function rcClosePanels(except) {
+    [[rcRecloakPanel, openRecloak], [rcLooperPanel, openLooperPanel], [rcDevPanel, openDevTools]].forEach((pair) => {
+      if (pair[0] && pair[0] !== except && pair[0].classList.contains('show')) {
+        pair[0].classList.remove('show');
+        pair[0].setAttribute('aria-hidden', 'true');
+      }
+    });
+    if (rcDevGate && rcDevGate !== except) rcDevGate.classList.add('rc-hidden');
+  }
+  function rcApplyAccess() {
+    const a = rcGetAccess();
+    if (!a) {
+      rc.devUnlocked = false;
+      try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+      rcClosePanels();
+      if (rcDevGate) rcDevGate.classList.add('rc-hidden');
+      if (rcDevRow) rcDevRow.classList.add('rc-hidden');
+      if (rcJoinLock) rcJoinLock.classList.remove('rc-hidden');
+      if (rcJoinEmailInput) { rcJoinEmailInput.value = rcEmail(); rcJoinEmailInput.focus(); }
+      if (rcJoinCodeInput) rcJoinCodeInput.value = '';
+      rcSyncCloakInputs();
+      rcLoopRefresh();
+      return;
+    }
+    if (rcJoinLock) rcJoinLock.classList.add('rc-hidden');
+    const ownerMail = rcIsOwnerEmail(rcEmail());
+    if (a.source !== 'owner' && !ownerMail) {
+      rc.devUnlocked = false;
+      try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+    }
+    const canDev = !!(rc.devUnlocked || ownerMail);
+    if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !canDev);
+    if (!canDev && rcPanelIsOpen(rcDevPanel)) openDevTools(false);
+    const all = !!RC_TIERS[a.tier].all;
+    const note = all ? '' : 'D code gives AI only. Re-cloak and Looper are locked.';
+    rcSetDisabled(rcRecloakBtn, !all, note);
+    rcSetDisabled(rcLooperBtn, !all, note);
+    rcSetDisabled(rcExploreRecloak, !all, note);
+    rcSetDisabled(rcExploreLooper, !all, note);
+    if (!all) {
+      if (rcPanelIsOpen(rcRecloakPanel)) openRecloak(false);
+      if (rcPanelIsOpen(rcLooperPanel)) openLooperPanel(false);
+    }
+    rcLoopRefresh();
+  }
+  function rcCopy(text, noteEl) {
+    const done = () => { if (noteEl) noteEl.textContent = 'Copied: ' + text; };
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      } catch (e) {
+        if (noteEl) noteEl.textContent = text;
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+    else fallback();
+  }
+  function rcRenderPeople() {
+    if (!rcDevPeople) return;
+    rcDevPeople.textContent = '';
+    const people = rcReadPeople();
+    if (!people.length) {
+      const empty = document.createElement('p');
+      empty.className = 'review-note';
+      empty.textContent = 'No email access added yet.';
+      rcDevPeople.appendChild(empty);
+      return;
+    }
+    people.forEach((p) => {
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      const email = document.createElement('span');
+      email.textContent = p.email;
+      const info = document.createElement('span');
+      info.textContent = p.tier + ' · ' + rcLeftText(p.expiresAt || 0);
+      const stop = document.createElement('button');
+      stop.type = 'button';
+      stop.className = 'rc-tiny';
+      stop.textContent = 'Stop';
+      stop.addEventListener('click', () => {
+        const next = rcReadPeople().filter((x) => String(x.email).toLowerCase() !== String(p.email).toLowerCase());
+        rcSavePeople(next);
+        rcRenderPeople();
+        rcServerPeoplePush();
+        if (rcDevNote) rcDevNote.textContent = 'Removed ' + p.email + '.';
+      });
+      row.appendChild(email);
+      row.appendChild(info);
+      row.appendChild(stop);
+      rcDevPeople.appendChild(row);
+    });
+  }
+  function rcRenderDev() {
+    if (!rcDevPanel) return;
+    const num = rcDailyNumber();
+    if (rcDevToday) rcDevToday.textContent = num;
+    if (rcDevDate) rcDevDate.textContent = 'Today is ' + rcDayStr() + ' · resets every day at midnight. Only the owner and FreeMilk AI know this number.';
+    if (rcDevOwner) rcDevOwner.textContent = 'Owner emails: ' + rcOwnerEmails().join(', ') + '.';
+    if (rcDevCodes) {
+      rcDevCodes.textContent = '';
+      ['A', 'B', 'C', 'D'].forEach((letter) => {
+        const code = num + letter;
+        const row = document.createElement('div');
+        row.className = 'rc-coderow';
+        const c = document.createElement('code');
+        c.textContent = code;
+        const s = document.createElement('span');
+        s.textContent = letter + ' — ' + RC_TIERS[letter].label;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'rc-tiny';
+        b.textContent = 'Copy';
+        b.addEventListener('click', () => rcCopy(code, rcDevNote));
+        row.appendChild(c);
+        row.appendChild(s);
+        row.appendChild(b);
+        rcDevCodes.appendChild(row);
+      });
+    }
+    rcRenderPeople();
+    rcRenderAccounts();
+    if (rcDevNote) rcDevNote.textContent = serverBase()
+      ? 'Xies Server is on: email access and cookie accounts are shared through your server.'
+      : 'No Xies Server set: email access and cookie accounts stay on this device.';
+  }
+  function openRecloak(open) {
+    if (open && !rcFeaturesAllowed()) return;
+    if (open) rcCloseOtherSettings();
+    rcClosePanels(rcRecloakPanel);
+    if (!rcRecloakPanel) return;
+    rcRecloakPanel.classList.toggle('show', !!open);
+    rcRecloakPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) rcSyncCloakInputs();
+  }
+  function openLooperPanel(open) {
+    if (open && !rcFeaturesAllowed()) return;
+    if (open) rcCloseOtherSettings();
+    rcClosePanels(rcLooperPanel);
+    if (!rcLooperPanel) return;
+    rcLooperPanel.classList.toggle('show', !!open);
+    rcLooperPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) rcLoopRefresh();
+  }
+  function openDevTools(open) {
+    if (open && !(rc.devUnlocked || rcIsOwnerEmail(rcEmail()))) {
+      if (rcDevGate) {
+        rcDevGate.classList.remove('rc-hidden');
+        rcDevGateInput.value = '';
+        rcDevGateMsg.textContent = '';
+        rcDevGateInput.focus();
+      }
+      return;
+    }
+    if (open) rcCloseOtherSettings();
+    rcClosePanels(rcDevPanel);
+    if (!rcDevPanel) return;
+    rcDevPanel.classList.toggle('show', !!open);
+    rcDevPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      rcRenderDev();
+      rcServerPeopleGet().then((list) => {
+        if (list && list.length) {
+          rcSavePeople(list);
+          rcRenderPeople();
+        } else if (rcReadPeople().length) {
+          rcServerPeoplePush();
+        }
+      });
+      rcServerAccountsGet().then((list) => {
+        if (list && list.length) {
+          rcSaveAccounts(rcMergeAccounts(list, rcReadAccounts()));
+          rcRenderAccounts();
+        }
+      });
+    }
+  }
+  function rcOpenOwner(email, label) {
+    if (email) rcSaveEmail(email);
+    rc.devUnlocked = true;
+    try { sessionStorage.setItem(RC_KEYS.dev, '1'); } catch (e) {}
+    rcGrantAccess('A', 'owner', label || '', 0);
+    openDevTools(true);
+  }
+  async function rcJoin() {
+    const email = String(rcJoinEmailInput.value || '').trim().toLowerCase();
+    const codeText = String(rcJoinCodeInput.value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      rcJoinMsg.textContent = 'Enter your email first to join.';
+      rcJoinEmailInput.focus();
+      return;
+    }
+    rcSaveEmail(email);
+    if (rcIsOwnerEmail(email)) {
+      rcOpenOwner(email, '');
+      return;
+    }
+    let people = rcReadPeople();
+    let person = people.find((p) => String(p.email).toLowerCase() === email);
+    if (!person) {
+      const remote = await rcServerPeopleGet();
+      if (remote && remote.length) {
+        rcSavePeople(remote);
+        people = remote;
+        person = people.find((p) => String(p.email).toLowerCase() === email);
+      }
+    }
+    if (person && (!person.expiresAt || Date.now() < person.expiresAt)) {
+      rcGrantAccess(person.tier, 'email', '', person.expiresAt || 0);
+      return;
+    }
+    if (codeText) {
+      const code = rcCheckCode(codeText);
+      if (!code) {
+        rcJoinMsg.textContent = "That code isn't valid today. Codes change at midnight.";
+        rcJoinCodeInput.focus();
+        return;
+      }
+      if (code.owner) {
+        rcJoinCodeInput.value = '';
+        rcOpenOwner(email, 'Owner secret number');
+        return;
+      }
+      rcGrantAccess(code.tier, 'code', code.tier + ' code', 0);
+      rcJoinCodeInput.value = '';
+      return;
+    }
+    rcJoinMsg.textContent = "Enter today's activation code to join, or ask the owner to add your email.";
+    rcJoinCodeInput.focus();
+  }
+  function rcLockDevice() {
+    storageSet(RC_KEYS.access, '');
+    rc.access = null;
+    rc.devUnlocked = false;
+    try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+    rcApplyAccess();
+    if (rcJoinMsg) rcJoinMsg.textContent = 'Locked. Enter your email and code to join again.';
+  }
+  function rcOpenLoopDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('no db')); return; }
+      const req = indexedDB.open('xies_rc_db', 1);
+      req.onupgradeneeded = () => { try { req.result.createObjectStore('loops'); } catch (e) {} };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('db error'));
+    });
+  }
+  function rcLoopDbPut(blob) {
+    return rcOpenLoopDb().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction('loops', 'readwrite');
+      tx.objectStore('loops').put(blob, 'loop');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    }));
+  }
+  function rcLoopDbGet() {
+    return rcOpenLoopDb().then((db) => new Promise((resolve, reject) => {
+      const tx = db.transaction('loops', 'readonly');
+      const r = tx.objectStore('loops').get('loop');
+      r.onsuccess = () => resolve(r.result || null);
+      r.onerror = () => reject(r.error);
+    }));
+  }
+  function rcLoopDbDel() {
+    return rcOpenLoopDb().then((db) => new Promise((resolve) => {
+      const tx = db.transaction('loops', 'readwrite');
+      tx.objectStore('loops').delete('loop');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    }));
+  }
+  function rcLoopLabel() {
+    if (!rc.loopBlob) return 'No clip saved yet. Record your screen for up to 30 seconds, or upload a clip or picture.';
+    const kind = /^video\//.test(rc.loopBlob.type || '') ? 'Video' : 'Picture';
+    const size = rc.loopBlob.size > 1048576 ? (rc.loopBlob.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(rc.loopBlob.size / 1024)) + ' KB';
+    return kind + ' saved on this device (' + size + '). Start the looper to play it on repeat.';
+  }
+  function rcLoopRefresh() {
+    if (rcLoopNote) rcLoopNote.textContent = rcLoopLabel();
+    const allowed = rcFeaturesAllowed();
+    if (rcLoopStart) rcLoopStart.disabled = !rc.loopBlob || !allowed;
+    if (rcLoopClear) rcLoopClear.disabled = !rc.loopBlob || !allowed;
+    if (rcLoopUpload) rcLoopUpload.disabled = !allowed;
+    if (rcLoopRec) {
+      const rec = rc.recorder && rc.recorder.state === 'recording';
+      rcLoopRec.textContent = rec ? 'Stop recording (' + rc.recSeconds + 's)' : 'Record 30s';
+      rcLoopRec.disabled = !allowed && !rec;
+    }
+  }
+  function rcRememberLoop(blob, message) {
+    rc.loopBlob = blob;
+    rcLoopRefresh();
+    rcLoopDbPut(blob).then(() => { if (message && rcLoopNote) rcLoopNote.textContent = message; }).catch(() => { if (message && rcLoopNote) rcLoopNote.textContent = message; });
+  }
+  function rcStopRecStream() {
+    if (rc.recStream) {
+      try { rc.recStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      rc.recStream = null;
+    }
+  }
+  function rcStopRecording() {
+    if (rc.recTimer) { clearInterval(rc.recTimer); rc.recTimer = null; }
+    try { if (rc.recorder && rc.recorder.state === 'recording') rc.recorder.stop(); } catch (e) {}
+  }
+  function rcToggleRecording() {
+    if (!rcFeaturesAllowed()) return;
+    if (rc.recorder && rc.recorder.state === 'recording') { rcStopRecording(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) {
+      rcLoopNote.textContent = 'Recording is not available here. Upload a clip or picture instead.';
+      return;
+    }
+    navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }).then((stream) => {
+      rc.recStream = stream;
+      const types = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+      let type = '';
+      for (let i = 0; i < types.length; i++) {
+        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) { type = types[i]; break; }
+      }
+      rc.recorder = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream);
+      rc.recChunks = [];
+      rc.recorder.ondataavailable = (e) => { if (e.data && e.data.size) rc.recChunks.push(e.data); };
+      rc.recorder.onstop = () => {
+        const blob = new Blob(rc.recChunks, { type: rc.recorder.mimeType || 'video/webm' });
+        rcStopRecStream();
+        rc.recorder = null;
+        rc.recSeconds = 0;
+        if (blob.size) rcRememberLoop(blob, 'Saved the recording. Start the looper to play it.');
+        rcLoopRefresh();
+      };
+      try { stream.getVideoTracks()[0].addEventListener('ended', () => { if (rc.recorder && rc.recorder.state === 'recording') rcStopRecording(); }); } catch (e) {}
+      rc.recorder.start();
+      rc.recSeconds = 30;
+      rcLoopRefresh();
+      rcLoopNote.textContent = 'Recording for up to 30 seconds. Choose the tab you want to loop when your browser asks.';
+      rc.recTimer = setInterval(() => {
+        rc.recSeconds--;
+        if (rc.recSeconds <= 0) rcStopRecording(); else rcLoopRefresh();
+      }, 1000);
+    }).catch(() => {
+      rcStopRecStream();
+      rcLoopNote.textContent = 'Recording was cancelled or blocked. You can upload a clip or picture instead.';
+    });
+  }
+  function rcStopLooper() {
+    if (!rcLooperCover) return;
+    rcLooperCover.classList.add('rc-hidden');
+    rcLooperCover.setAttribute('aria-hidden', 'true');
+    try { if (rcLoopVideo) rcLoopVideo.pause(); } catch (e) {}
+  }
+  function rcStartLooper() {
+    if (!rc.loopBlob) { if (rcLoopNote) rcLoopNote.textContent = 'Record or upload a clip first.'; return; }
+    if (!rcFeaturesAllowed()) { if (rcLoopNote) rcLoopNote.textContent = 'D code gives AI only. A/B/C access unlocks the Looper.'; return; }
+    rcUpdateChrome();
+    if (rc.loopUrl) { try { URL.revokeObjectURL(rc.loopUrl); } catch (e) {} }
+    rc.loopUrl = URL.createObjectURL(rc.loopBlob);
+    const isVid = /^video\//.test(rc.loopBlob.type || '');
+    if (rcLoopVideo) rcLoopVideo.classList.toggle('rc-hidden', !isVid);
+    if (rcLoopImg) rcLoopImg.classList.toggle('rc-hidden', isVid);
+    if (isVid) {
+      rcLoopVideo.src = rc.loopUrl;
+      try { rcLoopVideo.currentTime = 0; rcLoopVideo.play().catch(() => {}); } catch (e) {}
+    } else {
+      rcLoopImg.src = rc.loopUrl;
+    }
+    rcLooperCover.classList.remove('rc-hidden');
+    rcLooperCover.setAttribute('aria-hidden', 'false');
+    openLooperPanel(false);
+  }
+
+  if (rcJoinForm) rcJoinForm.addEventListener('submit', (e) => { e.preventDefault(); rcJoin(); });
+  if (rcRecloakBtn) rcRecloakBtn.addEventListener('click', () => openRecloak(true));
+  if (rcLooperBtn) rcLooperBtn.addEventListener('click', () => openLooperPanel(true));
+  if (rcDevToolsBtn) rcDevToolsBtn.addEventListener('click', () => openDevTools(true));
+  if (rcExploreRecloak) rcExploreRecloak.addEventListener('click', () => openRecloak(true));
+  if (rcExploreLooper) rcExploreLooper.addEventListener('click', () => openLooperPanel(true));
+  if (rcRecloakClose) rcRecloakClose.addEventListener('click', () => openRecloak(false));
+  if (rcLooperClose) rcLooperClose.addEventListener('click', () => openLooperPanel(false));
+  if (rcDevClose) rcDevClose.addEventListener('click', () => openDevTools(false));
+  if (rcLockNowBtn) rcLockNowBtn.addEventListener('click', () => rcLockDevice());
+  [rcRecloakPanel, rcLooperPanel, rcDevPanel].forEach((panel) => {
+    if (panel) panel.addEventListener('click', (e) => {
+      if (e.target !== panel) return;
+      if (panel === rcRecloakPanel) openRecloak(false);
+      else if (panel === rcLooperPanel) openLooperPanel(false);
+      else openDevTools(false);
+    });
+  });
+  if (rcDevGateCancel) rcDevGateCancel.addEventListener('click', () => rcDevGate.classList.add('rc-hidden'));
+  if (rcDevGateForm) rcDevGateForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = String(rcDevGateInput.value || '').trim();
+    const email = raw.toLowerCase();
+    if (rcIsOwnerEmail(email)) {
+      rcDevGate.classList.add('rc-hidden');
+      rcOpenOwner(email, '');
+      return;
+    }
+    if (raw.toUpperCase() === rcDailyNumber()) {
+      rcDevGate.classList.add('rc-hidden');
+      rcOpenOwner(rcEmail(), 'Owner secret number');
+      return;
+    }
+    rcDevGateMsg.textContent = "That email is not on the owner list. Use the owner's secret number if you know it.";
+    rcDevGateInput.focus();
+  });
+  if (rcPresets) {
+    Array.prototype.forEach.call(rcPresets.querySelectorAll('.rc-preset'), (btn) => {
+      btn.addEventListener('click', () => {
+        if (!rcFeaturesAllowed()) return;
+        const key = btn.getAttribute('data-rc-preset');
+        Array.prototype.forEach.call(rcPresets.querySelectorAll('.rc-preset'), (b) => b.classList.toggle('active', b === btn));
+        if (RC_PRESETS[key]) {
+          rc.cloak.title = RC_PRESETS[key].title;
+          rc.cloak.url = RC_PRESETS[key].url;
+          rc.cloak.logo = RC_PRESETS[key].logo;
+          rc.cloak.color = RC_PRESETS[key].color;
+          rcSyncCloakInputs();
+          rcReadCloakInputs();
+        } else if (rcTitleInput) {
+          rcTitleInput.focus();
+        }
+      });
+    });
+  }
+  ['rcUrl', 'rcTitle', 'rcLogo', 'rcColor'].forEach((id) => {
+    const el = rcEl(id);
+    if (el) el.addEventListener('input', rcReadCloakInputs);
+  });
+  if (rcAllInput) rcAllInput.addEventListener('change', rcReadCloakInputs);
+  if (rcOnInput) rcOnInput.addEventListener('change', rcReadCloakInputs);
+  if (rcApplyBtn) rcApplyBtn.addEventListener('click', () => {
+    if (!rcFeaturesAllowed()) return;
+    rcReadCloakInputs();
+    openRecloak(false);
+  });
+  if (rcLoopRec) rcLoopRec.addEventListener('click', rcToggleRecording);
+  if (rcLoopUpload) rcLoopUpload.addEventListener('click', () => { if (rcLoopFile) rcLoopFile.click(); });
+  if (rcLoopFile) rcLoopFile.addEventListener('change', function () {
+    const file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    if (!/^(video|image)\//.test(file.type || '')) { if (rcLoopNote) rcLoopNote.textContent = 'Pick a video or picture file.'; return; }
+    rcRememberLoop(file, 'Saved ' + (file.type.indexOf('video/') === 0 ? 'the video' : 'the picture') + '. Start the looper to play it.');
+  });
+  if (rcLoopStart) rcLoopStart.addEventListener('click', rcStartLooper);
+  if (rcLoopExit) rcLoopExit.addEventListener('click', rcStopLooper);
+  if (rcLooperCover) rcLooperCover.addEventListener('dblclick', rcStopLooper);
+  if (rcLoopClear) rcLoopClear.addEventListener('click', () => {
+    rc.loopBlob = null;
+    rcLoopDbDel();
+    rcLoopRefresh();
+    if (rcLoopNote) rcLoopNote.textContent = 'Saved clip cleared.';
+  });
+  if (rcDevPersonAdd) rcDevPersonAdd.addEventListener('click', () => {
+    const email = String(rcDevPersonEmail.value || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { rcDevNote.textContent = 'Type a full email address first.'; return; }
+    const tier = RC_TIERS[rcDevPersonTier.value] ? rcDevPersonTier.value : 'A';
+    const days = Math.max(0, parseInt(rcDevPersonDays.value, 10) || 0);
+    const list = rcReadPeople();
+    if (list.some((p) => String(p.email).toLowerCase() === email)) {
+      rcDevNote.textContent = 'That email is already on the list. Stop it first to change it.';
+      return;
+    }
+    list.unshift({ email: email, tier: tier, expiresAt: days ? Date.now() + days * RC_DAY_MS : 0, at: Date.now() });
+    rcSavePeople(list);
+    rcDevPersonEmail.value = '';
+    rcDevPersonDays.value = '0';
+    rcRenderPeople();
+    rcServerPeoplePush();
+    rcDevNote.textContent = 'Added ' + email + ' with ' + tier + ' access.';
+  });
+  if (rcDevLock) rcDevLock.addEventListener('click', () => {
+    rc.devUnlocked = false;
+    try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+    openDevTools(false);
+    if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !rcIsOwnerEmail(rcEmail()));
+  });
+  urlInput.addEventListener('focus', () => {
+    if (!rcCloakIsOn()) return;
+    setTimeout(() => {
+      if (document.activeElement === urlInput && urlInput.value === (rc.cloak.url || '')) {
+        try { urlInput.select(); } catch (e) {}
+      }
+    }, 0);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (rcLooperCover && !rcLooperCover.classList.contains('rc-hidden')) { e.preventDefault(); rcStopLooper(); return; }
+    if (rcDevGate && !rcDevGate.classList.contains('rc-hidden')) { e.preventDefault(); rcDevGate.classList.add('rc-hidden'); return; }
+    if (rcPanelIsOpen(rcRecloakPanel)) { e.preventDefault(); openRecloak(false); return; }
+    if (rcPanelIsOpen(rcLooperPanel)) { e.preventDefault(); openLooperPanel(false); return; }
+    if (rcPanelIsOpen(rcDevPanel)) { e.preventDefault(); openDevTools(false); }
+  });
+  document.addEventListener('click', (e) => {
+    if (!(rcPanelIsOpen(rcRecloakPanel) || rcPanelIsOpen(rcLooperPanel) || rcPanelIsOpen(rcDevPanel))) return;
+    const t = e.target;
+    if (!t) return;
+    if ((rcRecloakPanel && rcRecloakPanel.contains(t)) || (rcLooperPanel && rcLooperPanel.contains(t)) || (rcDevPanel && rcDevPanel.contains(t))) return;
+    if ((rcRecloakBtn && rcRecloakBtn.contains(t)) || (rcLooperBtn && rcLooperBtn.contains(t)) || (rcDevToolsBtn && rcDevToolsBtn.contains(t)) || (rcExploreRecloak && rcExploreRecloak.contains(t)) || (rcExploreLooper && rcExploreLooper.contains(t))) return;
+    if (rcDevGate && rcDevGate.contains(t)) return;
+    openRecloak(false);
+    openLooperPanel(false);
+    openDevTools(false);
+  }, true);
+
+  function rcInit() {
+    rcSyncCloakInputs();
+    rcUpdateChrome();
+    rcLoopDbGet().then((blob) => { if (blob) rc.loopBlob = blob; rcLoopRefresh(); }).catch(() => rcLoopRefresh());
+    rcApplyAccess();
+    applyDocumentChrome();
+    syncChrome();
+  }
+
   // Boot
+  rcInit();
   const first = createTab();
   activeId = first.id;
   renderTabs();

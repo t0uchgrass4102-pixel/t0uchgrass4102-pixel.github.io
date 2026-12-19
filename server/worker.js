@@ -8,7 +8,7 @@
 // Deploy: Cloudflare dashboard -> Workers & Pages -> Create -> Worker -> paste this file ->
 // Deploy -> copy https://<your-worker>.<your-name>.workers.dev -> Xies Settings -> Xies Server.
 
-const ALLOW_METHODS = 'GET, HEAD, OPTIONS';
+const ALLOW_METHODS = 'GET, HEAD, POST, OPTIONS';
 const FETCH_TIMEOUT_MS = 15000;
 
 function cors(extra) {
@@ -96,8 +96,111 @@ export default {
       return json({
         ok: true,
         name: 'Xies Server',
-        endpoints: ['/fetch?url=', '/api?url=', '/page?url=']
+        endpoints: ['/fetch?url=', '/api?url=', '/page?url=', '/people', '/accounts']
       });
+    }
+
+    // Email access list shared by Developer tools (stored in Cloudflare's cache).
+    if (here.pathname === '/people') {
+      const cache = caches.default;
+      const key = new Request(here.origin + '/__people');
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const hit = await cache.match(key);
+        if (hit) {
+          return new Response(request.method === 'HEAD' ? null : hit.body, {
+            status: 200,
+            headers: cors({
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store'
+            })
+          });
+        }
+        return json({ emails: [] });
+      }
+      if (request.method === 'POST' || request.method === 'PUT') {
+        let body = null;
+        try { body = await request.json(); } catch (e) {
+          return json({ error: 'Send JSON like {"emails":[...]}' }, 400);
+        }
+        const tiers = ['A', 'B', 'C', 'D'];
+        const emails = Array.isArray(body && body.emails)
+          ? body.emails
+              .filter((p) => p && typeof p.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email))
+              .slice(0, 200)
+              .map((p) => ({
+                email: String(p.email).toLowerCase().slice(0, 120),
+                tier: tiers.indexOf(p.tier) >= 0 ? p.tier : 'A',
+                expiresAt: Number(p.expiresAt) || 0,
+                at: Number(p.at) || Date.now()
+              }))
+          : [];
+        const stored = new Response(JSON.stringify({ emails: emails }), {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=31536000'
+          }
+        });
+        try { await cache.put(key, stored.clone()); } catch (e) {}
+        return json({ ok: true, emails: emails });
+      }
+      return json({ error: 'Use GET or POST.' }, 405);
+    }
+
+    // Accounts that accepted cookies (Developer tools show who is a developer and who is normal).
+    if (here.pathname === '/accounts') {
+      const cache = caches.default;
+      const key = new Request(here.origin + '/__accounts');
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const hit = await cache.match(key);
+        if (hit) {
+          return new Response(request.method === 'HEAD' ? null : hit.body, {
+            status: 200,
+            headers: cors({
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store'
+            })
+          });
+        }
+        return json({ accounts: [] });
+      }
+      if (request.method === 'POST' || request.method === 'PUT') {
+        let body = null;
+        try { body = await request.json(); } catch (e) {
+          return json({ error: 'Send JSON like {"accounts":[...]}' }, 400);
+        }
+        const clean = (p) => {
+          if (!p || typeof p.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) return null;
+          return {
+            email: String(p.email).toLowerCase().slice(0, 120),
+            dev: !!p.dev,
+            tier: ['A', 'B', 'C', 'D'].indexOf(p.tier) >= 0 ? p.tier : '',
+            source: String(p.source || '').slice(0, 20),
+            acceptedAt: Number(p.acceptedAt) || Date.now()
+          };
+        };
+        const incoming = Array.isArray(body && body.accounts) ? body.accounts.map(clean).filter(Boolean) : [];
+        let existing = [];
+        try {
+          const hit = await cache.match(key);
+          if (hit) {
+            const data = await hit.json();
+            if (data && Array.isArray(data.accounts)) existing = data.accounts;
+          }
+        } catch (e) {}
+        const merged = incoming.concat(existing)
+          .filter((p, i, arr) => arr.findIndex((x) => String(x.email).toLowerCase() === String(p.email).toLowerCase()) === i)
+          .sort((a, b) => (Number(b.acceptedAt) || 0) - (Number(a.acceptedAt) || 0))
+          .slice(0, 300);
+        const stored = new Response(JSON.stringify({ accounts: merged }), {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=31536000'
+          }
+        });
+        try { await cache.put(key, stored.clone()); } catch (e) {}
+        return json({ ok: true, accounts: merged });
+      }
+      return json({ error: 'Use GET or POST.' }, 405);
     }
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
