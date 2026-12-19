@@ -313,6 +313,102 @@
     cursor: pointer;
   }
   .explore-btn:active { transform: scale(.97); }
+  .sound-btn {
+    position: fixed;
+    right: 12px;
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+    z-index: 44;
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 999px;
+    background: #171d2a;
+    color: #dbe3f2;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+  }
+  .sound-btn:active { transform: scale(.97); }
+  body.on-start .sound-btn { display: none; }
+  .sound {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 47;
+    display: none;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 24px));
+    max-height: min(72vh, 560px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .sound.show { display: flex; }
+  .sound-body { padding: 12px 14px 14px; overflow-y: auto; }
+  .sound-boards {
+    display: flex;
+    gap: 6px;
+    padding-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sound-boards::-webkit-scrollbar { display: none; }
+  .sound-board-btn {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 1px solid #2b3750;
+    border-radius: 999px;
+    background: #172131;
+    color: #b9c6dc;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .sound-board-btn.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .sound-new {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 1px solid #2b3750;
+    border-radius: 999px;
+    background: #0f2338;
+    color: #93c5fd;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sound-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .sound-key {
+    appearance: none;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 4px;
+    border-radius: 14px;
+    border: 1px solid #2a3650;
+    background: #182235;
+    color: #e6eaf2;
+    font: inherit;
+    font-size: .74rem;
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .sound-key:active { transform: scale(.96); background: #1d4ed8; }
+  .sound-note { margin: 10px 2px 0; color: #6b7a93; font-size: .68rem; line-height: 1.4; }
   .tile {
     display: flex;
     flex-direction: column;
@@ -1208,6 +1304,7 @@
           <button class="explore-btn" type="button" data-q="free online games">Games</button>
           <button class="explore-btn" type="button" data-q="game cheats">Cheats</button>
           <button class="explore-btn" type="button" data-q="free movies">Movies</button>
+          <button class="explore-btn" id="exploreSound" type="button">Soundboard</button>
           <button class="explore-btn" id="exploreEffects" type="button">Effects</button>
           <button class="explore-btn" id="exploreReviews" type="button">Reviews</button>
         </div>
@@ -1262,6 +1359,23 @@
   </div>
 
   <div class="slash" id="slash" aria-hidden="true"><span>Samurai slashed a pop-up</span></div>
+
+  <button class="sound-btn" id="soundBtn" type="button" aria-label="Soundboard">SFX</button>
+  <section class="sound" id="soundPanel" aria-label="Soundboard" aria-hidden="true">
+    <header class="ai-head">
+      <div><h2 class="ai-title">Soundboard</h2><span class="ai-context" id="soundContext">Memes · Web Audio</span></div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="soundAdd" type="button" title="Add a sound" aria-label="Add a sound">+</button>
+        <button class="ai-icon" id="soundClose" type="button" aria-label="Close soundboard">×</button>
+      </div>
+    </header>
+    <div class="sound-body">
+      <div class="sound-boards" id="soundBoards"></div>
+      <div class="sound-grid" id="soundGrid"></div>
+      <input type="file" id="soundFile" accept="audio/*" hidden>
+      <p class="sound-note" id="soundNote">Tap a button to play. Upload sounds or make new boards; audio stays on this device.</p>
+    </div>
+  </section>
 
   <button class="review-btn" id="reviewBtn" type="button" aria-pressed="false" aria-label="App reviews">Reviews</button>
   <section class="review" id="reviewPanel" aria-label="App reviews" aria-hidden="true">
@@ -1461,6 +1575,7 @@
     { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
     { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
     { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
+    { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
     { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
   ];
 
@@ -1591,6 +1706,15 @@
   const accessSave = document.getElementById('accessSave');
   const accessClear = document.getElementById('accessClear');
   const accessList = document.getElementById('accessList');
+  const soundBtn = document.getElementById('soundBtn');
+  const soundPanel = document.getElementById('soundPanel');
+  const soundClose = document.getElementById('soundClose');
+  const soundAdd = document.getElementById('soundAdd');
+  const soundContext = document.getElementById('soundContext');
+  const soundBoards = document.getElementById('soundBoards');
+  const soundGrid = document.getElementById('soundGrid');
+  const soundFile = document.getElementById('soundFile');
+  const soundNote = document.getElementById('soundNote');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
 
@@ -1631,6 +1755,16 @@
   let pendingUpdate = '';
   let bgOpen = false;
   let accessOpen = false;
+  let soundOpen = false;
+  let soundActive = 'memes';
+  let soundCtx = null;
+  let soundCustom = [];
+  try {
+    soundCustom = JSON.parse(storageGet('xies_sound_boards') || '[]');
+    if (!Array.isArray(soundCustom)) soundCustom = [];
+  } catch (e) {
+    soundCustom = [];
+  }
   let accessAccounts = [];
   try {
     accessAccounts = JSON.parse(storageGet('xies_access') || '[]');
@@ -2508,6 +2642,10 @@
       }
       if (btn.id === 'exploreReviews') {
         openReview(true);
+        return;
+      }
+      if (btn.id === 'exploreSound') {
+        openSound(true);
         return;
       }
       const tab = activeTab();
@@ -3692,6 +3830,197 @@
     if (e.key === 'Escape' && accessOpen) {
       e.preventDefault();
       openAccess(false);
+    }
+  });
+
+  const SOUND_BUILTIN = [
+    { id: 'memes', name: 'Memes', builtin: true, sounds: [
+      { id: 'vine', name: 'Vine Boom' }, { id: 'airhorn', name: 'Airhorn' }, { id: 'bruh', name: 'Bruh' },
+      { id: 'sad', name: 'Sad Trombone' }, { id: 'rimshot', name: 'Rimshot' }, { id: 'oof', name: 'Oof' },
+      { id: 'bonk', name: 'Bonk' }, { id: 'fail', name: 'Fail' }, { id: 'nope', name: 'Nope' },
+      { id: 'pop', name: 'Pop' }, { id: 'whoosh', name: 'Whoosh' }, { id: 'drumroll', name: 'Drumroll' }
+    ] },
+    { id: 'effects', name: 'Effects', builtin: true, sounds: [
+      { id: 'boom', name: 'Boom' }, { id: 'sparkle', name: 'Anime Sparkle' }, { id: 'levelup', name: 'Level Up' },
+      { id: 'coin', name: 'Coin' }, { id: 'ding', name: 'Ding' }, { id: 'boing', name: 'Boing' },
+      { id: 'whoosh', name: 'Whoosh' }, { id: 'pop', name: 'Pop' }, { id: 'drumroll', name: 'Drumroll' }
+    ] }
+  ];
+
+  function getSoundCtx() {
+    try {
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      if (!soundCtx) soundCtx = new C();
+      if (soundCtx.state === 'suspended') soundCtx.resume().catch(() => {});
+      return soundCtx;
+    } catch (e) { return null; }
+  }
+
+  function st(ctx, o) {
+    const t = ctx.currentTime + (o.s || 0);
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = o.t || 'sine';
+    osc.frequency.setValueAtTime(o.f || 440, t);
+    if (o.e) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.e), t + o.d);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(o.g || 0.2, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + o.d);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(t); osc.stop(t + o.d + 0.05);
+  }
+
+  function sn(ctx, dur, start, gain, freq) {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    const t = ctx.currentTime + (start || 0);
+    src.buffer = buf;
+    g.gain.setValueAtTime(gain || 0.15, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (freq) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = freq;
+      src.connect(f); f.connect(g);
+    } else src.connect(g);
+    g.connect(ctx.destination);
+    src.start(t); src.stop(t + dur);
+  }
+
+  function playBuiltin(id) {
+    const ctx = getSoundCtx();
+    if (!ctx) { soundNote.textContent = 'This browser has no sound engine.'; return; }
+    if (id === 'vine') { st(ctx, { f: 120, e: 38, d: .7, g: .55 }); sn(ctx, .15, 0, .15, 160); }
+    else if (id === 'airhorn') { [0, .22, .44].forEach((s) => st(ctx, { f: 466, d: .16, t: 'sawtooth', g: .22, s: s })); }
+    else if (id === 'bruh') { st(ctx, { f: 170, e: 80, d: .45, t: 'sawtooth', g: .22 }); }
+    else if (id === 'sad') { [233, 220, 207, 196].forEach((f, i) => st(ctx, { f: f, d: .22, t: 'triangle', g: .25, s: i * .22 })); }
+    else if (id === 'rimshot') { sn(ctx, .12, 0, .25, 900); st(ctx, { f: 140, e: 55, d: .18, g: .35, s: .02 }); sn(ctx, .14, .16, .22, 1800); }
+    else if (id === 'oof') { sn(ctx, .1, 0, .25, 140); st(ctx, { f: 100, e: 45, d: .25, g: .45 }); }
+    else if (id === 'bonk') { st(ctx, { f: 240, e: 70, d: .16, t: 'square', g: .3 }); sn(ctx, .06, 0, .2, 700); }
+    else if (id === 'fail') { st(ctx, { f: 300, e: 180, d: .28, t: 'sawtooth', g: .22 }); st(ctx, { f: 180, e: 90, d: .4, t: 'sawtooth', g: .22, s: .28 }); }
+    else if (id === 'nope') { st(ctx, { f: 200, e: 120, d: .35, t: 'triangle', g: .2 }); }
+    else if (id === 'pop') { st(ctx, { f: 650, e: 180, d: .08, g: .3 }); }
+    else if (id === 'whoosh') { sn(ctx, .45, 0, .2, 900); }
+    else if (id === 'drumroll') { for (let i = 0; i < 14; i++) sn(ctx, .04, i * .045, .12, 1800); sn(ctx, .35, .65, .18, 1400); }
+    else if (id === 'boom') { st(ctx, { f: 120, e: 35, d: .5, g: .55 }); sn(ctx, .12, 0, .15, 180); }
+    else if (id === 'sparkle') { [1046, 1318, 1568, 2093].forEach((f, i) => st(ctx, { f: f, d: .3, g: .16, s: i * .08 })); }
+    else if (id === 'levelup') { [523, 659, 784, 1047].forEach((f, i) => st(ctx, { f: f, d: .22, t: 'triangle', g: .2, s: i * .09 })); }
+    else if (id === 'coin') { st(ctx, { f: 988, d: .08, t: 'square', g: .18 }); st(ctx, { f: 1319, d: .15, t: 'square', g: .18, s: .08 }); }
+    else if (id === 'ding') { st(ctx, { f: 880, d: .5, g: .22 }); st(ctx, { f: 1320, d: .5, g: .1 }); }
+    else if (id === 'boing') { st(ctx, { f: 220, e: 80, d: .4, t: 'triangle', g: .25 }); }
+  }
+
+  function saveSoundCustom() {
+    storageSet('xies_sound_boards', JSON.stringify(soundCustom));
+  }
+
+  function renderSound() {
+    soundBoards.textContent = '';
+    const all = SOUND_BUILTIN.concat(soundCustom);
+    all.forEach((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sound-board-btn' + (b.id === soundActive ? ' active' : '');
+      btn.textContent = b.name;
+      btn.addEventListener('click', () => { soundActive = b.id; renderSound(); });
+      soundBoards.appendChild(btn);
+    });
+    const nb = document.createElement('button');
+    nb.type = 'button';
+    nb.className = 'sound-new';
+    nb.textContent = '+ Board';
+    nb.addEventListener('click', () => {
+      const b = { id: 'b' + Date.now(), name: 'Board ' + (soundCustom.length + 1), sounds: [] };
+      soundCustom.push(b);
+      soundActive = b.id;
+      saveSoundCustom();
+      renderSound();
+      soundNote.textContent = 'New board created. Tap + to add a sound.';
+    });
+    soundBoards.appendChild(nb);
+    const board = all.find((b) => b.id === soundActive) || all[0];
+    soundActive = board.id;
+    soundContext.textContent = board.name + (board.builtin ? ' · built-in' : ' · custom');
+    soundGrid.textContent = '';
+    if (!board.sounds.length) {
+      const empty = document.createElement('div');
+      empty.className = 'sound-note';
+      empty.textContent = 'Empty board. Tap + to add a sound.';
+      soundGrid.appendChild(empty);
+    }
+    board.sounds.forEach((s) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sound-key';
+      btn.textContent = s.name;
+      btn.addEventListener('click', () => {
+        if (s.src) {
+          const a = new Audio(s.src);
+          a.play().catch(() => { soundNote.textContent = 'That sound could not play.'; });
+        } else playBuiltin(s.id);
+      });
+      soundGrid.appendChild(btn);
+    });
+  }
+
+  function openSound(open) {
+    soundOpen = open;
+    soundPanel.classList.toggle('show', open);
+    soundPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      if (settingsOpen) openSettings(false);
+      if (bgOpen) openBGPanel(false);
+      if (aiOpen) aiSetOpen(false);
+      if (reviewOpen) openReview(false);
+      if (accessOpen) openAccess(false);
+      renderSound();
+    }
+  }
+
+  function addSoundFile(file) {
+    if (!file || !/^audio\//.test(file.type)) {
+      soundNote.textContent = 'Pick an audio file such as MP3, WAV or M4A.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      let board = soundCustom.find((b) => b.id === soundActive);
+      if (!board) {
+        board = { id: 'b' + Date.now(), name: 'My sounds', sounds: [] };
+        soundCustom.push(board);
+        soundActive = board.id;
+      }
+      board.sounds.push({
+        id: 's' + Date.now(),
+        name: (file.name.replace(/\.[^.]+$/, '') || 'Sound').slice(0, 22),
+        src: String(reader.result)
+      });
+      saveSoundCustom();
+      renderSound();
+      soundNote.textContent = 'Added ' + file.name + '.';
+    };
+    reader.onerror = () => { soundNote.textContent = 'Could not read that audio.'; };
+    reader.readAsDataURL(file);
+  }
+
+  soundBtn.addEventListener('click', () => openSound(true));
+  soundClose.addEventListener('click', () => openSound(false));
+  soundPanel.addEventListener('click', (e) => {
+    if (e.target === soundPanel) openSound(false);
+  });
+  soundAdd.addEventListener('click', () => soundFile.click());
+  soundFile.addEventListener('change', () => {
+    if (soundFile.files && soundFile.files[0]) addSoundFile(soundFile.files[0]);
+    soundFile.value = '';
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && soundOpen) {
+      e.preventDefault();
+      openSound(false);
     }
   });
 
