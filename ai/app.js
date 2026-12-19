@@ -243,6 +243,7 @@
   const fixAskAi = document.getElementById('fixAskAi');
   const fixSites = document.getElementById('fixSites');
   const devFbiDownload = document.getElementById('devFbiDownload');
+  const devAiMaint = document.getElementById('devAiMaint');
   const serverUrl = document.getElementById('serverUrl');
   const serverSave = document.getElementById('serverSave');
   const serverNote = document.getElementById('serverNote');
@@ -1987,6 +1988,13 @@
     aiAsk(prompt);
   });
   if (devFbiDownload) devFbiDownload.addEventListener('click', rcDownloadFbiAnim);
+  if (devAiMaint) devAiMaint.addEventListener('click', () => {
+    storageSet('xies_ai_maintenance', aiMaintOn() ? '0' : '1');
+    if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
+    setAiMode(fmMode);
+    if (aiOpen) aiRender();
+    if (aiFoot) aiFoot.textContent = aiStatusText();
+  });
 
   function openFix(open) {
     fixOpen = !!open;
@@ -2324,6 +2332,7 @@
 
   function aiStatusText() {
     const p = aiPlan();
+    if (aiMaintOn()) return 'AI \u00b7 maintenance (unavailable)';
     if (fmMode && fmOnMaintenance()) return 'FreeMilk AI \u00b7 maintenance (owners only)';
     if (!fmMode) {
       const k = typeof akActive === 'function' ? akActive() : null;
@@ -2377,13 +2386,25 @@
       ', JavaScript loaded.';
   }
 
+  function aiMaintOn() {
+    return storageGet('xies_ai_maintenance') !== '0';
+  }
+  function aiMaintBlocked() {
+    return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
+  }
+  function aiMaintMessage() {
+    if (aiMaintOn()) return 'Xies AI is on maintenance right now. The AI is unavailable for now, so please try again later.';
+    return 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Xies AI instead, or add your own API key in Settings \u2192 AI API keys.';
+  }
+
   function setAiMode(fm) {
     fmMode = !!fm;
     aiPanel.classList.toggle('fm', fmMode);
-    aiPanel.classList.toggle('fm-maint', fmMode && fmOnMaintenance());
+    aiPanel.classList.toggle('maint', aiMaintOn());
+    aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
-    if (aiInput) aiInput.placeholder = fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask about homework or this page\u2026';
-    if (aiSend) aiSend.disabled = (fmMode && fmOnMaintenance()) || aiBusy || aiCooldownUntil > Date.now();
+    if (aiInput) aiInput.placeholder = aiMaintOn() ? 'AI is on maintenance right now' : (fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask about homework or this page\u2026');
+    if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
     updateAiContext();
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
   }
@@ -2413,9 +2434,10 @@
     aiPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     aiBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
     aiPanel.classList.toggle('fm', fmMode);
-    aiPanel.classList.toggle('fm-maint', fmMode && fmOnMaintenance());
+    aiPanel.classList.toggle('maint', aiMaintOn());
+    aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
-    if (aiSend) aiSend.disabled = (fmMode && fmOnMaintenance()) || aiBusy || aiCooldownUntil > Date.now();
+    if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
     if (open) {
       if (fixOpen) openFix(false);
       syncAiTuning();
@@ -2434,7 +2456,11 @@
       const welcome = document.createElement('div');
       welcome.className = 'ai-welcome';
       const strong = document.createElement('strong');
-      if (fmMode && fmOnMaintenance()) {
+      if (aiMaintOn()) {
+        strong.textContent = 'AI is on maintenance';
+        welcome.appendChild(strong);
+        welcome.appendChild(document.createTextNode('Xies AI and FreeMilk AI are on maintenance right now, so the AI is unavailable. Please try again later.'));
+      } else if (fmMode && fmOnMaintenance()) {
         strong.textContent = 'FreeMilk AI is on maintenance';
         welcome.appendChild(strong);
         welcome.appendChild(document.createTextNode('FreeMilk AI is on maintenance right now and is only open to the owner emails. You can still use Xies AI, or add your own API key in Settings \u2192 AI API keys to use your own model.'));
@@ -2579,8 +2605,8 @@
     const question = String(text || '').trim().slice(0, 1200);
     if (!question) return;
 
-    if (fmMode && fmOnMaintenance()) {
-      aiMessages.push({ role: 'error', content: 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Xies AI instead, or add your own API key in Settings \u2192 AI API keys.' });
+    if (aiMaintBlocked()) {
+      aiMessages.push({ role: 'error', content: aiMaintMessage() });
       aiRender();
       return;
     }
@@ -2686,13 +2712,18 @@
     } finally {
       aiBusy = false;
       aiSend.textContent = 'Ask';
-      aiSend.disabled = (fmMode && fmOnMaintenance()) || aiCooldownUntil > Date.now();
+      aiSend.disabled = aiMaintBlocked() || aiCooldownUntil > Date.now();
       if (aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
     }
   }
 
   async function aiAskScreen() {
     if (aiBusy) return;
+    if (aiMaintBlocked()) {
+      aiMessages.push({ role: 'error', content: aiMaintMessage() });
+      aiRender();
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       aiMessages.push({ role: 'error', content: 'Screen sharing is not available here. Pick a screenshot instead.' });
       aiRender();
@@ -3706,6 +3737,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v32', n: 'Xies AI and FreeMilk AI are now on full maintenance, so the AI is unavailable to everyone. Developer tools have an AI maintenance on/off button so the owner can turn it back on.' },
     { v: 'v31', n: 'Fix Xies now checks all Xies websites and passes the report to Xies AI so it can help fix them. Joining with a developer email plays the FBI split-and-rebuild animation, which can also be downloaded from Developer tools. Owner emails still skip the code.' },
     { v: 'v30', n: 'Developer tools add a blacklist with one-time re-entry codes, daily codes give non-owner emails 1 day of access (owner emails stay unlimited), and FreeMilk AI stays on maintenance for everyone except owner emails. AI API keys in Settings can use any provider or model.' },
     { v: 'v29', n: 'FreeMilk AI is now on maintenance for everyone except the owner emails. AI API keys can be added in Settings with a big model list and a custom model ID, so any provider or model can be used.' },
@@ -4482,6 +4514,7 @@
     if (rcDevToday) rcDevToday.textContent = num;
     if (rcDevDate) rcDevDate.textContent = 'Today is ' + rcDayStr() + ' · resets every day at midnight. Only the owner and FreeMilk AI know this number.';
     if (rcDevOwner) rcDevOwner.textContent = 'Owner emails: ' + rcOwnerEmails().join(', ') + '.';
+    if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
     if (rcDevCodes) {
       rcDevCodes.textContent = '';
       ['A', 'B', 'C', 'D'].forEach((letter) => {

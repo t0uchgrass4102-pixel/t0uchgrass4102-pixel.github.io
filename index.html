@@ -1350,6 +1350,8 @@
   .fbi-slash { position: absolute; left: -20%; top: 50%; z-index: 2; width: 140%; height: 4px; background: linear-gradient(90deg, transparent, #fff, #f5c542, transparent); box-shadow: 0 0 20px #f5c542; animation: fbiSlash .55s ease-out forwards; }
   @keyframes fbiSlash { 0% { transform: rotate(-16deg) translateX(-110%); opacity: 0; } 30% { opacity: 1; } 100% { transform: rotate(-16deg) translateX(110%); opacity: 0; } }
   @keyframes fbiBadge { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); } }
+  .ai.maint .ai-chips { display: none !important; }
+  .ai.maint .ai-form { opacity: .55; }
 </style>
 </head>
 <body>
@@ -1886,6 +1888,7 @@
           <button class="settings-btn" id="devPersonAdd" type="button">Add person</button>
           <button class="settings-btn" id="devLock" type="button">Lock Developer tools</button>
           <button class="settings-btn" id="devFbiDownload" type="button">Download FBI animation</button>
+          <button class="settings-btn" id="devAiMaint" type="button">AI maintenance: ON — turn off</button>
         </div>
         <div id="devPeople"></div>
         <p class="review-note" style="margin-top:12px">Accounts that accepted cookies (Developer = owner or dev account, Normal = regular account):</p>
@@ -1990,6 +1993,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=31"></script>
+<script src="/ai/app.js?v=32"></script>
 </body>
 </html>
