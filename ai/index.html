@@ -293,6 +293,26 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 10px;
   }
+  .explore {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 14px;
+  }
+  .explore-btn {
+    appearance: none;
+    border: 1px solid #2b3750;
+    border-radius: 999px;
+    background: rgba(23, 33, 49, .75);
+    color: #cbd5e1;
+    padding: 7px 11px;
+    font: inherit;
+    font-size: .74rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .explore-btn:active { transform: scale(.97); }
   .tile {
     display: flex;
     flex-direction: column;
@@ -844,6 +864,105 @@
     font-size: .68rem;
     line-height: 1.4;
   }
+  body.has-bg .start { background: rgba(8, 12, 20, .52); }
+  body.has-bg .viewport { background: transparent; }
+  body.has-bg .topbar,
+  body.has-bg .tabstrip,
+  body.has-bg .navbar { background: rgba(9, 13, 20, .82); }
+  body.has-bg .ai,
+  body.has-bg .review,
+  body.has-bg .settings-card,
+  body.has-bg .bg-card { background: rgba(15, 21, 34, .95); }
+  body.has-bg .tab { background: rgba(20, 26, 38, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  body.has-bg .tab.active { background: rgba(30, 41, 59, .92); }
+  .bgpanel {
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+    background: rgba(5, 8, 14, .78);
+    overflow: auto;
+  }
+  .bgpanel.show { display: flex; }
+  .bg-card {
+    width: min(100%, 450px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    border-radius: 22px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  }
+  .bg-body { padding: 12px 14px 16px; }
+  .bg-preview {
+    height: 150px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    border: 1px solid #2a3650;
+    background-color: #0d1118;
+    background-size: cover;
+    background-position: center;
+  }
+  .bg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bg-actions .settings-btn { flex: 1 1 120px; }
+  .bg-url-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  #bgUrl {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 0 12px;
+    font: inherit;
+    font-size: .82rem;
+    outline: none;
+  }
+  #bgUrl:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .bg-url-row .ai-send { height: 40px; }
+  .bg-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .bg-swatch {
+    appearance: none;
+    height: 54px;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background-size: cover;
+    background-position: center;
+    color: #fff;
+    font: inherit;
+    font-size: .68rem;
+    font-weight: 700;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .8);
+    cursor: pointer;
+  }
+  .bg-swatch:active { transform: scale(.97); }
+  .bg-note {
+    margin: 10px 2px 0;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
   .update {
     position: fixed;
     top: calc(10px + env(safe-area-inset-top, 0px));
@@ -885,6 +1004,53 @@
     color: #cbd5e1;
     font-size: 1rem;
   }
+  .slash {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: none;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .slash.show { display: block; }
+  .slash::before {
+    content: "";
+    position: absolute;
+    left: -20%;
+    top: 45%;
+    width: 140%;
+    height: 5px;
+    background: linear-gradient(90deg, transparent, #fff, #f87171, #fff, transparent);
+    box-shadow: 0 0 22px #f87171;
+    transform: rotate(-18deg) translateX(-100%);
+    animation: slashOne 700ms ease-out forwards;
+  }
+  .slash::after {
+    content: "";
+    position: absolute;
+    left: -20%;
+    top: 55%;
+    width: 140%;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #fca5a5, #fff, transparent);
+    transform: rotate(14deg) translateX(100%);
+    animation: slashTwo 750ms ease-out forwards;
+  }
+  .slash span {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(10, 14, 22, .82);
+    border: 1px solid #f87171;
+    color: #fecaca;
+    font-size: .78rem;
+    font-weight: 700;
+  }
+  @keyframes slashOne { to { transform: rotate(-18deg) translateX(100%); } }
+  @keyframes slashTwo { to { transform: rotate(14deg) translateX(-100%); } }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .01ms !important;
@@ -1013,6 +1179,12 @@
         <div class="guest-chip">Guest mode</div>
         <p class="start-sub">Search anything, open apps, or watch videos without signing in.</p>
         <div class="tiles" id="tiles"></div>
+        <div class="explore" aria-label="Explore">
+          <button class="explore-btn" type="button" data-q="free online games">Games</button>
+          <button class="explore-btn" type="button" data-q="game cheats">Cheats</button>
+          <button class="explore-btn" type="button" data-q="free movies">Movies</button>
+          <button class="explore-btn" id="exploreEffects" type="button">Effects</button>
+        </div>
         <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
       </div>
     </div>
@@ -1046,6 +1218,7 @@
       <button class="ai-chip" type="button" data-prompt="Give me 3 practice questions about the page I'm on, then wait for my answers.">Quiz me</button>
       <button class="ai-chip" type="button" data-prompt="Help me get started on my homework. Ask me what I'm working on.">Help with homework</button>
       <button class="ai-chip" id="aiScreen" type="button">Share screen</button>
+      <button class="ai-chip" id="aiShot" type="button">Upload screenshot</button>
     </div>
     <div class="ai-log" id="aiLog" aria-live="polite"></div>
     <form class="ai-form" id="aiForm">
@@ -1053,6 +1226,7 @@
       <button class="ai-send" id="aiSend" type="submit">Ask</button>
     </form>
     <div class="ai-foot" id="aiFoot">Free AI · ready</div>
+    <input type="file" id="screenFile" accept="image/*" hidden>
   </section>
 
   <div class="update" id="updateToast" role="status" aria-live="polite" aria-hidden="true">
@@ -1060,6 +1234,8 @@
     <button id="updateReload" type="button">Reload</button>
     <button class="update-close" id="updateClose" type="button" aria-label="Dismiss update">×</button>
   </div>
+
+  <div class="slash" id="slash" aria-hidden="true"><span>Samurai slashed a pop-up</span></div>
 
   <button class="review-btn" id="reviewBtn" type="button" aria-pressed="false" aria-label="App reviews">Reviews</button>
   <section class="review" id="reviewPanel" aria-label="App reviews" aria-hidden="true">
@@ -1084,6 +1260,34 @@
       </div>
       <div class="review-list" id="reviewList"></div>
       <p class="review-note">Saved on this device. Good reviews tell us what to keep; bad reviews tell us what to fix.</p>
+    </div>
+  </section>
+
+  <section class="bgpanel" id="bgPanel" aria-hidden="true">
+    <div class="bg-card" role="dialog" aria-modal="true" aria-label="Background">
+      <header class="settings-head">
+        <div>
+          <h2>Background</h2>
+          <span class="settings-sub">Make Xies yours</span>
+        </div>
+        <button class="ai-icon" id="bgClose" type="button" aria-label="Close background">×</button>
+      </header>
+      <div class="bg-body">
+        <div class="bg-preview" id="bgPreview" aria-label="Background preview"></div>
+        <div class="bg-actions">
+          <button class="settings-btn" id="bgMonthly" type="button">Monthly default</button>
+          <button class="settings-btn" id="bgUpload" type="button">Upload picture</button>
+          <button class="settings-btn" id="bgPaste" type="button">Paste image</button>
+          <button class="settings-btn" id="bgRandom" type="button">Random photo</button>
+        </div>
+        <div class="bg-url-row">
+          <input id="bgUrl" type="url" placeholder="Paste an image URL..." autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="ai-send" id="bgUrlGo" type="button">Use</button>
+        </div>
+        <div class="bg-swatches" id="bgSwatches"></div>
+        <p class="bg-note" id="bgNote">Upload from Files, paste an image or image address, or use any picture URL. Pictures stay on this device.</p>
+        <input type="file" id="bgFile" accept="image/*" hidden>
+      </div>
     </div>
   </section>
 
@@ -1129,6 +1333,13 @@
             <span class="setting-desc">No account needed. Tabs and history stay in this session.</span>
           </div>
           <span class="settings-badge">On</span>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Background</strong>
+            <span class="setting-desc">Monthly default, upload, paste or use any image URL.</span>
+          </div>
+          <button class="settings-btn" id="backgroundBtn" type="button">Change</button>
         </div>
         <div class="setting-row">
           <div>
@@ -1270,6 +1481,8 @@
   const aiFoot = document.getElementById('aiFoot');
   const aiClear = document.getElementById('aiClear');
   const aiScreen = document.getElementById('aiScreen');
+  const aiShot = document.getElementById('aiShot');
+  const screenFile = document.getElementById('screenFile');
   const aiClose = document.getElementById('aiClose');
   const aiContextEl = document.getElementById('aiContext');
   const settingsBtn = document.getElementById('settingsBtn');
@@ -1296,6 +1509,21 @@
   const updateText = document.getElementById('updateText');
   const updateReload = document.getElementById('updateReload');
   const updateClose = document.getElementById('updateClose');
+  const backgroundBtn = document.getElementById('backgroundBtn');
+  const bgPanel = document.getElementById('bgPanel');
+  const bgClose = document.getElementById('bgClose');
+  const bgPreview = document.getElementById('bgPreview');
+  const bgMonthly = document.getElementById('bgMonthly');
+  const bgUpload = document.getElementById('bgUpload');
+  const bgPaste = document.getElementById('bgPaste');
+  const bgRandom = document.getElementById('bgRandom');
+  const bgUrl = document.getElementById('bgUrl');
+  const bgUrlGo = document.getElementById('bgUrlGo');
+  const bgSwatches = document.getElementById('bgSwatches');
+  const bgFile = document.getElementById('bgFile');
+  const bgNote = document.getElementById('bgNote');
+  const slashEl = document.getElementById('slash');
+  let slashTimer = null;
 
   const tabs = [];
   let activeId = null;
@@ -1332,6 +1560,7 @@
   let reviewOpen = false;
   let reviewType = '';
   let pendingUpdate = '';
+  let bgOpen = false;
   let reviews = [];
   try {
     reviews = JSON.parse(storageGet('xies_reviews') || '[]');
@@ -1823,6 +2052,7 @@
         'document.addEventListener("keydown",function(){t=Date.now()},true);' +
         'try{var ow=window.open;window.open=function(){' +
         'try{if(Date.now()-t<800){t=0;return ow.apply(window,arguments)}}catch(e){}' +
+        'try{parent.postMessage({source:"xies",type:"popup"},"*")}catch(e){}' +
         'return null}}catch(e){}' +
         '})();<\/script>';
     }
@@ -1860,10 +2090,20 @@
       '.box{max-width:360px}h1{font-size:1.05rem;margin:0 0 8px}' +
       'p{color:#8b99b0;font-size:.85rem;line-height:1.5;margin:0 0 6px;word-break:break-word}' +
       'p a{color:#7dd3fc}' +
-      'button{margin-top:16px;appearance:none;border:0;border-radius:999px;background:#2563eb;' +
+      '.doorbtn{position:relative;display:block;width:200px;height:150px;margin:0 auto 14px;padding:0;border:1px solid #334155;border-radius:16px;background:#0b1220;overflow:hidden;cursor:pointer;box-shadow:0 0 28px rgba(124,58,237,.35)}' +
+      '.doorbtn::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#1f2937 0 10px,#151d2b 10px 12px);opacity:.95}' +
+      '.doorbtn::after{content:"";position:absolute;left:50%;top:20px;width:58px;height:116px;margin-left:-29px;border-radius:28px 28px 0 0;background:linear-gradient(180deg,#7c3aed,#1d4ed8);box-shadow:0 0 32px rgba(124,58,237,.9);transform-origin:left center;animation:doorOpen 1.4s ease-in-out infinite alternate}' +
+      '.demon{position:absolute;left:6px;top:50px;width:32px;height:50px;border-radius:50% 50% 30% 30%;background:#f87171;box-shadow:0 0 18px rgba(248,113,113,.9);z-index:2;animation:demonWalk 2.2s ease-in-out infinite}' +
+      '.demon::before,.demon::after{content:"";position:absolute;top:-12px;width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:18px solid #f87171}' +
+      '.demon::before{left:4px;transform:rotate(-18deg)}.demon::after{right:4px;transform:rotate(18deg)}' +
+      '.doorlabel{position:absolute;left:0;right:0;bottom:7px;z-index:3;color:#fff;font-size:.62rem;font-weight:800;letter-spacing:.08em;text-shadow:0 1px 6px #000}' +
+      '@keyframes demonWalk{0%{transform:translateX(-45px);opacity:0}25%{opacity:1}70%{transform:translateX(76px)}100%{transform:translateX(140px);opacity:0}}' +
+      '@keyframes doorOpen{from{transform:scaleX(.25);filter:brightness(.7)}to{transform:scaleX(1);filter:brightness(1.35)}}' +
+      'button{margin-top:8px;appearance:none;border:0;border-radius:999px;background:#2563eb;' +
       'color:#fff;padding:10px 18px;font:inherit;font-weight:600;font-size:.85rem}' +
       '</style></head><body><div class="box">' +
-      '<h1>Couldn\u2019t load this page</h1>' +
+      '<button class="doorbtn" type="button" title="Tap the door to unblock" onclick="parent.postMessage({source:\'xies\',type:\'reload\'},\'*\')"><span class="demon"></span><span class="doorlabel">TAP THE DOOR TO UNBLOCK</span></button>' +
+      '<h1>Blocked</h1>' +
       '<p>' + escapeHtml(url) + '</p>' +
       '<p>' + escapeHtml(detail) + '</p>' +
       '<p><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">Open this site directly in a new tab</a></p>' +
@@ -2185,6 +2425,17 @@
     tilesEl.appendChild(b);
   });
 
+  document.querySelectorAll('.explore-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.id === 'exploreEffects') {
+        openBGPanel(true);
+        return;
+      }
+      const tab = activeTab();
+      if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
+    });
+  });
+
   // Messages from proxied pages
   window.addEventListener('message', (e) => {
     const data = e.data;
@@ -2202,6 +2453,8 @@
       if (u) navigateTab(tab, u);
     } else if (data.type === 'reload') {
       if (currentUrl(tab)) loadUrl(tab, currentUrl(tab));
+    } else if (data.type === 'popup') {
+      showSlash();
     }
   });
 
@@ -2591,8 +2844,9 @@
   async function aiAskScreen() {
     if (aiBusy) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      aiMessages.push({ role: 'error', content: 'Screen sharing is not available in this browser. Try Chrome on a Chromebook or computer.' });
+      aiMessages.push({ role: 'error', content: 'Screen sharing is not available here. Pick a screenshot instead.' });
       aiRender();
+      try { screenFile.click(); } catch (e) {}
       return;
     }
     if (aiCooldownUntil > Date.now()) {
@@ -2605,7 +2859,7 @@
 
     let stream = null;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 4 }, audio: false });
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
       const video = document.createElement('video');
       video.srcObject = stream;
       video.muted = true;
@@ -2666,7 +2920,91 @@
       if (stream) {
         try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
       }
-      aiMessages.push({ role: 'error', content: 'Screen sharing was cancelled or blocked. Allow it and try again.' });
+      const name = err && err.name ? err.name : '';
+      if (name === 'NotSupportedError' || name === 'TypeError') {
+        aiMessages.push({ role: 'error', content: 'Screen sharing is not supported here. Pick a screenshot instead.' });
+        aiRender();
+        try { screenFile.click(); } catch (e) {}
+      } else {
+        aiMessages.push({ role: 'error', content: 'Screen sharing was cancelled or blocked. Allow it and try again, or upload a screenshot.' });
+        aiRender();
+      }
+    } finally {
+      aiBusy = false;
+      aiSend.textContent = 'Ask';
+      aiSend.disabled = aiCooldownUntil > Date.now();
+    }
+  }
+
+  function readShotFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const max = 960;
+            const scale = Math.min(1, max / Math.max(img.width || max, img.height || max));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round((img.width || max) * scale));
+            canvas.height = Math.max(1, Math.round((img.height || max) * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            let data;
+            try { data = canvas.toDataURL('image/jpeg', 0.72); } catch (e) { data = String(reader.result); }
+            resolve(data);
+          } catch (e) {
+            reject(e);
+          }
+        };
+        img.onerror = () => reject(new Error('Not an image'));
+        img.src = String(reader.result);
+      };
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function aiVisionSend(image, userText) {
+    aiBusy = true;
+    aiSend.disabled = true;
+    aiSend.textContent = '\u2026';
+    aiMessages.push({ role: 'user', content: userText });
+    aiRender();
+    const ctx = aiTabContext();
+    const sys = 'You are Xies AI, a calm study helper. The user shared a screenshot. ' +
+      'Read what is on it and help with schoolwork, homework, or the app they are using. ' +
+      'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
+      (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '');
+    const apiMessages = [
+      { role: 'system', content: sys.slice(0, 1800) },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Here is a screenshot. What is on it, and how can you help?' },
+          { type: 'image_url', image_url: { url: image } }
+        ]
+      }
+    ];
+    try {
+      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b']);
+      const res = result.res;
+      if (res && res.ok && result.answer) {
+        aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
+        aiCooldownUntil = 0;
+        aiFoot.textContent = 'Free AI \u00b7 ready';
+        aiRender();
+      } else {
+        let reason = '';
+        try {
+          const parsed = JSON.parse(String(result.raw || ''));
+          if (parsed && parsed.error) reason = parsed.error.message || '';
+        } catch (e) {}
+        if (!reason && res) reason = 'HTTP ' + res.status;
+        aiMessages.push({ role: 'error', content: 'Screen help failed: ' + (reason || 'try again') });
+        aiRender();
+      }
+    } catch (err) {
+      aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
       aiRender();
     } finally {
       aiBusy = false;
@@ -2674,6 +3012,30 @@
       aiSend.disabled = aiCooldownUntil > Date.now();
     }
   }
+
+  async function aiAskScreenshot(file) {
+    if (!file || aiBusy) return;
+    if (aiCooldownUntil > Date.now()) {
+      const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
+      aiMessages.push({ role: 'error', content: 'The free AI is busy. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then try again.' });
+      aiRender();
+      updateAiCooldown();
+      return;
+    }
+    try {
+      const image = await readShotFile(file);
+      await aiVisionSend(image, 'I uploaded a screenshot. Help me with what is on it.');
+    } catch (e) {
+      aiMessages.push({ role: 'error', content: 'Could not read that screenshot. Pick a JPG, PNG or WebP image.' });
+      aiRender();
+    }
+  }
+
+  aiShot.addEventListener('click', () => screenFile.click());
+  screenFile.addEventListener('change', () => {
+    if (screenFile.files && screenFile.files[0]) aiAskScreenshot(screenFile.files[0]);
+    screenFile.value = '';
+  });
 
   aiBtn.addEventListener('click', () => aiSetOpen(!aiOpen));
   aiClose.addEventListener('click', () => aiSetOpen(false));
@@ -2956,6 +3318,237 @@
     updateToast.setAttribute('aria-hidden', 'true');
   });
 
+  const MONTH_BACKGROUNDS = [
+    'radial-gradient(900px 500px at 15% 0%, #1d4ed8 0%, transparent 55%), radial-gradient(800px 500px at 90% 15%, #7c3aed 0%, transparent 55%), linear-gradient(160deg, #080d18, #111827)',
+    'radial-gradient(900px 500px at 20% 10%, #be123c 0%, transparent 55%), radial-gradient(800px 500px at 90% 0%, #f97316 0%, transparent 50%), linear-gradient(160deg, #140b12, #1a1016)',
+    'radial-gradient(900px 500px at 15% 5%, #0e7490 0%, transparent 55%), radial-gradient(800px 500px at 90% 20%, #22c55e 0%, transparent 50%), linear-gradient(160deg, #071116, #0b1714)',
+    'radial-gradient(900px 500px at 20% 0%, #db2777 0%, transparent 55%), radial-gradient(800px 500px at 85% 20%, #a855f7 0%, transparent 50%), linear-gradient(160deg, #170b16, #14101c)',
+    'radial-gradient(900px 500px at 10% 10%, #15803d 0%, transparent 55%), radial-gradient(800px 500px at 90% 0%, #84cc16 0%, transparent 50%), linear-gradient(160deg, #08120c, #10170b)',
+    'radial-gradient(900px 500px at 20% 0%, #0369a1 0%, transparent 55%), radial-gradient(800px 500px at 90% 20%, #06b6d4 0%, transparent 50%), linear-gradient(160deg, #071018, #0a161a)',
+    'radial-gradient(900px 500px at 15% 10%, #b91c1c 0%, transparent 55%), radial-gradient(800px 500px at 90% 0%, #f59e0b 0%, transparent 50%), linear-gradient(160deg, #160b0b, #1a1409)',
+    'radial-gradient(900px 500px at 20% 0%, #7c3aed 0%, transparent 55%), radial-gradient(800px 500px at 90% 15%, #ec4899 0%, transparent 50%), linear-gradient(160deg, #100b18, #170c14)',
+    'radial-gradient(900px 500px at 15% 0%, #ca8a04 0%, transparent 55%), radial-gradient(800px 500px at 90% 20%, #ea580c 0%, transparent 50%), linear-gradient(160deg, #151006, #1a0f08)',
+    'radial-gradient(900px 500px at 20% 0%, #4338ca 0%, transparent 55%), radial-gradient(800px 500px at 90% 15%, #0ea5e9 0%, transparent 50%), linear-gradient(160deg, #0a0b17, #0a1219)',
+    'radial-gradient(900px 500px at 15% 5%, #334155 0%, transparent 55%), radial-gradient(800px 500px at 90% 20%, #0f766e 0%, transparent 50%), linear-gradient(160deg, #0c1016, #0b1414)',
+    'radial-gradient(900px 500px at 20% 0%, #9f1239 0%, transparent 55%), radial-gradient(800px 500px at 90% 15%, #38bdf8 0%, transparent 50%), linear-gradient(160deg, #160a10, #0b1219)'
+  ];
+  const BG_SWATCHES = [
+    { name: 'Anime sky', value: 'radial-gradient(800px 400px at 20% 0%, #38bdf8 0%, transparent 55%), radial-gradient(700px 400px at 90% 10%, #f472b6 0%, transparent 50%), linear-gradient(160deg, #10163a, #1a1030)' },
+    { name: 'Movie night', value: 'radial-gradient(800px 400px at 15% 0%, #7f1d1d 0%, transparent 55%), radial-gradient(700px 400px at 90% 10%, #f59e0b 0%, transparent 50%), linear-gradient(160deg, #140808, #1a1008)' },
+    { name: 'Ocean', value: 'radial-gradient(800px 400px at 20% 0%, #0e7490 0%, transparent 55%), radial-gradient(700px 400px at 90% 10%, #1d4ed8 0%, transparent 50%), linear-gradient(160deg, #061018, #071427)' },
+    { name: 'Sunset', value: 'radial-gradient(800px 400px at 20% 0%, #f97316 0%, transparent 55%), radial-gradient(700px 400px at 90% 10%, #db2777 0%, transparent 50%), linear-gradient(160deg, #1a0d08, #1a0a14)' },
+    { name: 'Forest', value: 'radial-gradient(800px 400px at 20% 0%, #15803d 0%, transparent 55%), radial-gradient(700px 400px at 90% 10%, #84cc16 0%, transparent 50%), linear-gradient(160deg, #07120b, #101607)' },
+    { name: 'Mono', value: 'radial-gradient(800px 400px at 20% 0%, #475569 0%, transparent 55%), radial-gradient(700px 400px at 90% 10%, #94a3b8 0%, transparent 50%), linear-gradient(160deg, #0b0f14, #14181f)' }
+  ];
+
+  function monthlyBackground() {
+    return MONTH_BACKGROUNDS[new Date().getMonth() % MONTH_BACKGROUNDS.length];
+  }
+
+  function paintBackground(value) {
+    document.body.style.backgroundImage = value;
+    document.body.style.backgroundSize = 'cover';
+    document.body.style.backgroundPosition = 'center';
+    document.body.style.backgroundAttachment = 'fixed';
+    document.body.classList.add('has-bg');
+    bgPreview.style.backgroundImage = value;
+  }
+
+  function saveBackground(type, value) {
+    storageSet('xies_background', JSON.stringify({ type: type, value: value || '', at: Date.now() }));
+  }
+
+  function setBackground(type, value) {
+    const v = String(value || '').trim();
+    let css = '';
+    if (type === 'monthly') {
+      css = monthlyBackground();
+      saveBackground('monthly', '');
+      bgNote.textContent = 'Monthly background on.';
+    } else if (type === 'url') {
+      if (!/^(https?:\/\/|data:image\/)/i.test(v)) {
+        bgNote.textContent = 'Enter a full image address starting with https://';
+        return;
+      }
+      css = 'linear-gradient(rgba(5,8,14,.18), rgba(5,8,14,.42)), url("' + v.replace(/"/g, '%22') + '")';
+      saveBackground('url', v);
+      bgNote.textContent = 'Image background on.';
+    } else if (type === 'image') {
+      if (!v) return;
+      css = 'linear-gradient(rgba(5,8,14,.12), rgba(5,8,14,.38)), url("' + v + '")';
+      saveBackground('image', v);
+      bgNote.textContent = 'Uploaded background on.';
+    } else {
+      if (!v) return;
+      css = v;
+      saveBackground('css', v);
+      bgNote.textContent = 'Background on.';
+    }
+    paintBackground(css);
+  }
+
+  function loadSavedBackground() {
+    let saved = null;
+    try { saved = JSON.parse(storageGet('xies_background') || 'null'); } catch (e) {}
+    if (!saved || !saved.type) {
+      setBackground('monthly', '');
+      return;
+    }
+    if (saved.type === 'monthly') {
+      paintBackground(monthlyBackground());
+      bgNote.textContent = 'Monthly background on.';
+    } else if (saved.type === 'url' && saved.value) {
+      paintBackground('linear-gradient(rgba(5,8,14,.18), rgba(5,8,14,.42)), url("' + String(saved.value).replace(/"/g, '%22') + '")');
+      bgUrl.value = saved.value;
+      bgNote.textContent = 'Image background on.';
+    } else if (saved.type === 'image' && saved.value) {
+      paintBackground('linear-gradient(rgba(5,8,14,.12), rgba(5,8,14,.38)), url("' + saved.value + '")');
+      bgNote.textContent = 'Uploaded background on.';
+    } else if (saved.type === 'css' && saved.value) {
+      paintBackground(saved.value);
+      bgNote.textContent = 'Background on.';
+    } else {
+      paintBackground(monthlyBackground());
+    }
+  }
+
+  function openBGPanel(open) {
+    bgOpen = open;
+    bgPanel.classList.toggle('show', open);
+    bgPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      if (settingsOpen) openSettings(false);
+      if (aiOpen) aiSetOpen(false);
+      if (reviewOpen) openReview(false);
+      bgPreview.style.backgroundImage = document.body.style.backgroundImage;
+      buildBgSwatches();
+    }
+  }
+
+  function handleBgFile(file) {
+    if (!file || !/^image\//.test(file.type)) {
+      bgNote.textContent = 'That file is not a picture.';
+      return;
+    }
+    bgNote.textContent = 'Reading picture…';
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const max = 1600;
+          const scale = Math.min(1, max / Math.max(img.width || max, img.height || max));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round((img.width || max) * scale));
+          canvas.height = Math.max(1, Math.round((img.height || max) * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          let data;
+          try { data = canvas.toDataURL('image/jpeg', 0.82); } catch (e) { data = String(reader.result); }
+          setBackground('image', data);
+        } catch (e) {
+          bgNote.textContent = 'Could not use that picture.';
+        }
+      };
+      img.onerror = () => { bgNote.textContent = 'Could not read that picture.'; };
+      img.src = String(reader.result);
+    };
+    reader.onerror = () => { bgNote.textContent = 'Could not read that file.'; };
+    reader.readAsDataURL(file);
+  }
+
+  async function pasteBackground() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.read) {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const type = item.types.find((t) => t.indexOf('image/') === 0);
+          if (type) {
+            const blob = await item.getType(type);
+            handleBgFile(new File([blob], 'pasted-image', { type: type }));
+            return;
+          }
+        }
+      }
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = (await navigator.clipboard.readText()).trim();
+        if (/^(https?:\/\/|data:image\/)/i.test(text)) {
+          bgUrl.value = text;
+          setBackground('url', text);
+          return;
+        }
+      }
+      bgNote.textContent = 'Copy an image or image address first, then tap Paste.';
+    } catch (e) {
+      bgNote.textContent = 'Copy an image or paste its address in the box above.';
+    }
+  }
+
+  function buildBgSwatches() {
+    if (bgSwatches.children.length) return;
+    BG_SWATCHES.forEach((item) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'bg-swatch';
+      b.style.backgroundImage = item.value;
+      b.textContent = item.name;
+      b.addEventListener('click', () => setBackground('css', item.value));
+      bgSwatches.appendChild(b);
+    });
+  }
+
+  backgroundBtn.addEventListener('click', () => openBGPanel(true));
+  bgClose.addEventListener('click', () => openBGPanel(false));
+  bgPanel.addEventListener('click', (e) => {
+    if (e.target === bgPanel) openBGPanel(false);
+  });
+  bgMonthly.addEventListener('click', () => setBackground('monthly', ''));
+  bgUpload.addEventListener('click', () => bgFile.click());
+  bgPaste.addEventListener('click', pasteBackground);
+  bgRandom.addEventListener('click', () => setBackground('url', 'https://picsum.photos/1920/1080?random=' + Date.now()));
+  bgUrlGo.addEventListener('click', () => setBackground('url', bgUrl.value));
+  bgUrl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      setBackground('url', bgUrl.value);
+    }
+  });
+  bgFile.addEventListener('change', () => {
+    if (bgFile.files && bgFile.files[0]) handleBgFile(bgFile.files[0]);
+    bgFile.value = '';
+  });
+  document.addEventListener('paste', (e) => {
+    if (!bgOpen || e.target === bgUrl) return;
+    try {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (items) {
+        for (const item of items) {
+          if (item.type.indexOf('image/') === 0) {
+            const file = item.getAsFile();
+            if (file) {
+              e.preventDefault();
+              handleBgFile(file);
+              return;
+            }
+          }
+        }
+      }
+      const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+      if (text && /^(https?:\/\/|data:image\/)/i.test(text.trim())) {
+        bgUrl.value = text.trim();
+        setBackground('url', text.trim());
+      }
+    } catch (err) {}
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && bgOpen) {
+      e.preventDefault();
+      openBGPanel(false);
+    }
+  });
+
+  buildBgSwatches();
+  loadSavedBackground();
+
   renderReviews();
   syncReviewChoices();
 
@@ -2963,6 +3556,18 @@
 
   cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
   cookieDecline.addEventListener('click', () => saveCookieChoice('declined'));
+
+  function showSlash() {
+    if (!slashEl) return;
+    slashEl.classList.remove('show');
+    void slashEl.offsetWidth;
+    slashEl.classList.add('show');
+    if (slashTimer) clearTimeout(slashTimer);
+    slashTimer = setTimeout(() => {
+      slashEl.classList.remove('show');
+      slashTimer = null;
+    }, 900);
+  }
 
   const startNoteEl = document.querySelector('.start-note');
   if (startNoteEl) {
