@@ -4,10 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xies">
 <title>Xies — free web proxy</title>
 <link rel="icon" id="favicon" href="data:,">
 <style>
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html, body { height: 100%; }
   body {
     margin: 0;
@@ -261,6 +265,28 @@
     line-height: 1.45;
     margin: 8px auto 24px;
     max-width: 360px;
+  }
+  .guest-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, .12);
+    border: 1px solid rgba(34, 197, 94, .35);
+    color: #86efac;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .guest-chip::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4ade80;
   }
   .tiles {
     display: grid;
@@ -539,6 +565,170 @@
     .btn { padding: 8px 9px; font-size: .76rem; }
   }
 
+  /* Settings */
+  .settings {
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+    background: rgba(5, 8, 14, .72);
+    overflow: auto;
+  }
+  .settings.show { display: flex; }
+  .settings-card {
+    width: min(100%, 420px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    border-radius: 22px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  }
+  .settings-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #0f1622;
+    border-bottom: 1px solid #1f2a3d;
+  }
+  .settings-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    color: #f1f5f9;
+  }
+  .settings-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: .72rem;
+    color: #7c8aa5;
+  }
+  .settings-body { padding: 12px 14px 16px; }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 2px;
+    border-bottom: 1px solid #1b2536;
+  }
+  .setting-row:last-of-type { border-bottom: 0; }
+  .setting-row strong {
+    display: block;
+    font-size: .86rem;
+    font-weight: 650;
+    color: #e2eaf7;
+  }
+  .setting-desc {
+    display: block;
+    max-width: 240px;
+    margin-top: 3px;
+    font-size: .72rem;
+    line-height: 1.4;
+    color: #7c8aa5;
+  }
+  .setting-row select {
+    appearance: none;
+    flex: 0 0 auto;
+    max-width: 150px;
+    padding: 8px 26px 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #2a3650;
+    background-color: #0c121d;
+    background-image: linear-gradient(45deg, transparent 50%, #7c8aa5 50%), linear-gradient(135deg, #7c8aa5 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    color: #e2eaf7;
+    font: inherit;
+    font-size: .8rem;
+  }
+  .settings-badge {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, .12);
+    border: 1px solid rgba(34, 197, 94, .35);
+    color: #86efac;
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .switch {
+    appearance: none;
+    flex: 0 0 auto;
+    width: 46px;
+    height: 28px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid #334155;
+    background: #1b2536;
+    cursor: pointer;
+  }
+  .switch span {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #94a3b8;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .switch[aria-checked="true"] {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+  }
+  .switch[aria-checked="true"] span {
+    transform: translateX(18px);
+    background: #fff;
+  }
+  .settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .settings-btn {
+    appearance: none;
+    flex: 1 1 auto;
+    padding: 9px 13px;
+    border-radius: 999px;
+    border: 1px solid #2a3650;
+    background: #1a2435;
+    color: #dbe3f2;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .settings-btn:active { transform: scale(.97); }
+  .setting-row .settings-btn {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+  }
+  .settings-btn.danger {
+    background: #2a1d1d;
+    border-color: #5b2f2f;
+    color: #fca5a5;
+  }
+  .settings-note {
+    margin: 12px 2px 0;
+    color: #6b7a93;
+    font-size: .7rem;
+    line-height: 1.45;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
   /* Decoy screen */
   .decoy {
     position: fixed;
@@ -632,7 +822,8 @@
     <div class="brand"><span class="dot"></span>Xies</div>
     <div class="top-actions">
       <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
-      <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads on</button>
+      <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads</button>
+      <button class="btn" id="settingsBtn" type="button" aria-pressed="false" aria-label="Settings" title="Settings">⚙</button>
       <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
       <button class="btn" id="panicBtn" type="button">Hide</button>
     </div>
@@ -656,9 +847,10 @@
     <div class="start active" id="start">
       <div class="start-inner">
         <div class="start-logo">Xies</div>
-        <p class="start-sub">A free web proxy that runs in this page. Type an address above or tap a shortcut.</p>
+        <div class="guest-chip">Guest mode</div>
+        <p class="start-sub">Search anything, open apps, or watch videos without signing in.</p>
         <div class="tiles" id="tiles"></div>
-        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab. Tap AI for homework help; it's a free study helper.</p>
+        <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
       </div>
     </div>
   </div>
@@ -699,6 +891,65 @@
     <div class="ai-foot" id="aiFoot">Free AI · ready</div>
   </section>
 
+  <div class="settings" id="settingsPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Settings">
+      <header class="settings-head">
+        <div>
+          <h2>Settings</h2>
+          <span class="settings-sub" id="settingsSub">Guest mode · saved only on this device</span>
+        </div>
+        <button class="ai-icon" id="settingsClose" type="button" aria-label="Close settings">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="setting-row">
+          <div>
+            <strong>Search engine</strong>
+            <span class="setting-desc">Used when you type words instead of a site address.</span>
+          </div>
+          <select id="searchEngine" aria-label="Search engine">
+            <option value="bing">Bing</option>
+            <option value="duckduckgo">DuckDuckGo</option>
+            <option value="google">Google</option>
+            <option value="brave">Brave</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Block ads and trackers</strong>
+            <span class="setting-desc">Filters known ad hosts and hides common ad slots.</span>
+          </div>
+          <button class="switch" id="setAds" type="button" role="switch" aria-checked="true" aria-label="Block ads and trackers"><span></span></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Block pop-ups</strong>
+            <span class="setting-desc">Stops invisible pop-ups, pop-unders and new-window ads.</span>
+          </div>
+          <button class="switch" id="setPopups" type="button" role="switch" aria-checked="true" aria-label="Block pop-ups"><span></span></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Guest mode</strong>
+            <span class="setting-desc">No account needed. Tabs and history stay in this session.</span>
+          </div>
+          <span class="settings-badge">On</span>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>About:blank mode</strong>
+            <span class="setting-desc">Opens Xies in a new tab at about:blank so URL filters can't block it.</span>
+          </div>
+          <button class="settings-btn" id="aboutBlankBtn" type="button">Open</button>
+        </div>
+        <div class="settings-actions">
+          <button class="settings-btn" id="settingsHome" type="button">Start page</button>
+          <button class="settings-btn danger" id="settingsClear" type="button">Clear guest data</button>
+        </div>
+        <p class="settings-note">Search with Bing, DuckDuckGo, Google or Brave. Clearing guest data removes tabs, AI chat and preferences from this device.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="decoy" id="decoy" aria-hidden="true">
     <div class="d-top">
       <div class="d-brand"><span class="d-icon"></span>Docs</div>
@@ -720,6 +971,8 @@
 <script>
 (() => {
   'use strict';
+
+  const PAGE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 
   const PROXIES = [
     (u) => 'https://proxy.cors.dev/' + u,
@@ -811,6 +1064,16 @@
   const aiClear = document.getElementById('aiClear');
   const aiClose = document.getElementById('aiClose');
   const aiContextEl = document.getElementById('aiContext');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const settingsPanel = document.getElementById('settingsPanel');
+  const settingsClose = document.getElementById('settingsClose');
+  const searchEngineSel = document.getElementById('searchEngine');
+  const setAds = document.getElementById('setAds');
+  const setPopups = document.getElementById('setPopups');
+  const settingsHome = document.getElementById('settingsHome');
+  const settingsClear = document.getElementById('settingsClear');
+  const settingsSub = document.getElementById('settingsSub');
+  const aboutBlankBtn = document.getElementById('aboutBlankBtn');
 
   const tabs = [];
   let activeId = null;
@@ -841,6 +1104,9 @@
   let aiCooldownUntil = 0;
   let aiCooldownTimer = null;
   let aiMessages = [];
+  let settingsOpen = false;
+  let blockPopups = storageGet('xies_block_popups') !== '0';
+  const pageCache = new Map();
 
   const decoder = document.createElement('textarea');
 
@@ -888,10 +1154,20 @@
 
   const SITE_ALIASES = {
     youtube: 'https://www.youtube.com/',
+    'youtube kids': 'https://www.youtubekids.com/',
     youtubekids: 'https://www.youtubekids.com/',
+    'youtube music': 'https://music.youtube.com/',
     youtubemusic: 'https://music.youtube.com/',
+    watch: 'https://www.youtube.com/',
+    videos: 'https://www.youtube.com/',
     google: 'https://www.google.com/',
     gmail: 'https://mail.google.com/',
+    'google docs': 'https://docs.google.com/',
+    'google drive': 'https://drive.google.com/',
+    'google classroom': 'https://classroom.google.com/',
+    'google maps': 'https://www.google.com/maps/',
+    maps: 'https://www.google.com/maps/',
+    translate: 'https://translate.google.com/',
     wikipedia: 'https://www.wikipedia.org/',
     wiki: 'https://www.wikipedia.org/',
     reddit: 'https://www.reddit.com/',
@@ -901,12 +1177,27 @@
     twitter: 'https://x.com/',
     x: 'https://x.com/',
     netflix: 'https://www.netflix.com/',
+    hulu: 'https://www.hulu.com/',
+    disneyplus: 'https://www.disneyplus.com/',
+    'disney plus': 'https://www.disneyplus.com/',
+    max: 'https://www.max.com/',
+    'hbo max': 'https://www.max.com/',
+    primevideo: 'https://www.primevideo.com/',
+    'prime video': 'https://www.primevideo.com/',
+    peacock: 'https://www.peacocktv.com/',
+    paramountplus: 'https://www.paramountplus.com/',
+    tubi: 'https://tubitv.com/',
+    pluto: 'https://pluto.tv/',
+    crunchyroll: 'https://www.crunchyroll.com/',
     spotify: 'https://open.spotify.com/',
+    soundcloud: 'https://soundcloud.com/',
+    music: 'https://music.youtube.com/',
     amazon: 'https://www.amazon.com/',
     github: 'https://github.com/',
     roblox: 'https://www.roblox.com/',
     discord: 'https://discord.com/',
     twitch: 'https://www.twitch.tv/',
+    kick: 'https://kick.com/',
     pinterest: 'https://www.pinterest.com/',
     snapchat: 'https://www.snapchat.com/',
     whatsapp: 'https://web.whatsapp.com/',
@@ -916,26 +1207,83 @@
     classroom: 'https://classroom.google.com/',
     bing: 'https://www.bing.com/',
     duckduckgo: 'https://duckduckgo.com/',
-    ddg: 'https://duckduckgo.com/'
+    ddg: 'https://duckduckgo.com/',
+    khanacademy: 'https://www.khanacademy.org/',
+    'khan academy': 'https://www.khanacademy.org/',
+    quizlet: 'https://quizlet.com/',
+    brainly: 'https://brainly.com/',
+    desmos: 'https://www.desmos.com/calculator',
+    wolframalpha: 'https://www.wolframalpha.com/',
+    coolmathgames: 'https://www.coolmathgames.com/',
+    'cool math games': 'https://www.coolmathgames.com/',
+    poki: 'https://poki.com/',
+    friv: 'https://www.friv.com/',
+    crazygames: 'https://www.crazygames.com/',
+    y8: 'https://www.y8.com/',
+    blooket: 'https://www.blooket.com/',
+    gimkit: 'https://www.gimkit.com/',
+    kahoot: 'https://kahoot.it/',
+    quizizz: 'https://quizizz.com/',
+    prodigy: 'https://www.prodigygame.com/',
+    agar: 'https://agar.io/',
+    slither: 'https://slither.io/',
+    krunker: 'https://krunker.io/',
+    shellshockers: 'https://shellshock.io/',
+    skribbl: 'https://skribbl.io/',
+    garticphone: 'https://garticphone.com/',
+    photopea: 'https://www.photopea.com/',
+    archive: 'https://archive.org/',
+    ao3: 'https://archiveofourown.org/',
+    webtoon: 'https://www.webtoons.com/',
+    imdb: 'https://www.imdb.com/',
+    espn: 'https://www.espn.com/',
+    weather: 'https://weather.com/',
+    outlook: 'https://outlook.live.com/',
+    office: 'https://www.office.com/',
+    teams: 'https://teams.microsoft.com/',
+    zoom: 'https://zoom.us/',
+    meet: 'https://meet.google.com/',
+    appstore: 'https://www.apple.com/app-store/',
+    playstore: 'https://play.google.com/',
+    chatgpt: 'https://chatgpt.com/',
+    gemini: 'https://gemini.google.com/',
+    claude: 'https://claude.ai/',
+    characterai: 'https://character.ai/',
+    xbox: 'https://www.xbox.com/',
+    'xbox cloud': 'https://www.xbox.com/play/',
+    playstation: 'https://www.playstation.com/',
+    steam: 'https://store.steampowered.com/',
+    epicgames: 'https://store.epicgames.com/'
   };
+
+  function searchUrlFor(query) {
+    const engine = storageGet('xies_search_engine') || 'bing';
+    const bases = {
+      bing: 'https://www.bing.com/search?q=',
+      duckduckgo: 'https://duckduckgo.com/html/?q=',
+      google: 'https://www.google.com/search?q=',
+      brave: 'https://search.brave.com/search?q='
+    };
+    return (bases[engine] || bases.bing) + encodeURIComponent(query);
+  }
 
   function normalizeUrl(raw) {
     let s = String(raw || '').trim();
     if (!s) return '';
     if (/^https?:\/\//i.test(s)) return s;
     s = s.replace(/\.+$/, '');
+    const key = s.toLowerCase().replace(/\s+/g, ' ');
+    if (SITE_ALIASES[key]) return SITE_ALIASES[key];
     if (/\s/.test(s)) {
-      return 'https://www.bing.com/search?q=' + encodeURIComponent(s);
+      return searchUrlFor(s);
     }
     if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s)) {
       return 'https://' + s;
     }
-    const key = s.toLowerCase();
-    if (SITE_ALIASES[key]) return SITE_ALIASES[key];
     if (/^[a-z0-9][a-z0-9-]*$/i.test(s)) {
       return 'https://' + s + '.com/';
     }
-    return 'https://www.bing.com/search?q=' + encodeURIComponent(s);
+    return searchUrlFor(s);
   }
 
   function extractTitle(html, url) {
@@ -1092,7 +1440,7 @@
       '</body></html>';
   }
 
-  function injectedHead(url, blockAds) {
+  function injectedHead(url, blockAds, blockPopups) {
     const u = JSON.stringify(url).replace(/</g, '\\u003c');
     let out = '<base href="' + escapeHtml(url) + '">';
     if (blockAds) out += '<style>' + AD_CSS + '</style>';
@@ -1102,12 +1450,13 @@
       'safeStore("localStorage");safeStore("sessionStorage");' +
       'try{var cj={};Object.defineProperty(document,"cookie",{configurable:true,get:function(){return Object.keys(cj).map(function(k){return k+"="+cj[k]}).join("; ")},set:function(v){v=String(v).split(";")[0];var i=v.indexOf("=");if(i>0){cj[v.slice(0,i).trim()]=v.slice(i+1).trim()}}})}catch(e){}' +
       'function abs(h){try{return new URL(h,document.baseURI||start).href}catch(e){return null}}' +
+      'function unwrap(u){try{var x=new URL(u);if(/(^|\\.)bing\\.com$/.test(x.hostname)&&x.pathname.indexOf("/ck/a")===0){var p=x.searchParams.get("u");if(p){if(p.indexOf("a1")===0)p=p.slice(2);p=p.replace(/-/g,"+").replace(/_/g,"/");while(p.length%4)p+="=";var d=atob(p);if(/^https?:/i.test(d))return d}}}catch(e){}return u}' +
       'document.addEventListener("click",function(e){' +
       'var el=e.target;while(el&&el.nodeType!==1)el=el.parentElement;' +
       'var a=el&&el.closest?el.closest("a"):null;if(!a)return;' +
       'var h=a.getAttribute("href");' +
       'if(!h||h.charAt(0)==="#"||/^javascript:/i.test(h))return;' +
-      'var u=abs(h);if(!u||!/^https?:/i.test(u))return;' +
+      'var u=abs(h);if(!u||!/^https?:/i.test(u))return;u=unwrap(u);' +
       'e.preventDefault();parent.postMessage({source:"xies",type:"navigate",url:u},"*");' +
       '},true);' +
       'document.addEventListener("submit",function(e){' +
@@ -1132,10 +1481,20 @@
         'try{window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.push=function(){}}catch(e){}' +
         '})();<\/script>';
     }
+    if (blockPopups) {
+      out += '<script>(function(){' +
+        'var t=0;' +
+        'document.addEventListener("pointerdown",function(){t=Date.now()},true);' +
+        'document.addEventListener("keydown",function(){t=Date.now()},true);' +
+        'try{var ow=window.open;window.open=function(){' +
+        'try{if(Date.now()-t<800){t=0;return ow.apply(window,arguments)}}catch(e){}' +
+        'return null}}catch(e){}' +
+        '})();<\/script>';
+    }
     return out;
   }
 
-  function prepareHtml(html, url, blockAds) {
+  function prepareHtml(html, url, blockAds, blockPopups) {
     html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?\s*content-security-policy\s*["']?[^>]*>/gi, '');
     html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh\s*["']?[^>]*>/gi, '');
     html = html.replace(/\s+integrity\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
@@ -1146,7 +1505,7 @@
       html = html.replace(/<link\b[^>]*\bhref\s*=\s*(["'])([^"']*)\1[^>]*>/gi, (m, q, href) => isBlockedUrl(href, url) ? '' : m);
       html = html.replace(/<img\b[^>]*\bsrc\s*=\s*(["'])([^"']*)\1[^>]*>/gi, (m, q, src) => isBlockedUrl(src, url) ? '' : m);
     }
-    const inject = injectedHead(url, blockAds);
+    const inject = injectedHead(url, blockAds, blockPopups);
     if (/<head\b[^>]*>/i.test(html)) {
       return html.replace(/<head\b[^>]*>/i, (m) => m + inject);
     }
@@ -1342,14 +1701,30 @@
       return;
     }
 
+    const cached = pageCache.get(url);
+    if (cached) {
+      ensureSandboxFrame(tab);
+      tab.loading = false;
+      tab.title = extractTitle(cached, url);
+      tab.rawHtml = cached;
+      tab.pageUrl = url;
+      tab.frame.srcdoc = prepareHtml(cached, url, blockAds, blockPopups);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
+
     ensureSandboxFrame(tab);
     tab.frame.srcdoc = LOADING_DOC;
     fetchViaProxy(url).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      pageCache.set(url, html);
+      if (pageCache.size > 20) pageCache.delete(pageCache.keys().next().value);
       tab.title = extractTitle(html, url);
       tab.rawHtml = html;
       tab.pageUrl = url;
-      tab.frame.srcdoc = prepareHtml(html, url, blockAds);
+      tab.frame.srcdoc = prepareHtml(html, url, blockAds, blockPopups);
       tab.loading = false;
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
@@ -1417,14 +1792,40 @@
     }
   });
 
+  let prefetchTimer = null;
   urlForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (prefetchTimer) {
+      clearTimeout(prefetchTimer);
+      prefetchTimer = null;
+    }
     const tab = activeTab();
     if (!tab) return;
     const url = normalizeUrl(urlInput.value);
     if (!url) return;
     urlInput.blur();
     navigateTab(tab, url);
+  });
+
+  urlInput.addEventListener('input', () => {
+    if (prefetchTimer) {
+      clearTimeout(prefetchTimer);
+      prefetchTimer = null;
+    }
+    const raw = urlInput.value.trim();
+    if (!raw || /\s/.test(raw)) return;
+    prefetchTimer = setTimeout(() => {
+      prefetchTimer = null;
+      const u = normalizeUrl(raw);
+      if (!u || pageCache.has(u) || parseYouTube(u)) return;
+      if (u.indexOf('bing.com/search') !== -1 || u.indexOf('duckduckgo.com/html') !== -1 ||
+          u.indexOf('google.com/search') !== -1 || u.indexOf('brave.com/search') !== -1) return;
+      fetchViaProxy(u).then((html) => {
+        if (!html || html.length < 20) return;
+        pageCache.set(u, html);
+        if (pageCache.size > 20) pageCache.delete(pageCache.keys().next().value);
+      }).catch(() => {});
+    }, 500);
   });
 
   backBtn.addEventListener('click', () => {
@@ -1503,14 +1904,16 @@
 
   adsBtn.addEventListener('click', () => {
     blockAds = !blockAds;
-    adsBtn.textContent = blockAds ? 'Ads on' : 'Ads off';
+    adsBtn.textContent = 'Ads';
+    adsBtn.title = blockAds ? 'Ads blocked \u2014 tap to allow' : 'Ads allowed \u2014 tap to block';
     adsBtn.setAttribute('aria-pressed', blockAds ? 'true' : 'false');
     // Re-render pages already loaded, using the cached copy instead of refetching
     tabs.forEach((t) => {
       if (t.rawHtml && t.pageUrl && !t.loading) {
-        t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds);
+        t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds, blockPopups);
       }
     });
+    if (settingsOpen) syncSettings();
   });
 
   cloakBtn.addEventListener('click', () => {
@@ -1797,6 +2200,87 @@
     chip.addEventListener('click', () => {
       aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
     });
+  });
+
+  function syncSettings() {
+    searchEngineSel.value = storageGet('xies_search_engine') || 'bing';
+    setAds.setAttribute('aria-checked', blockAds ? 'true' : 'false');
+    setPopups.setAttribute('aria-checked', blockPopups ? 'true' : 'false');
+  }
+
+  function openSettings(open) {
+    settingsOpen = open;
+    settingsPanel.classList.toggle('show', open);
+    settingsPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    settingsBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    if (open) {
+      settingsSub.textContent = 'Guest mode \u00b7 saved only on this device';
+      if (aiOpen) aiSetOpen(false);
+      syncSettings();
+    }
+  }
+
+  function openAboutBlank() {
+    let w = null;
+    try {
+      w = window.open('about:blank', '_blank');
+    } catch (e) {}
+    if (!w) {
+      settingsSub.textContent = 'Pop-up blocked. Allow pop-ups and tap Open again.';
+      return;
+    }
+    try {
+      w.document.open();
+      w.document.write(PAGE_HTML);
+      w.document.close();
+      settingsSub.textContent = 'Opened in a new tab at about:blank.';
+      openSettings(false);
+    } catch (e) {
+      settingsSub.textContent = 'Could not write the about:blank page. Try again.';
+    }
+  }
+
+  settingsBtn.addEventListener('click', () => openSettings(!settingsOpen));
+  settingsClose.addEventListener('click', () => openSettings(false));
+  settingsPanel.addEventListener('click', (e) => {
+    if (e.target === settingsPanel) openSettings(false);
+  });
+  searchEngineSel.addEventListener('change', () => {
+    storageSet('xies_search_engine', searchEngineSel.value);
+  });
+  setAds.addEventListener('click', () => {
+    adsBtn.click();
+    syncSettings();
+  });
+  setPopups.addEventListener('click', () => {
+    blockPopups = !blockPopups;
+    storageSet('xies_block_popups', blockPopups ? '1' : '0');
+    tabs.forEach((t) => {
+      if (t.rawHtml && t.pageUrl && !t.loading) {
+        t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds, blockPopups);
+      }
+    });
+    syncSettings();
+  });
+  settingsHome.addEventListener('click', () => {
+    openSettings(false);
+    homeBtn.click();
+  });
+  settingsClear.addEventListener('click', () => {
+    try {
+      Object.keys(window.localStorage).forEach((key) => {
+        if (key.indexOf('xies_') === 0) window.localStorage.removeItem(key);
+      });
+    } catch (e) {}
+    try { document.cookie = 'xies_consent=; max-age=0; path=/'; } catch (e) {}
+    window.location.reload();
+  });
+  aboutBlankBtn.addEventListener('click', openAboutBlank);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && settingsOpen) {
+      e.preventDefault();
+      openSettings(false);
+    }
   });
 
   aiRender();
