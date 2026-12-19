@@ -1,0 +1,53 @@
+name: Split app JS
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  split:
+    if: "!contains(github.event.head_commit.message, '[split-js]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract inline script into external app.js
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          root = pathlib.Path('.')
+          html_path = root / 'index.html'
+          html = html_path.read_text(encoding='utf-8')
+          scripts = list(re.finditer(r'<script>([\s\S]*?)</script>', html))
+          if not scripts:
+              raise SystemExit('No inline script found')
+          match = scripts[-1]
+          js = match.group(1).strip() + '\n'
+          (root / 'ai').mkdir(exist_ok=True)
+          (root / 'ai' / 'app.js').write_text(js, encoding='utf-8')
+          replacement = '<script src="/ai/app.js"></script>'
+          html_path.write_text(html[:match.start()] + replacement + html[match.end():], encoding='utf-8')
+          ai_html = root / 'ai' / 'index.html'
+          if ai_html.exists():
+              ai_text = ai_html.read_text(encoding='utf-8')
+              ai_scripts = list(re.finditer(r'<script>([\s\S]*?)</script>', ai_text))
+              if ai_scripts:
+                  m = ai_scripts[-1]
+                  ai_html.write_text(ai_text[:m.start()] + replacement + ai_text[m.end():], encoding='utf-8')
+          print('Split', len(js), 'bytes into ai/app.js')
+          PY
+
+      - name: Commit external app.js
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html ai/index.html ai/app.js
+          if git diff --cached --quiet; then
+            echo "No split changes"
+          else
+            git commit -m "Load Xies JavaScript from external app.js [split-js]"
+            git push
+          fi
