@@ -221,6 +221,11 @@
   const serverUrl = document.getElementById('serverUrl');
   const serverSave = document.getElementById('serverSave');
   const serverNote = document.getElementById('serverNote');
+  const aiStrengthSel = document.getElementById('aiStrength');
+  const aiTimeSel = document.getElementById('aiTime');
+  const aiStrengthQuick = document.getElementById('aiStrengthQuick');
+  const aiTimeQuick = document.getElementById('aiTimeQuick');
+  const aiTuneNote = document.getElementById('aiTuneNote');
 
   const tabs = [];
   let activeId = null;
@@ -2049,6 +2054,83 @@
   const AI_COOLDOWN = 20;
   let aiModelIndex = 0;
 
+  const AI_STRENGTHS = {
+    fast: {
+      label: 'Fast',
+      models: ['Qwen3.5-9B', 'Mistral-Small-3.2-24B-Instruct-2506', 'Meta-Llama-3_3-70B-Instruct', 'gpt-oss-20b'],
+      maxTokens: 450,
+      temperature: 0.4,
+      waitFactor: 0.75
+    },
+    balanced: {
+      label: 'Balanced',
+      models: AI_MODELS,
+      maxTokens: 700,
+      temperature: 0.5,
+      waitFactor: 1
+    },
+    deep: {
+      label: 'Deep',
+      models: ['gpt-oss-20b', 'Meta-Llama-3_3-70B-Instruct', 'Mistral-Small-3.2-24B-Instruct-2506', 'Qwen3.5-9B'],
+      maxTokens: 1200,
+      temperature: 0.35,
+      waitFactor: 1.6
+    }
+  };
+  const AI_TIMES = {
+    short: { label: 'Short', baseMs: 12000 },
+    normal: { label: 'Normal', baseMs: 25000 },
+    long: { label: 'Long', baseMs: 45000 }
+  };
+
+  function aiStrengthKey() {
+    const v = storageGet('xies_ai_strength') || 'balanced';
+    return AI_STRENGTHS[v] ? v : 'balanced';
+  }
+
+  function aiTimeKey() {
+    const v = storageGet('xies_ai_time') || 'normal';
+    return AI_TIMES[v] ? v : 'normal';
+  }
+
+  function aiPlan() {
+    const sKey = aiStrengthKey();
+    const tKey = aiTimeKey();
+    const s = AI_STRENGTHS[sKey];
+    const t = AI_TIMES[tKey];
+    const waitMs = Math.max(6000, Math.round(t.baseMs * s.waitFactor));
+    return {
+      strength: sKey,
+      strengthLabel: s.label,
+      time: tKey,
+      timeLabel: t.label,
+      models: s.models,
+      maxTokens: s.maxTokens,
+      temperature: s.temperature,
+      timeoutMs: waitMs,
+      waitSec: Math.round(waitMs / 1000)
+    };
+  }
+
+  function aiStatusText() {
+    const p = aiPlan();
+    return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+  }
+
+  function syncAiTuning() {
+    const p = aiPlan();
+    [aiStrengthSel, aiStrengthQuick].forEach((el) => { if (el) el.value = p.strength; });
+    [aiTimeSel, aiTimeQuick].forEach((el) => { if (el) el.value = p.time; });
+    if (aiTuneNote) aiTuneNote.textContent = p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+  }
+
+  function setAiTuning(strength, time) {
+    if (strength && AI_STRENGTHS[strength]) storageSet('xies_ai_strength', strength);
+    if (time && AI_TIMES[time]) storageSet('xies_ai_time', time);
+    syncAiTuning();
+    if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+  }
+
   function aiTabContext() {
     const tab = activeTab();
     if (!tab) return { title: 'Study helper', url: '', text: '' };
@@ -2086,6 +2168,7 @@
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
     if (aiInput) aiInput.placeholder = fmMode ? 'Tell FreeMilk AI what to fix\u2026' : 'Ask about homework or this page\u2026';
     updateAiContext();
+    if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
   }
 
   function playFreeMilkAnim() {
@@ -2116,6 +2199,8 @@
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
     if (open) {
       if (fixOpen) openFix(false);
+      syncAiTuning();
+      if (!aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
       updateAiContext();
       setTimeout(() => {
         try { aiInput.focus(); } catch (e) {}
@@ -2157,11 +2242,11 @@
         aiCooldownTimer = null;
       }
       aiCooldownUntil = 0;
-      aiFoot.textContent = 'Free AI \u00b7 ready';
+      aiFoot.textContent = aiStatusText();
       aiSend.disabled = aiBusy;
       return;
     }
-    aiFoot.textContent = 'Free AI \u00b7 busy, retry in ' + left + 's';
+    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + aiPlan().strengthLabel + ' \u00b7 retry in ' + left + 's';
     aiSend.disabled = true;
   }
 
@@ -2172,17 +2257,34 @@
     updateAiCooldown();
   }
 
-  async function aiRequest(apiMessages, models) {
+  async function aiRequest(apiMessages, models, opts) {
     let lastRes = null;
     let lastRaw = '';
     let lastError = null;
     const list = Array.isArray(models) && models.length ? models : AI_MODELS;
     const startIndex = list === AI_MODELS ? aiModelIndex : 0;
+    const limitMs = opts && opts.timeoutMs ? Number(opts.timeoutMs) : 0;
+    const deadline = limitMs > 0 ? Date.now() + limitMs : 0;
+    const maxTokens = opts && opts.maxTokens ? Number(opts.maxTokens) : 700;
+    const temperature = opts && opts.temperature !== undefined && opts.temperature !== null ? Number(opts.temperature) : 0.5;
 
     for (let attempt = 0; attempt < list.length; attempt++) {
+      const remaining = deadline ? deadline - Date.now() : 0;
+      if (deadline && remaining < 1200) {
+        lastError = new Error('The AI took too long to think.');
+        break;
+      }
       const model = list[(startIndex + attempt) % list.length];
       let res;
       let raw;
+      let ctrl = null;
+      let timer = null;
+      if (deadline && typeof AbortController === 'function') {
+        ctrl = new AbortController();
+        timer = setTimeout(() => {
+          try { ctrl.abort(); } catch (e) {}
+        }, remaining);
+      }
       try {
         res = await fetch(AI_ENDPOINT, {
           method: 'POST',
@@ -2190,14 +2292,21 @@
           body: JSON.stringify({
             model: model,
             messages: apiMessages,
-            max_tokens: 700,
-            temperature: 0.5
-          })
+            max_tokens: maxTokens,
+            temperature: temperature
+          }),
+          signal: ctrl ? ctrl.signal : undefined
         });
         raw = await res.text();
       } catch (err) {
-        lastError = err;
+        if (ctrl && ctrl.signal && ctrl.signal.aborted) {
+          lastError = new Error('The AI took too long to think.');
+        } else {
+          lastError = err;
+        }
         continue;
+      } finally {
+        if (timer) clearTimeout(timer);
       }
 
       lastRes = res;
@@ -2282,8 +2391,14 @@
       .slice(-6)
       .forEach((m) => apiMessages.push({ role: m.role, content: m.content.slice(0, 1100) }));
 
+    const plan = aiPlan();
+    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 thinking\u2026 up to ' + plan.waitSec + 's';
     try {
-      const result = await aiRequest(apiMessages);
+      const result = await aiRequest(apiMessages, plan.models, {
+        timeoutMs: plan.timeoutMs,
+        maxTokens: plan.maxTokens,
+        temperature: plan.temperature
+      });
       const res = result.res;
 
       if (res && res.ok && result.answer) {
@@ -2293,7 +2408,7 @@
           clearInterval(aiCooldownTimer);
           aiCooldownTimer = null;
         }
-        aiFoot.textContent = 'Free AI \u00b7 ready';
+        aiFoot.textContent = aiStatusText();
         aiRender();
       } else {
         const raw = String(result.raw || '').replace(/\r/g, '').trim();
@@ -2324,12 +2439,18 @@
         }
       }
     } catch (err) {
-      aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
+      const msg = err && err.message ? String(err.message) : '';
+      if (msg && /long|time limit/i.test(msg)) {
+        aiMessages.push({ role: 'error', content: msg + ' Try Fast, or choose a longer time limit.' });
+      } else {
+        aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
+      }
       aiRender();
     } finally {
       aiBusy = false;
       aiSend.textContent = 'Ask';
       aiSend.disabled = aiCooldownUntil > Date.now();
+      if (aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
     }
   }
 
@@ -2575,6 +2696,7 @@
     if (serverNote) serverNote.textContent = serverBase()
       ? 'Server on. Pages, search and games load through your server first.'
       : 'No server yet. Xies uses free relays and fast video APIs.';
+    syncAiTuning();
   }
 
   function openSettings(open) {
@@ -2682,6 +2804,10 @@
       ? 'Server saved. Reload Xies, then open a game or page to use it.'
       : 'Server cleared. Xies is using free relays again.';
   });
+  if (aiStrengthSel) aiStrengthSel.addEventListener('change', () => setAiTuning(aiStrengthSel.value, null));
+  if (aiTimeSel) aiTimeSel.addEventListener('change', () => setAiTuning(null, aiTimeSel.value));
+  if (aiStrengthQuick) aiStrengthQuick.addEventListener('change', () => setAiTuning(aiStrengthQuick.value, null));
+  if (aiTimeQuick) aiTimeQuick.addEventListener('change', () => setAiTuning(null, aiTimeQuick.value));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && settingsOpen) {
       e.preventDefault();
@@ -3343,6 +3469,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v27', n: 'AI thinking strength (Fast, Balanced, Deep) and a time limit can now be chosen in Settings and the AI panel, shown in the AI footer, and used by both Xies AI and FreeMilk AI.' },
     { v: 'v26', n: 'YouTube home and search now open inside Xies with real video results, web search opens as a clean Xies page, Archive movies play inside Xies, games can run through a free Xies Server, and Fix Xies + FreeMilk AI with its milk animation are added.' },
     { v: 'v25', n: 'JavaScript now loads from a separate cached app.js file, so Xies buttons can work even when inline scripts are blocked.' },
     { v: 'v24', n: 'Local Minecraft-style Block World added to Xies Games: unlimited blocks, mobs, save and new world.' },
@@ -3443,6 +3570,7 @@
 
   buildBgSwatches();
   loadSavedBackground();
+  syncAiTuning();
   prefetchQuickLinks();
 
   renderReviews();

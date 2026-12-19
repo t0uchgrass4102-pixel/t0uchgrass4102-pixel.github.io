@@ -1288,6 +1288,10 @@
   .fix-select { display: block; width: 100%; height: 40px; margin-top: 10px; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 10px; font: inherit; font-size: .82rem; outline: none; }
   .fix-text { display: block; width: 100%; min-height: 82px; margin-top: 8px; resize: vertical; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 10px 12px; font: inherit; font-size: .84rem; line-height: 1.4; outline: none; }
   .fix-select:focus, .fix-text:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+  .ai-tune { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; padding: 8px 12px; border-bottom: 1px solid #1a2434; font-size: .68rem; color: #7c8aa5; }
+  .ai-tune label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .ai-tune select { appearance: none; height: 28px; padding: 0 22px 0 8px; border-radius: 9px; border: 1px solid #2a3650; background-color: #0c121d; background-image: linear-gradient(45deg, transparent 50%, #7c8aa5 50%), linear-gradient(135deg, #7c8aa5 50%, transparent 50%); background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: #dbe3f2; font: inherit; font-size: .72rem; font-weight: 600; }
+  .ai-tune-note { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #6b7a93; font-size: .66rem; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1360,6 +1364,23 @@
         <button class="ai-icon" id="aiClose" type="button" title="Close AI" aria-label="Close AI">×</button>
       </div>
     </header>
+    <div class="ai-tune" aria-label="AI thinking settings">
+      <label>Think
+        <select id="aiStrengthQuick" aria-label="AI thinking strength">
+          <option value="fast">Fast</option>
+          <option value="balanced">Balanced</option>
+          <option value="deep">Deep</option>
+        </select>
+      </label>
+      <label>Time
+        <select id="aiTimeQuick" aria-label="AI time limit">
+          <option value="short">Short</option>
+          <option value="normal">Normal</option>
+          <option value="long">Long</option>
+        </select>
+      </label>
+      <span class="ai-tune-note" id="aiTuneNote">Balanced · up to 25s</span>
+    </div>
     <div class="fm-anim" id="fmAnim" aria-hidden="true"><i></i><b></b><b></b><b></b></div>
     <div class="ai-chips study-chips">
       <button class="ai-chip" type="button" data-prompt="Summarize the page I'm on in simple terms.">Summarize page</button>
@@ -1381,7 +1402,7 @@
       <textarea id="aiInput" rows="1" placeholder="Ask about homework or this page…" aria-label="Message Xies AI"></textarea>
       <button class="ai-send" id="aiSend" type="submit">Ask</button>
     </form>
-    <div class="ai-foot" id="aiFoot">Free AI · ready</div>
+    <div class="ai-foot" id="aiFoot">Free AI · Balanced · up to 25s</div>
     <input type="file" id="screenFile" accept="image/*" hidden>
   </section>
 
@@ -1556,6 +1577,28 @@
         </div>
         <div class="setting-row">
           <div>
+            <strong>AI thinking strength</strong>
+            <span class="setting-desc">Fast answers quickly. Deep uses the reasoning model, a bigger answer budget and a longer wait.</span>
+          </div>
+          <select id="aiStrength" aria-label="AI thinking strength">
+            <option value="fast">Fast</option>
+            <option value="balanced">Balanced</option>
+            <option value="deep">Deep</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>AI time limit</strong>
+            <span class="setting-desc">How long the free AI may think before it stops trying.</span>
+          </div>
+          <select id="aiTime" aria-label="AI time limit">
+            <option value="short">Short</option>
+            <option value="normal">Normal (25s)</option>
+            <option value="long">Long (45s)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
             <strong>Block ads and trackers</strong>
             <span class="setting-desc">Filters known ad hosts and hides common ad slots.</span>
           </div>
@@ -1680,6 +1723,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=26"></script>
+<script src="/ai/app.js?v=27"></script>
 </body>
 </html>
