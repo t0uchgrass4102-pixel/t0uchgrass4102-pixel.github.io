@@ -1580,18 +1580,18 @@
       const res = await fetch(AI_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: apiMessages })
+        body: JSON.stringify({ model: 'openai', messages: apiMessages })
       });
       const raw = await res.text();
       return { res: res, raw: raw };
     } catch (postErr) {
       const prompt = aiBuildPrompt(apiMessages).slice(0, 9000);
       try {
-        const res = await fetch(AI_ENDPOINT + encodeURIComponent(prompt), { cache: 'no-store' });
+        const res = await fetch(AI_ENDPOINT + encodeURIComponent(prompt) + '?model=openai', { cache: 'no-store' });
         const raw = await res.text();
         return { res: res, raw: raw };
       } catch (getErr) {
-        const wrapped = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(AI_ENDPOINT + encodeURIComponent(prompt));
+        const wrapped = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(AI_ENDPOINT + encodeURIComponent(prompt) + '?model=openai');
         const res = await fetch(wrapped, { cache: 'no-store' });
         const raw = await res.text();
         return { res: res, raw: raw };
@@ -1645,13 +1645,18 @@
       const answer = String(result.raw || '').replace(/\r/g, '').trim();
       const lower = answer.toLowerCase();
       const isLimit = res.status === 402 || res.status === 429 || lower.indexOf('free limit reached') !== -1;
-      const isRejected = res.status === 400 || lower.indexOf('this prompt can\u2019t be used') !== -1 || lower.indexOf("this prompt can't be used") !== -1;
+      const isRejected = lower.indexOf('this prompt can\u2019t be used') !== -1 || lower.indexOf("this prompt can't be used") !== -1;
 
       if (isLimit) {
         let wait = AI_COOLDOWN;
-        const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
-        if (retry && /^\d+$/.test(retry.trim())) {
-          wait = Math.min(180, Math.max(5, parseInt(retry.trim(), 10)));
+        const waitMatch = answer.match(/wait\s+(\d+)\s+seconds/i);
+        if (waitMatch) {
+          wait = Math.min(180, Math.max(5, parseInt(waitMatch[1], 10) + 1));
+        } else {
+          const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+          if (retry && /^\d+$/.test(retry.trim())) {
+            wait = Math.min(180, Math.max(5, parseInt(retry.trim(), 10)));
+          }
         }
         aiMessages.push({ role: 'error', content: 'The free AI is cooling down. Wait ' + wait + ' seconds, then ask again.' });
         aiRender();
@@ -1660,7 +1665,13 @@
         aiMessages.push({ role: 'error', content: 'The AI didn\u2019t like that prompt. Try rephrasing it simply.' });
         aiRender();
       } else if (!res.ok) {
-        const reason = answer.replace(/\s+/g, ' ').slice(0, 160) || ('HTTP ' + res.status);
+        let reason = answer.replace(/\s+/g, ' ').slice(0, 160) || ('HTTP ' + res.status);
+        try {
+          const parsed = JSON.parse(answer);
+          if (parsed && parsed.error && parsed.error.message) reason = parsed.error.message;
+        } catch (e) {
+          // Keep the plain error text.
+        }
         aiMessages.push({ role: 'error', content: 'AI error: ' + reason });
         aiRender();
       } else if (!answer) {
