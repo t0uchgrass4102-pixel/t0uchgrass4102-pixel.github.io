@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Xies">
+<title>Xies — free web proxy</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #0d1118;
+    color: #e6eaf2;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; touch-action: manipulation; }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+    background: #0b0e14;
+    border-bottom: 1px solid #1c2230;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+  .brand .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    box-shadow: 0 0 12px rgba(96, 165, 250, .6);
+  }
+  .top-actions { display: flex; gap: 8px; }
+  .btn {
+    appearance: none;
+    border: 1px solid #2a3448;
+    background: #171d2a;
+    color: #dbe3f2;
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn[aria-pressed="true"] {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #fff;
+  }
+  .tabstrip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #0b0e14;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabstrip::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 180px;
+    padding: 7px 8px 7px 11px;
+    border-radius: 10px;
+    background: #141a26;
+    color: #96a3b8;
+    border: 1px solid transparent;
+    font-size: .8rem;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .tab.active {
+    background: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+  .tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 128px;
+  }
+  .tab-close {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: .7;
+  }
+  .tab-close:active { background: rgba(255, 255, 255, .1); }
+  .tab-add {
+    appearance: none;
+    border: 0;
+    background: #1e293b;
+    color: #cbd5e1;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .navbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #111622;
+    border-top: 1px solid #1c2230;
+    border-bottom: 1px solid #1c2230;
+  }
+  .navbtn {
+    appearance: none;
+    border: 0;
+    background: #1a2130;
+    color: #dbe3f2;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .navbtn:disabled { opacity: .35; cursor: default; }
+  .urlform {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  #urlInput {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid #283246;
+    background: #0d121c;
+    color: #e6eaf2;
+    padding: 0 12px;
+    font-size: .88rem;
+    font-family: inherit;
+    outline: none;
+  }
+  #urlInput:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .go {
+    appearance: none;
+    border: 0;
+    background: #2563eb;
+    color: #fff;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: .85rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #0d1118;
+    overflow: hidden;
+  }
+  .frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+    display: none;
+  }
+  .frame.active { display: block; }
+  .progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 100%;
+    z-index: 6;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .progress::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, #60a5fa, #a78bfa, transparent);
+    opacity: 0;
+    animation: slide 1s linear infinite;
+  }
+  .progress.on::before { opacity: 1; }
+  @keyframes slide {
+    from { transform: translateX(-120%); }
+    to { transform: translateX(320%); }
+  }
+  .start {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: none;
+    overflow: auto;
+    padding: 28px 20px 40px;
+    background: radial-gradient(700px 400px at 50% -10%, #1c2740 0%, #0d1118 60%);
+  }
+  .start.active { display: block; }
+  .start-inner {
+    max-width: 520px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .start-logo {
+    margin-top: 6vh;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+  .start-sub {
+    color: #93a0b8;
+    font-size: .92rem;
+    line-height: 1.45;
+    margin: 8px auto 24px;
+    max-width: 360px;
+  }
+  .guest-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, .12);
+    border: 1px solid rgba(34, 197, 94, .35);
+    color: #86efac;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+  }
+  .guest-chip::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #4ade80;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .explore {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 14px;
+  }
+  .explore-btn {
+    appearance: none;
+    border: 1px solid #2b3750;
+    border-radius: 999px;
+    background: rgba(23, 33, 49, .75);
+    color: #cbd5e1;
+    padding: 7px 11px;
+    font: inherit;
+    font-size: .74rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .explore-btn:active { transform: scale(.97); }
+  .sound-btn {
+    position: fixed;
+    right: 12px;
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+    z-index: 44;
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 999px;
+    background: #171d2a;
+    color: #dbe3f2;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+  }
+  .sound-btn:active { transform: scale(.97); }
+  body.on-start .sound-btn { display: none; }
+  .sound {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 47;
+    display: none;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 24px));
+    max-height: min(72vh, 560px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .sound.show { display: flex; }
+  .sound-body { padding: 12px 14px 14px; overflow-y: auto; }
+  .sound-boards {
+    display: flex;
+    gap: 6px;
+    padding-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .sound-boards::-webkit-scrollbar { display: none; }
+  .sound-board-btn {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 1px solid #2b3750;
+    border-radius: 999px;
+    background: #172131;
+    color: #b9c6dc;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .sound-board-btn.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+  .sound-new {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 1px solid #2b3750;
+    border-radius: 999px;
+    background: #0f2338;
+    color: #93c5fd;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sound-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .sound-key {
+    appearance: none;
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 4px;
+    border-radius: 14px;
+    border: 1px solid #2a3650;
+    background: #182235;
+    color: #e6eaf2;
+    font: inherit;
+    font-size: .74rem;
+    font-weight: 650;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+  }
+  .sound-key:active { transform: scale(.96); background: #1d4ed8; }
+  .sound-note { margin: 10px 2px 0; color: #6b7a93; font-size: .68rem; line-height: 1.4; }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 6px;
+    background: #141b29;
+    border: 1px solid #222d40;
+    border-radius: 16px;
+    color: #e6eaf2;
+    font-family: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tile:active { transform: scale(.97); }
+  .tile-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .start-note {
+    color: #6b7a93;
+    font-size: .75rem;
+    line-height: 1.5;
+    margin: 26px auto 0;
+    max-width: 360px;
+  }
+
+  /* Cookie notice */
+  .cookie {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #161d2b;
+    border: 1px solid #2b3650;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+  }
+  .cookie.show { display: flex; }
+  .cookie-copy {
+    flex: 1 1 180px;
+    min-width: 0;
+    font-size: .8rem;
+    line-height: 1.4;
+    color: #93a0b8;
+  }
+  .cookie-copy strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: .86rem;
+    color: #f1f5f9;
+  }
+  .cookie-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  .cookie-btn {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 12px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cookie-btn.ghost { background: #222c40; color: #cbd5e1; }
+
+  /* AI study helper */
+  .ai {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 24px));
+    height: min(70vh, 540px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .ai.show { display: flex; }
+  .ai-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #0f1622;
+    border-bottom: 1px solid #1f2a3d;
+  }
+  .ai-title {
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+  .ai-context {
+    display: block;
+    max-width: 220px;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .7rem;
+    color: #7c8aa5;
+  }
+  .ai-head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .ai-icon {
+    appearance: none;
+    border: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: #1b2536;
+    color: #cbd5e1;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .ai-icon:active { transform: scale(.95); }
+  .ai-chips {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid #1a2434;
+  }
+  .ai-chips::-webkit-scrollbar { display: none; }
+  .ai-chip {
+    appearance: none;
+    border: 1px solid #2b3750;
+    background: #172131;
+    color: #b9c6dc;
+    border-radius: 999px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-chip:active { transform: scale(.97); }
+  .ai-log {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ai-msg {
+    max-width: 88%;
+    padding: 9px 11px;
+    border-radius: 14px;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .ai-msg.user {
+    align-self: flex-end;
+    background: #1d4ed8;
+    color: #fff;
+    border-bottom-right-radius: 5px;
+  }
+  .ai-msg.bot {
+    align-self: flex-start;
+    background: #1a2333;
+    color: #e2eaf7;
+    border-bottom-left-radius: 5px;
+  }
+  .ai-msg.error {
+    align-self: stretch;
+    max-width: 100%;
+    background: #2a1d1d;
+    border: 1px solid #5b2f2f;
+    color: #f4b8b8;
+    font-size: .78rem;
+  }
+  .ai-welcome {
+    padding: 4px 2px;
+    color: #93a0b8;
+    font-size: .82rem;
+    line-height: 1.5;
+  }
+  .ai-welcome strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #e2eaf7;
+  }
+  .ai-form {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #0f1622;
+    border-top: 1px solid #1f2a3d;
+  }
+  #aiInput {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    max-height: 110px;
+    resize: none;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: .85rem;
+    line-height: 1.35;
+    outline: none;
+  }
+  #aiInput:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .ai-send {
+    appearance: none;
+    border: 0;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .83rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-send:disabled { opacity: .5; cursor: default; }
+  .ai-foot {
+    flex: 0 0 auto;
+    padding: 0 12px 8px;
+    background: #0f1622;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+  @media (max-width: 360px) {
+    .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+    .top-actions { gap: 5px; }
+    .btn { padding: 8px 9px; font-size: .76rem; }
+  }
+
+  /* Settings */
+  .settings {
+    position: fixed;
+    inset: 0;
+    z-index: 48;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+    background: rgba(5, 8, 14, .72);
+    overflow: auto;
+  }
+  .settings.show { display: flex; }
+  .settings-card {
+    width: min(100%, 420px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    border-radius: 22px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  }
+  .settings-head {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 16px;
+    background: #0f1622;
+    border-bottom: 1px solid #1f2a3d;
+  }
+  .settings-head h2 {
+    margin: 0;
+    font-size: 1rem;
+    color: #f1f5f9;
+  }
+  .settings-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: .72rem;
+    color: #7c8aa5;
+  }
+  .settings-body { padding: 12px 14px 16px; }
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 2px;
+    border-bottom: 1px solid #1b2536;
+  }
+  .setting-row:last-of-type { border-bottom: 0; }
+  .setting-row strong {
+    display: block;
+    font-size: .86rem;
+    font-weight: 650;
+    color: #e2eaf7;
+  }
+  .setting-desc {
+    display: block;
+    max-width: 240px;
+    margin-top: 3px;
+    font-size: .72rem;
+    line-height: 1.4;
+    color: #7c8aa5;
+  }
+  .setting-row select {
+    appearance: none;
+    flex: 0 0 auto;
+    max-width: 150px;
+    padding: 8px 26px 8px 10px;
+    border-radius: 10px;
+    border: 1px solid #2a3650;
+    background-color: #0c121d;
+    background-image: linear-gradient(45deg, transparent 50%, #7c8aa5 50%), linear-gradient(135deg, #7c8aa5 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    color: #e2eaf7;
+    font: inherit;
+    font-size: .8rem;
+  }
+  .settings-badge {
+    flex: 0 0 auto;
+    padding: 4px 9px;
+    border-radius: 999px;
+    background: rgba(34, 197, 94, .12);
+    border: 1px solid rgba(34, 197, 94, .35);
+    color: #86efac;
+    font-size: .7rem;
+    font-weight: 700;
+  }
+  .switch {
+    appearance: none;
+    flex: 0 0 auto;
+    width: 46px;
+    height: 28px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid #334155;
+    background: #1b2536;
+    cursor: pointer;
+  }
+  .switch span {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #94a3b8;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .switch[aria-checked="true"] {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+  }
+  .switch[aria-checked="true"] span {
+    transform: translateX(18px);
+    background: #fff;
+  }
+  .settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .settings-btn {
+    appearance: none;
+    flex: 1 1 auto;
+    padding: 9px 13px;
+    border-radius: 999px;
+    border: 1px solid #2a3650;
+    background: #1a2435;
+    color: #dbe3f2;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .settings-btn:active { transform: scale(.97); }
+  .setting-row .settings-btn {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+  }
+  .settings-btn.danger {
+    background: #2a1d1d;
+    border-color: #5b2f2f;
+    color: #fca5a5;
+  }
+  .settings-note {
+    margin: 12px 2px 0;
+    color: #6b7a93;
+    font-size: .7rem;
+    line-height: 1.45;
+  }
+  .review-btn {
+    position: fixed;
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 44;
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 999px;
+    background: #171d2a;
+    color: #dbe3f2;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+  }
+  .review-btn:active { transform: scale(.97); }
+  body.on-start .review-btn { display: none; }
+  .review {
+    position: fixed;
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 46;
+    display: none;
+    flex-direction: column;
+    width: min(360px, calc(100vw - 24px));
+    max-height: min(70vh, 520px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .review.show { display: flex; }
+  .review-body {
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+  }
+  .review-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .review-choice {
+    flex: 1;
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 999px;
+    background: #172131;
+    color: #b9c6dc;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .review-choice[aria-pressed="true"] {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #fff;
+  }
+  .review-choice.good[aria-pressed="true"] {
+    background: #15803d;
+    border-color: #15803d;
+  }
+  .review-choice.bad[aria-pressed="true"] {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+  #reviewText {
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: .84rem;
+    line-height: 1.4;
+    outline: none;
+  }
+  #reviewText:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .review-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .review-actions .ai-send { flex: 1; }
+  .review-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .review-item {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #172131;
+    border: 1px solid #243044;
+    font-size: .78rem;
+    line-height: 1.4;
+    color: #cbd5e1;
+  }
+  .review-item.good { border-color: rgba(34, 197, 94, .35); }
+  .review-item.bad { border-color: rgba(248, 113, 113, .35); }
+  .review-item strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #93a0b8;
+  }
+  .review-note {
+    margin: 10px 2px 0;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+  body.has-bg { animation: bgDrift 18s ease-in-out infinite alternate; }
+  @keyframes bgDrift { from { background-position: 45% 45%; } to { background-position: 55% 55%; } }
+  body.has-bg .start { background: rgba(8, 12, 20, .52); }
+  body.has-bg .viewport { background: transparent; }
+  body.has-bg .topbar,
+  body.has-bg .tabstrip,
+  body.has-bg .navbar { background: rgba(9, 13, 20, .82); }
+  body.has-bg .ai,
+  body.has-bg .review,
+  body.has-bg .settings-card,
+  body.has-bg .bg-card { background: rgba(15, 21, 34, .95); }
+  body.has-bg .tab { background: rgba(20, 26, 38, .82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  body.has-bg .tab.active { background: rgba(30, 41, 59, .92); }
+  .bgpanel {
+    position: fixed;
+    inset: 0;
+    z-index: 49;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+    background: rgba(5, 8, 14, .78);
+    overflow: auto;
+  }
+  .bgpanel.show { display: flex; }
+  .bg-card {
+    width: min(100%, 450px);
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    border-radius: 22px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .6);
+  }
+  .bg-body { padding: 12px 14px 16px; }
+  .bg-preview {
+    height: 150px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    border: 1px solid #2a3650;
+    background-color: #0d1118;
+    background-size: cover;
+    background-position: center;
+  }
+  .bg-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .bg-actions .settings-btn { flex: 1 1 120px; }
+  .bg-url-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  #bgUrl {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 0 12px;
+    font: inherit;
+    font-size: .82rem;
+    outline: none;
+  }
+  #bgUrl:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .bg-url-row .ai-send { height: 40px; }
+  .bg-swatches {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .bg-swatch {
+    appearance: none;
+    height: 54px;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background-size: cover;
+    background-position: center;
+    color: #fff;
+    font: inherit;
+    font-size: .68rem;
+    font-weight: 700;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, .8);
+    cursor: pointer;
+  }
+  .bg-swatch:active { transform: scale(.97); }
+  .bg-note {
+    margin: 10px 2px 0;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+  .access-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .access-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 38px;
+    margin-top: 8px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    font: inherit;
+    font-size: .8rem;
+    outline: none;
+  }
+  .access-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .update {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    z-index: 47;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    width: min(420px, calc(100vw - 24px));
+    padding: 9px 10px 9px 14px;
+    border-radius: 14px;
+    background: #162132;
+    border: 1px solid #2f4160;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+    transform: translateX(-50%);
+    font-size: .78rem;
+    color: #dbe3f2;
+  }
+  .update.show { display: flex; }
+  .update span { flex: 1; min-width: 0; }
+  .update button {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 999px;
+    padding: 7px 10px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .update .update-close {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: #233046;
+    color: #cbd5e1;
+    font-size: 1rem;
+  }
+  .slash {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: none;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .slash.show { display: block; }
+  .slash::before {
+    content: "";
+    position: absolute;
+    left: -20%;
+    top: 45%;
+    width: 140%;
+    height: 5px;
+    background: linear-gradient(90deg, transparent, #fff, #f87171, #fff, transparent);
+    box-shadow: 0 0 22px #f87171;
+    transform: rotate(-18deg) translateX(-100%);
+    animation: slashOne 700ms ease-out forwards;
+  }
+  .slash::after {
+    content: "";
+    position: absolute;
+    left: -20%;
+    top: 55%;
+    width: 140%;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #fca5a5, #fff, transparent);
+    transform: rotate(14deg) translateX(100%);
+    animation: slashTwo 750ms ease-out forwards;
+  }
+  .slash span {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 8px 12px;
+    border-radius: 999px;
+    background: rgba(10, 14, 22, .82);
+    border: 1px solid #f87171;
+    color: #fecaca;
+    font-size: .78rem;
+    font-weight: 700;
+  }
+  @keyframes slashOne { to { transform: rotate(-18deg) translateX(100%); } }
+  @keyframes slashTwo { to { transform: rotate(14deg) translateX(-100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
+  /* Decoy screen */
+  .decoy {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    overflow: auto;
+    background: #fff;
+    color: #1f2937;
+    cursor: pointer;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+  }
+  .decoy.show { display: block; }
+  .d-top {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .d-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1a73e8;
+  }
+  .d-icon {
+    position: relative;
+    width: 22px;
+    height: 26px;
+    border-radius: 3px;
+    background: #1a73e8;
+  }
+  .d-icon::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    top: 7px;
+    height: 2px;
+    background: #fff;
+    box-shadow: 0 5px 0 #fff, 0 10px 0 #fff;
+  }
+  .d-menus {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: .82rem;
+    color: #4b5563;
+  }
+  .d-page {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 28px 110px;
+  }
+  .d-page h1 {
+    margin: 0 0 26px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.7rem;
+    font-weight: 500;
+    color: #202124;
+  }
+  .d-page p {
+    margin: 0 0 16px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1rem;
+    line-height: 1.75;
+    color: #202124;
+  }
+  .d-hint {
+    position: fixed;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .85);
+    font-size: .68rem;
+    color: #9ca3af;
+  }
+  /* FreeMilk AI + Fix Xies */
+  .fm-btn { background: linear-gradient(135deg, #e0f2fe, #bfdbfe) !important; border-color: #93c5fd !important; color: #0c4a6e !important; }
+  .fm-anim { display: none; position: relative; flex: 0 0 auto; height: 34px; overflow: hidden; background: linear-gradient(180deg, #eff6ff, #dbeafe); border-bottom: 1px solid #bfdbfe; }
+  .ai.fm .fm-anim { display: block; }
+  .fm-anim i { position: absolute; left: 50%; top: 6px; width: 14px; height: 20px; margin-left: -7px; border-radius: 3px 3px 7px 7px; background: #fff; box-shadow: inset 0 -8px 0 #bfdbfe; transform-origin: 50% 100%; animation: fmPour 2.4s ease-in-out infinite; }
+  .fm-anim i::before { content: ""; position: absolute; left: 5px; top: -5px; width: 4px; height: 6px; border-radius: 2px 2px 0 0; background: #fff; }
+  .fm-anim b { position: absolute; left: 50%; top: 25px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #93c5fd; opacity: 0; animation: fmDrop 1.2s linear infinite; }
+  .fm-anim b:nth-of-type(1) { animation-delay: 0s; }
+  .fm-anim b:nth-of-type(2) { animation-delay: .4s; }
+  .fm-anim b:nth-of-type(3) { animation-delay: .8s; }
+  @keyframes fmPour { 0%, 100% { transform: rotate(0deg); } 35%, 65% { transform: rotate(38deg); } }
+  @keyframes fmDrop { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px) scale(1); } }
+  .ai:not(.fm) .fm-chips { display: none; }
+  .ai.fm .study-chips { display: none; }
+  .fm-splash { position: fixed; inset: 0; z-index: 54; pointer-events: none; opacity: 0; overflow: hidden; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.95) 0%, rgba(219,234,254,.65) 30%, rgba(219,234,254,0) 65%); }
+  .fm-splash.show { animation: fmSplash 1.3s ease-out forwards; }
+  .fm-splash::after { content: ""; position: absolute; left: -15%; right: -15%; bottom: -32%; height: 58%; border-radius: 50% 50% 0 0 / 40% 40% 0 0; background: linear-gradient(180deg, #fff, #e0f2fe); animation: fmWave 1.3s ease-out forwards; }
+  @keyframes fmSplash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes fmWave { 0% { transform: translateY(60%); } 45% { transform: translateY(0); } 100% { transform: translateY(75%); } }
+  .fix-select { display: block; width: 100%; height: 40px; margin-top: 10px; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 10px; font: inherit; font-size: .82rem; outline: none; }
+  .fix-text { display: block; width: 100%; min-height: 82px; margin-top: 8px; resize: vertical; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 10px 12px; font: inherit; font-size: .84rem; line-height: 1.4; outline: none; }
+  .fix-select:focus, .fix-text:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+  .ai-tune { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; padding: 8px 12px; border-bottom: 1px solid #1a2434; font-size: .68rem; color: #7c8aa5; }
+  .ai-tune label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .ai-tune select { appearance: none; height: 28px; padding: 0 22px 0 8px; border-radius: 9px; border: 1px solid #2a3650; background-color: #0c121d; background-image: linear-gradient(45deg, transparent 50%, #7c8aa5 50%), linear-gradient(135deg, #7c8aa5 50%, transparent 50%); background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: #dbe3f2; font: inherit; font-size: .72rem; font-weight: 600; }
+  .ai-tune-note { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #6b7a93; font-size: .66rem; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>Xies</div>
+    <div class="top-actions">
+      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
+      <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads</button>
+      <button class="btn" id="settingsBtn" type="button" aria-pressed="false" aria-label="Settings" title="Settings">⚙</button>
+      <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
+      <button class="btn" id="panicBtn" type="button">Hide</button>
+    </div>
+  </header>
+
+  <div class="tabstrip" id="tabstrip" role="tablist" aria-label="Tabs"></div>
+
+  <div class="navbar">
+    <button class="navbtn" id="backBtn" type="button" aria-label="Back" disabled>‹</button>
+    <button class="navbtn" id="homeBtn" type="button" aria-label="Home">⌂</button>
+    <form class="urlform" id="urlForm">
+      <input id="urlInput" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search or enter address" aria-label="Address or search">
+      <button class="go" type="submit">Go</button>
+    </form>
+    <button class="navbtn" id="reloadBtn" type="button" aria-label="Reload" disabled>↻</button>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div class="start active" id="start">
+      <div class="start-inner">
+        <div class="start-logo">Xies</div>
+        <div class="guest-chip">Guest mode</div>
+        <p class="start-sub">Your place to search anything, open apps, play games, or watch videos without signing in.</p>
+        <div class="tiles" id="tiles"></div>
+        <div class="explore" aria-label="Explore">
+          <button class="explore-btn" id="exploreGames" type="button">Games</button>
+          <button class="explore-btn" type="button" data-q="game cheats">Cheats</button>
+          <button class="explore-btn" id="exploreMovies" type="button">Movies</button>
+          <button class="explore-btn" id="exploreSound" type="button">Soundboard</button>
+          <button class="explore-btn" id="exploreEffects" type="button">Effects</button>
+          <button class="explore-btn" id="exploreReviews" type="button">Reviews</button>
+          <button class="explore-btn fm-btn" id="exploreFreeMilk" type="button">FreeMilk AI</button>
+          <button class="explore-btn" id="exploreFix" type="button">Fix Xies</button>
+        </div>
+        <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cookie" id="cookie" role="dialog" aria-live="polite" aria-label="Cookie notice">
+    <div class="cookie-copy">
+      <strong>Cookies on Xies</strong>
+      <span>Xies uses cookies to remember your tabs and preferences.</span>
+    </div>
+    <div class="cookie-actions">
+      <button class="cookie-btn ghost" id="cookieDecline" type="button">Decline</button>
+      <button class="cookie-btn" id="cookieAccept" type="button">Accept</button>
+    </div>
+  </div>
+
+  <section class="ai" id="aiPanel" aria-label="Xies AI study helper" aria-hidden="true">
+    <header class="ai-head">
+      <div>
+        <h2 class="ai-title" id="aiTitle">Xies AI</h2>
+        <span class="ai-context" id="aiContext">Study helper</span>
+      </div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="aiClear" type="button" title="New chat" aria-label="New chat">↺</button>
+        <button class="ai-icon" id="aiClose" type="button" title="Close AI" aria-label="Close AI">×</button>
+      </div>
+    </header>
+    <div class="ai-tune" aria-label="AI thinking settings">
+      <label>Think
+        <select id="aiStrengthQuick" aria-label="AI thinking strength">
+          <option value="fast">Fast</option>
+          <option value="balanced">Balanced</option>
+          <option value="deep">Deep</option>
+        </select>
+      </label>
+      <label>Time
+        <select id="aiTimeQuick" aria-label="AI time limit">
+          <option value="short">Short</option>
+          <option value="normal">Normal</option>
+          <option value="long">Long</option>
+        </select>
+      </label>
+      <span class="ai-tune-note" id="aiTuneNote">Balanced · up to 25s</span>
+    </div>
+    <div class="fm-anim" id="fmAnim" aria-hidden="true"><i></i><b></b><b></b><b></b></div>
+    <div class="ai-chips study-chips">
+      <button class="ai-chip" type="button" data-prompt="Summarize the page I'm on in simple terms.">Summarize page</button>
+      <button class="ai-chip" type="button" data-prompt="Explain the page I'm on step by step, in simple terms.">Explain page</button>
+      <button class="ai-chip" type="button" data-prompt="Give me 3 practice questions about the page I'm on, then wait for my answers.">Quiz me</button>
+      <button class="ai-chip" type="button" data-prompt="Help me get started on my homework. Ask me what I'm working on.">Help with homework</button>
+      <button class="ai-chip" id="aiScreen" type="button">Share screen</button>
+      <button class="ai-chip" id="aiShot" type="button">Upload screenshot</button>
+    </div>
+    <div class="ai-chips fm-chips" id="aiFmChips">
+      <button class="ai-chip" type="button" data-prompt="Check Xies for problems and tell me how to fix them.">Check Xies</button>
+      <button class="ai-chip" type="button" data-prompt="Search inside Xies isn't working. How do I fix it?">Fix search</button>
+      <button class="ai-chip" type="button" data-prompt="YouTube won't play inside Xies. How do I fix it?">Fix YouTube</button>
+      <button class="ai-chip" type="button" data-prompt="Games won't open inside Xies. How do I fix them?">Fix games</button>
+      <button class="ai-chip" type="button" data-prompt="Xies is slow. How do I make it faster?">Make it faster</button>
+    </div>
+    <div class="ai-log" id="aiLog" aria-live="polite"></div>
+    <form class="ai-form" id="aiForm">
+      <textarea id="aiInput" rows="1" placeholder="Ask about homework or this page…" aria-label="Message Xies AI"></textarea>
+      <button class="ai-send" id="aiSend" type="submit">Ask</button>
+    </form>
+    <div class="ai-foot" id="aiFoot">Free AI · Balanced · up to 25s</div>
+    <input type="file" id="screenFile" accept="image/*" hidden>
+  </section>
+
+  <div class="update" id="updateToast" role="status" aria-live="polite" aria-hidden="true">
+    <span id="updateText">Xies update ready</span>
+    <button id="updateReload" type="button">Reload</button>
+    <button class="update-close" id="updateClose" type="button" aria-label="Dismiss update">×</button>
+  </div>
+
+  <div class="slash" id="slash" aria-hidden="true"><span>Samurai slashed a pop-up</span></div>
+
+  <button class="sound-btn" id="soundBtn" type="button" aria-label="Soundboard">SFX</button>
+  <section class="sound" id="soundPanel" aria-label="Soundboard" aria-hidden="true">
+    <header class="ai-head">
+      <div><h2 class="ai-title">Soundboard</h2><span class="ai-context" id="soundContext">Memes · Web Audio</span></div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="soundAdd" type="button" title="Add a sound" aria-label="Add a sound">+</button>
+        <button class="ai-icon" id="soundClose" type="button" aria-label="Close soundboard">×</button>
+      </div>
+    </header>
+    <div class="sound-body">
+      <div class="sound-boards" id="soundBoards"></div>
+      <div class="sound-grid" id="soundGrid"></div>
+      <input type="file" id="soundFile" accept="audio/*" hidden>
+      <p class="sound-note" id="soundNote">Tap a button to play. Upload sounds or make new boards; audio stays on this device.</p>
+    </div>
+  </section>
+
+  <button class="review-btn" id="reviewBtn" type="button" aria-pressed="false" aria-label="App reviews">Reviews</button>
+  <section class="review" id="reviewPanel" aria-label="App reviews" aria-hidden="true">
+    <header class="ai-head">
+      <div>
+        <h2 class="ai-title">App reviews</h2>
+        <span class="ai-context" id="reviewContext">Help improve Xies</span>
+      </div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="reviewClose" type="button" aria-label="Close reviews">×</button>
+      </div>
+    </header>
+    <div class="review-body">
+      <div class="review-row">
+        <button class="review-choice good" id="reviewGood" type="button" aria-pressed="false">Good</button>
+        <button class="review-choice bad" id="reviewBad" type="button" aria-pressed="false">Bad</button>
+      </div>
+      <textarea id="reviewText" rows="3" placeholder="What's good or bad? What should we fix?"></textarea>
+      <div class="review-actions">
+        <button class="ai-send" id="reviewSend" type="button">Save review</button>
+        <button class="ai-icon" id="reviewClear" type="button" title="Clear saved reviews" aria-label="Clear saved reviews">↺</button>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+      <p class="review-note">Saved on this device. Good reviews tell us what to keep; bad reviews tell us what to fix.</p>
+    </div>
+  </section>
+
+  <div class="settings" id="updatesPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Update log">
+      <header class="settings-head">
+        <div><h2>Update log</h2><span class="settings-sub">What changed in Xies</span></div>
+        <button class="ai-icon" id="updatesClose" type="button" aria-label="Close update log">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="review-list" id="updatesList"></div>
+        <div class="settings-actions">
+          <button class="settings-btn" id="updatesReload" type="button">Reload Xies</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings" id="gamesPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Games">
+      <header class="settings-head">
+        <div><h2>Games</h2><span class="settings-sub">Play inside Xies · no page redirects</span></div>
+        <button class="ai-icon" id="gamesClose" type="button" aria-label="Close games">×</button>
+      </header>
+      <div class="settings-body">
+        <button class="ai-chip" type="button" data-game="https://www.scottgames.com/">FNAF</button>
+        <button class="ai-chip" type="button" data-game="https://www.newgrounds.com/portal/view/770371">FNF</button>
+        <button class="ai-chip" type="button" data-game="https://www.fortnite.com/">Fortnite</button>
+        <button class="ai-chip" id="playBlockWorld" type="button">Minecraft · local</button>
+        <p class="setting-desc" style="margin-top:10px">Games open inside Xies. Add a free Xies Server in Settings to run full game pages; without it, Xies shows a clean search page.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings" id="moviesPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Movies">
+      <header class="settings-head">
+        <div><h2>Movies</h2><span class="settings-sub">Public-domain films inside Xies</span></div>
+        <button class="ai-icon" id="moviesClose" type="button" aria-label="Close movies">×</button>
+      </header>
+      <div class="settings-body">
+        <button class="ai-chip" type="button" data-movie="https://archive.org/details/his_girl_friday">His Girl Friday (1940)</button>
+        <button class="ai-chip" type="button" data-movie="https://archive.org/details/moviesandfilms">Browse Archive movies</button>
+        <p class="setting-desc" style="margin-top:10px">Archive films now play inside Xies. Other movie sites may still need the direct ↗ button.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings" id="accessPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Xies Access">
+      <header class="settings-head">
+        <div><h2>Xies Access</h2><span class="settings-sub">One Xies account · separate login for each site</span></div>
+        <button class="ai-icon" id="accessClose" type="button" aria-label="Close Xies Access">×</button>
+      </header>
+      <div class="settings-body">
+        <span class="setting-desc">Website</span>
+        <input class="access-input" id="accessSite" placeholder="Website" autocomplete="off" autocapitalize="off">
+        <div class="access-row">
+          <input class="access-input" id="accessUser" placeholder="Username or email" autocomplete="off" autocapitalize="off">
+          <input class="access-input" id="accessPass" type="password" placeholder="Password or note" autocomplete="off">
+        </div>
+        <div class="review-actions">
+          <button class="ai-send" id="accessSave" type="button">Save account</button>
+          <button class="ai-icon" id="accessClear" type="button" aria-label="Clear Xies Access accounts">↺</button>
+        </div>
+        <div class="review-list" id="accessList"></div>
+        <p class="review-note">Saved on this device only. Each website has its own login; use Guest where you don't sign in.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="bgpanel" id="bgPanel" aria-hidden="true">
+    <div class="bg-card" role="dialog" aria-modal="true" aria-label="Background">
+      <header class="settings-head">
+        <div>
+          <h2>Background</h2>
+          <span class="settings-sub">Make Xies yours</span>
+        </div>
+        <button class="ai-icon" id="bgClose" type="button" aria-label="Close background">×</button>
+      </header>
+      <div class="bg-body">
+        <div class="bg-preview" id="bgPreview" aria-label="Background preview"></div>
+        <div class="bg-actions">
+          <button class="settings-btn" id="bgMonthly" type="button">Monthly default</button>
+          <button class="settings-btn" id="bgUpload" type="button">Upload picture</button>
+          <button class="settings-btn" id="bgPaste" type="button">Paste image</button>
+          <button class="settings-btn" id="bgRandom" type="button">Random photo</button>
+        </div>
+        <div class="bg-url-row">
+          <input id="bgUrl" type="url" placeholder="Paste an image URL..." autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="ai-send" id="bgUrlGo" type="button">Use</button>
+        </div>
+        <div class="bg-swatches" id="bgSwatches"></div>
+        <p class="bg-note" id="bgNote">Upload from Files, paste an image or image address, or use any picture URL. Pictures stay on this device.</p>
+        <input type="file" id="bgFile" accept="image/*" hidden>
+      </div>
+    </div>
+  </section>
+
+  <div class="settings" id="settingsPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Settings">
+      <header class="settings-head">
+        <div>
+          <h2>Settings</h2>
+          <span class="settings-sub" id="settingsSub">Guest mode · saved only on this device</span>
+        </div>
+        <button class="ai-icon" id="settingsClose" type="button" aria-label="Close settings">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="setting-row">
+          <div>
+            <strong>Search engine</strong>
+            <span class="setting-desc">Used when you type words instead of a site address.</span>
+          </div>
+          <select id="searchEngine" aria-label="Search engine">
+            <option value="bing">Bing</option>
+            <option value="duckduckgo">DuckDuckGo</option>
+            <option value="google">Google</option>
+            <option value="brave">Brave</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>AI thinking strength</strong>
+            <span class="setting-desc">Fast answers quickly. Deep uses the reasoning model, a bigger answer budget and a longer wait.</span>
+          </div>
+          <select id="aiStrength" aria-label="AI thinking strength">
+            <option value="fast">Fast</option>
+            <option value="balanced">Balanced</option>
+            <option value="deep">Deep</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>AI time limit</strong>
+            <span class="setting-desc">How long the free AI may think before it stops trying.</span>
+          </div>
+          <select id="aiTime" aria-label="AI time limit">
+            <option value="short">Short</option>
+            <option value="normal">Normal (25s)</option>
+            <option value="long">Long (45s)</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Block ads and trackers</strong>
+            <span class="setting-desc">Filters known ad hosts and hides common ad slots.</span>
+          </div>
+          <button class="switch" id="setAds" type="button" role="switch" aria-checked="true" aria-label="Block ads and trackers"><span></span></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Block pop-ups</strong>
+            <span class="setting-desc">Stops invisible pop-ups, pop-unders and new-window ads.</span>
+          </div>
+          <button class="switch" id="setPopups" type="button" role="switch" aria-checked="true" aria-label="Block pop-ups"><span></span></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Guest mode</strong>
+            <span class="setting-desc">No account needed. Tabs and history stay in this session.</span>
+          </div>
+          <span class="settings-badge">On</span>
+        </div>
+        <div class="setting-row">
+          <div><strong>Fix Xies</strong><span class="setting-desc">Fix the website yourself, or save a website fix.</span></div>
+          <button class="settings-btn" id="fixBtn" type="button">Open</button>
+        </div>
+        <div class="setting-row" style="display:block">
+          <div>
+            <strong>Xies Server</strong>
+            <span class="setting-desc">Optional free server for faster pages and full games. Leave blank for free relays.</span>
+          </div>
+          <div class="bg-url-row">
+            <input id="serverUrl" class="access-input" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="ai-send" id="serverSave" type="button">Save</button>
+          </div>
+          <p class="review-note" id="serverNote">No server yet. Xies uses free relays and fast video APIs.</p>
+        </div>
+        <div class="setting-row">
+          <div><strong>Update log</strong><span class="setting-desc">See what changed in every Xies update.</span></div>
+          <button class="settings-btn" id="updatesBtn" type="button">Open</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Xies Access</strong>
+            <span class="setting-desc">One Xies account; each website keeps its own separate login.</span>
+          </div>
+          <button class="settings-btn" id="accessBtn" type="button">Open</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Background</strong>
+            <span class="setting-desc">Monthly default, upload, paste or use any image URL.</span>
+          </div>
+          <button class="settings-btn" id="backgroundBtn" type="button">Change</button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>About:blank mode</strong>
+            <span class="setting-desc">Opens Xies in a new tab at about:blank so URL filters can't block it.</span>
+          </div>
+          <button class="settings-btn" id="aboutBlankBtn" type="button">Open</button>
+        </div>
+        <div class="settings-actions">
+          <button class="settings-btn" id="settingsHome" type="button">Start page</button>
+          <button class="settings-btn danger" id="settingsClear" type="button">Clear guest data</button>
+        </div>
+        <p class="settings-note">Search with Bing, DuckDuckGo, Google or Brave. Clearing guest data removes tabs, AI chat and preferences from this device.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings" id="fixPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Fix Xies">
+      <header class="settings-head">
+        <div><h2>Fix Xies</h2><span class="settings-sub">Fix the website yourself · school-safe only</span></div>
+        <button class="ai-icon" id="fixClose" type="button" aria-label="Close Fix Xies">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="review-row">
+          <button class="review-choice" id="fixReload" type="button">Reload Xies</button>
+          <button class="review-choice" id="fixCache" type="button">Clear page cache</button>
+        </div>
+        <div class="review-row">
+          <button class="review-choice" id="fixServerOff" type="button">Turn server off</button>
+          <button class="review-choice" id="fixResetSearch" type="button">Search: Bing</button>
+        </div>
+        <select id="fixArea" class="fix-select" aria-label="What needs fixing">
+          <option value="Search">Search</option>
+          <option value="YouTube">YouTube</option>
+          <option value="Games">Games</option>
+          <option value="Movies">Movies</option>
+          <option value="Soundboard">Soundboard</option>
+          <option value="FreeMilk AI">FreeMilk AI</option>
+          <option value="Settings">Settings</option>
+          <option value="Speed">Speed</option>
+        </select>
+        <textarea id="fixText" class="fix-text" rows="3" maxlength="240" placeholder="What's broken, and how should Xies fix it?" autocomplete="off"></textarea>
+        <div class="review-actions">
+          <button class="ai-send" id="fixSave" type="button">Save my fix</button>
+          <button class="ai-icon" id="fixCopy" type="button" title="Copy my fixes" aria-label="Copy my fixes">⧉</button>
+        </div>
+        <div class="review-list" id="fixList"></div>
+        <p class="review-note" id="fixNote">Saved on this device only. People can only fix the website here — no other changes, and school-safe words only.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="fm-splash" id="fmSplash" aria-hidden="true"></div>
+
+  <div class="decoy" id="decoy" aria-hidden="true">
+    <div class="d-top">
+      <div class="d-brand"><span class="d-icon"></span>Docs</div>
+      <div class="d-menus">
+        <span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Tools</span><span>Help</span>
+      </div>
+    </div>
+    <div class="d-page">
+      <h1>Untitled document</h1>
+      <p>Photosynthesis is the process by which green plants, algae and some bacteria convert light energy into chemical energy. In plants, this takes place mainly in the leaves, inside small structures called chloroplasts, which contain the green pigment chlorophyll.</p>
+      <p>The overall reaction uses carbon dioxide and water, and releases oxygen as a by-product. Light energy is captured and used to produce glucose, which the plant can store or use for growth. This is why the rate of photosynthesis depends on light intensity, temperature and the availability of carbon dioxide.</p>
+      <p>Respiration is the opposite process: cells break down glucose to release the energy they need. Plants respire all the time, while photosynthesis happens only when there is light. These two processes are closely linked in the carbon cycle.</p>
+      <p>This paragraph is still being drafted. One useful way to remember the topic is to follow the energy: light energy becomes chemical energy in glucose, and that energy is later released for the plant's own use.</p>
+    </div>
+    <div class="d-hint">Tap anywhere to return</div>
+  </div>
+</div>
+
+<script src="/ai/app.js?v=27"></script>
+</body>
+</html>
