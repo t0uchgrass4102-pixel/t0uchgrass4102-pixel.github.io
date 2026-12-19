@@ -4143,7 +4143,8 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v14', n: 'Tic Tac Toe now removes the start page so the game is visible in the game frame.' },
+    { v: 'v15', n: 'Tic Tac Toe now keeps the hub hidden after switching tabs, so the game frame stays visible.' },
+    { v: 'v14', n: 'Tic Tac Toe removes the start page when it opens in the game frame.' },
     { v: 'v13', n: 'Local Tic Tac Toe added to the Games hub; relays race in parallel; cache stays bounded.' },
     { v: 'v12', n: 'Relays race in parallel for faster loads; page cache stays bounded at 24 pages.' },
     { v: 'v10', n: 'Movies panel, real meme sounds with synth fallback, FNAF and FNF tiles, update log, animated background.' },
@@ -4204,6 +4205,8 @@
     tab.title = 'Tic Tac Toe';
     tab.rawHtml = null;
     tab.pageUrl = gameUrl;
+    tab.history = [gameUrl];
+    tab.index = 0;
     loadEmbed(tab, gameUrl);
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);

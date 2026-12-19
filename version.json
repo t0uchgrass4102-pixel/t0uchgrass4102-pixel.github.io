@@ -1,1 +1,1 @@
-{"version":"2026-12-19.14","notes":"Tic Tac Toe now hides the hub start page when it opens in the game frame"}
+{"version":"2026-12-19.15","notes":"Tic Tac Toe keeps the hub hidden after the tab activates; game shows in the frame"}
