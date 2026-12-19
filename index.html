@@ -722,14 +722,14 @@
   'use strict';
 
   const PROXIES = [
+    (u) => 'https://proxy.cors.dev/' + u,
     (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-    (u) => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
     (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
   ];
 
   const QUICK_LINKS = [
     { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
-    { name: 'DuckDuckGo', url: 'https://lite.duckduckgo.com/lite/', color: '#f97316', letter: 'D' },
+    { name: 'Bing', url: 'https://www.bing.com/', color: '#f97316', letter: 'B' },
     { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
@@ -886,14 +886,56 @@
     return tab.index >= 0 ? tab.history[tab.index] : '';
   }
 
+  const SITE_ALIASES = {
+    youtube: 'https://www.youtube.com/',
+    youtubekids: 'https://www.youtubekids.com/',
+    youtubemusic: 'https://music.youtube.com/',
+    google: 'https://www.google.com/',
+    gmail: 'https://mail.google.com/',
+    wikipedia: 'https://www.wikipedia.org/',
+    wiki: 'https://www.wikipedia.org/',
+    reddit: 'https://www.reddit.com/',
+    tiktok: 'https://www.tiktok.com/',
+    instagram: 'https://www.instagram.com/',
+    facebook: 'https://www.facebook.com/',
+    twitter: 'https://x.com/',
+    x: 'https://x.com/',
+    netflix: 'https://www.netflix.com/',
+    spotify: 'https://open.spotify.com/',
+    amazon: 'https://www.amazon.com/',
+    github: 'https://github.com/',
+    roblox: 'https://www.roblox.com/',
+    discord: 'https://discord.com/',
+    twitch: 'https://www.twitch.tv/',
+    pinterest: 'https://www.pinterest.com/',
+    snapchat: 'https://www.snapchat.com/',
+    whatsapp: 'https://web.whatsapp.com/',
+    canva: 'https://www.canva.com/',
+    docs: 'https://docs.google.com/',
+    drive: 'https://drive.google.com/',
+    classroom: 'https://classroom.google.com/',
+    bing: 'https://www.bing.com/',
+    duckduckgo: 'https://duckduckgo.com/',
+    ddg: 'https://duckduckgo.com/'
+  };
+
   function normalizeUrl(raw) {
-    const s = String(raw || '').trim();
+    let s = String(raw || '').trim();
     if (!s) return '';
     if (/^https?:\/\//i.test(s)) return s;
-    if (!/\s/.test(s) && /^[^\s/:]+(\.[^\s/:]+)+(:\d+)?(\/.*)?$/.test(s)) {
+    s = s.replace(/\.+$/, '');
+    if (/\s/.test(s)) {
+      return 'https://www.bing.com/search?q=' + encodeURIComponent(s);
+    }
+    if (/^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s)) {
       return 'https://' + s;
     }
-    return 'https://duckduckgo.com/html/?q=' + encodeURIComponent(s);
+    const key = s.toLowerCase();
+    if (SITE_ALIASES[key]) return SITE_ALIASES[key];
+    if (/^[a-z0-9][a-z0-9-]*$/i.test(s)) {
+      return 'https://' + s + '.com/';
+    }
+    return 'https://www.bing.com/search?q=' + encodeURIComponent(s);
   }
 
   function extractTitle(html, url) {
@@ -1138,7 +1180,7 @@
   async function fetchViaProxy(url) {
     for (const build of PROXIES) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 10000);
+      const timer = setTimeout(() => ctrl.abort(), 12000);
       try {
         const res = await fetch(build(url), { signal: ctrl.signal, cache: 'no-store' });
         clearTimeout(timer);
@@ -1301,6 +1343,7 @@
     }
 
     ensureSandboxFrame(tab);
+    tab.frame.srcdoc = LOADING_DOC;
     fetchViaProxy(url).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       tab.title = extractTitle(html, url);
