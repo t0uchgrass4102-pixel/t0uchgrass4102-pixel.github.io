@@ -1,4 +1,4 @@
-const CACHE = 'xies-shell-v34';
+const CACHE = 'xies-shell-v38';
 const SHELL = ['/ai/', '/ai/index.svg', '/ai/app.js', '/'];
 
 self.addEventListener('install', (e) => {
@@ -24,14 +24,18 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   const isAsset = url.pathname.indexOf('/ai/app.js') === 0 || url.pathname === '/ai/index.svg' || url.pathname === '/version.json';
   if (isAsset) {
-    e.respondWith(caches.open(CACHE).then(async (cache) => {
-      const hit = await cache.match(req, { ignoreSearch: true });
-      const net = fetch(req).then((res) => {
-        if (res && res.ok) cache.put(req, res.clone());
+    e.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+        }
         return res;
-      }).catch(() => null);
-      return hit || (await net) || new Response('', { status: 504 });
-    }));
+      }).catch(async () => {
+        const cache = await caches.open(CACHE);
+        return (await cache.match(req, { ignoreSearch: true })) || new Response('', { status: 504 });
+      })
+    );
     return;
   }
   if (req.mode === 'navigate') {

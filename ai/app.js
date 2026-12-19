@@ -3732,6 +3732,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v38', n: 'Chromebook mode now detects a Chromebook running Linewize and turns itself on when Linewize shows up or blocks a file. Every text box — search, AI, feedback and forms — now has a microphone button for voice typing.' },
     { v: 'v37', n: 'Chromebook mode is now public for everyone: there is a CB button in the top bar and a Chromebook mode pill on the start page, so anyone can turn it on or off with one tap. The Settings switch stays too.' },
     { v: 'v36', n: 'Chromebook mode is added in Settings: it hides Lightspeed, GoGuardian, Blocksi, Linewize, Securly, Hapara and other blocker pop-ups, cloaks app API requests as relay requests, and loads pages faster with a shorter wait and page caching. The AI is back on maintenance.' },
     { v: 'v35', n: 'The AI is out of maintenance and available again. AI API keys now list more models for OpenAI, Anthropic, Gemini and OpenRouter.' },
@@ -5305,7 +5306,7 @@
     });
     return css;
   }
-  function cbPlayAnim() {
+  function cbPlayAnim(auto) {
     try {
       const old = document.querySelector('.cb-anim');
       if (old) old.remove();
@@ -5313,7 +5314,7 @@
       el.className = 'cb-anim';
       const label = document.createElement('div');
       label.className = 'cb-label';
-      label.textContent = 'Chromebook mode on';
+      label.textContent = auto ? 'Chromebook mode on \u2014 Linewize detected' : 'Chromebook mode on';
       const sub = document.createElement('small');
       sub.textContent = 'Lightspeed \u00b7 GoGuardian \u00b7 Blocksi \u00b7 Linewize \u00b7 Securly';
       label.appendChild(sub);
@@ -5337,9 +5338,10 @@
     }
     if (exploreCbMode) exploreCbMode.textContent = cbModeOn() ? 'Chromebook mode: on' : 'Chromebook mode';
   }
-  function cbSetMode(on) {
+  function cbSetMode(on, auto) {
     storageSet('xies_cb_mode', on ? '1' : '0');
-    if (on) cbPlayAnim();
+    if (!auto) storageSet('xies_cb_manual', on ? '1' : '0');
+    if (on) cbPlayAnim(!!auto);
     cbApplyMode();
     tabs.forEach((t) => {
       if (t.rawHtml && t.pageUrl && !t.loading) {
@@ -5349,6 +5351,52 @@
     });
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
   }
+  function cbIsChromebook() {
+    return /CrOS|Chromebook/i.test(String(navigator.userAgent || '') + ' ' + String((navigator.userAgentData && navigator.userAgentData.platform) || ''));
+  }
+  function cbLinewizeMarkers() {
+    try {
+      if (window.linewize || window.Linewize || window.__linewize || window.linewise || window.__lw) return true;
+      if (/linewize|linewise|qoria/i.test(document.title || '')) return true;
+      if (document.querySelector('[id*="linewize" i],[class*="linewize" i],[id*="linewise" i],[class*="linewise" i],[id*="qoria" i],[class*="qoria" i],[src*="linewize" i],[href*="linewize" i],[src*="linewise" i],[href*="linewise" i],[src*="qoria" i],[href*="qoria" i]')) return true;
+      const res = performance.getEntriesByType ? performance.getEntriesByType('resource') : [];
+      for (let i = 0; i < res.length; i++) if (/linewize|linewise|qoria/i.test(String(res[i].name || ''))) return true;
+    } catch (e) {}
+    return false;
+  }
+  let cbAutoTimer = null;
+  let cbBlockedSeen = 0;
+  function cbAutoEnable(reason) {
+    if (cbModeOn()) return;
+    if (storageGet('xies_cb_manual') === '0') return;
+    if (!cbIsChromebook()) return;
+    if (cbAutoTimer) return;
+    cbAutoTimer = setTimeout(() => {
+      cbAutoTimer = null;
+      if (cbModeOn() || storageGet('xies_cb_manual') === '0' || !cbIsChromebook()) return;
+      cbSetMode(true, true);
+      if (cbBtn) cbBtn.title = 'Chromebook mode on (' + reason + ')';
+    }, 700);
+  }
+  function cbAutoCheck() {
+    if (cbLinewizeMarkers()) cbAutoEnable('Linewize detected');
+  }
+  window.addEventListener('error', (e) => {
+    try {
+      const t = e && e.target;
+      if (!t || t === window) return;
+      if (!t.tagName || !/^(SCRIPT|LINK|IFRAME)$/.test(t.tagName)) return;
+      const src = String(t.src || t.href || '');
+      if (/linewize|linewise|qoria/i.test(src)) { cbAutoEnable('Linewize blocked a file'); return; }
+      if (cbIsChromebook()) {
+        cbBlockedSeen++;
+        if (cbBlockedSeen >= 1) cbAutoEnable('a file was blocked');
+      }
+    } catch (err) {}
+  }, true);
+  setTimeout(cbAutoCheck, 600);
+  setTimeout(cbAutoCheck, 2200);
+  setInterval(cbAutoCheck, 5000);
   try {
     if (storageGet('xies_ai_maint_ver') !== '36') {
       storageSet('xies_ai_maintenance', '1');
@@ -5360,6 +5408,91 @@
   cbApplyMode();
   if (typeof setAiMode === 'function') setAiMode(fmMode);
 
+  // Microphone voice typing on every text field
+  (function micInit() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = document.createElement('button');
+    btn.id = 'xiesMic';
+    btn.type = 'button';
+    btn.title = 'Voice typing';
+    btn.setAttribute('aria-label', 'Voice typing');
+    btn.style.cssText = 'position:fixed;right:12px;bottom:96px;z-index:2147483000;width:44px;height:44px;border-radius:50%;border:1px solid rgba(127,127,127,.35);background:#111;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);padding:0;transition:background .15s,transform .15s';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>';
+    document.body.appendChild(btn);
+    let target = null;
+    let listening = false;
+    let rec = null;
+    let session = null;
+    function editable(el) {
+      if (!el || !el.tagName) return false;
+      if (el.tagName === 'TEXTAREA') return !el.disabled && !el.readOnly;
+      if (el.tagName === 'INPUT') {
+        const t = (el.type || 'text').toLowerCase();
+        if (t === 'password' || t === 'color' || t === 'file' || t === 'checkbox' || t === 'radio' || t === 'range' || t === 'number' || t === 'hidden') return false;
+        return !el.disabled && !el.readOnly;
+      }
+      return !!el.isContentEditable;
+    }
+    function fallbackField() {
+      return document.getElementById('urlInput') || document.getElementById('aiInput');
+    }
+    document.addEventListener('focusin', (e) => { if (editable(e.target)) target = e.target; });
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    function paint(on) {
+      btn.style.background = on ? '#e11d48' : '#111';
+      btn.style.transform = on ? 'scale(1.08)' : 'none';
+    }
+    function stopListen() {
+      if (rec) { try { rec.onresult = null; rec.onend = null; rec.onerror = null; rec.stop(); } catch (e) {} }
+      rec = null; listening = false; session = null; paint(false);
+    }
+    function applyText(text) {
+      const s = session;
+      if (!s || !s.el || !document.contains(s.el)) return;
+      const el = s.el;
+      if (el.isContentEditable) { el.textContent = s.prefix + text + s.suffix; return; }
+      const cur = el.value || '';
+      if (cur.slice(s.pos, s.pos + s.inserted.length) === s.inserted) {
+        el.value = cur.slice(0, s.pos) + text + cur.slice(s.pos + s.inserted.length);
+      } else {
+        el.value = cur + text;
+      }
+      s.inserted = text;
+      const caret = Math.min(s.pos + text.length, (el.value || '').length);
+      try { el.setSelectionRange(caret, caret); } catch (e) {}
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    btn.addEventListener('click', () => {
+      if (listening) { stopListen(); return; }
+      if (!SR) { btn.title = 'Voice typing is not available in this browser'; btn.style.opacity = '.55'; return; }
+      let el = target && editable(target) && document.contains(target) ? target : fallbackField();
+      if (!el) return;
+      el.focus();
+      session = el.isContentEditable
+        ? { el, prefix: '', suffix: '', inserted: '' }
+        : { el, pos: el.selectionEnd != null ? el.selectionEnd : (el.value || '').length, inserted: '' };
+      rec = new SR();
+      rec.lang = navigator.language || 'en-US';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.onstart = () => { listening = true; paint(true); };
+      rec.onresult = (ev) => {
+        let finalText = '';
+        let interim = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
+        }
+        applyText(finalText + interim);
+        if (finalText && !interim) {
+          // keep session going until onend; next result replaces this text
+        }
+      };
+      rec.onerror = () => { stopListen(); };
+      rec.onend = () => { listening = false; rec = null; session = null; paint(false); };
+      try { rec.start(); } catch (e) { stopListen(); }
+    });
+  })();
   if ('serviceWorker' in navigator) {
     try { navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) {}
   }
