@@ -392,6 +392,10 @@
     var app = $('app');
     var lock = $('lock');
     if (!a) {
+      devUnlocked = false;
+      try { sessionStorage.removeItem(KEYS.dev); } catch (e) {}
+      $('devGate').classList.add('hidden');
+      $('devPanel').classList.add('hidden');
       app.classList.add('hidden');
       lock.classList.remove('hidden');
       $('codeInput').value = '';
@@ -400,6 +404,12 @@
     }
     lock.classList.add('hidden');
     app.classList.remove('hidden');
+    if (devUnlocked) {
+      $('devPanel').classList.remove('hidden');
+      renderDev();
+    } else {
+      $('devPanel').classList.add('hidden');
+    }
     var t = TIERS[a.tier];
     var all = !!t.all;
     $('tierBanner').classList.toggle('hidden', all);
