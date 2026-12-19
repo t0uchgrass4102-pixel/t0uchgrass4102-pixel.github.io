@@ -2364,8 +2364,7 @@
   }
 
   function isBlackApp(url, html) {
-    if (!appHostOf(url)) return false;
-    return pageText(html).length < 160;
+    return !!appHostOf(url);
   }
 
   function appFallbackDoc(url, html) {
@@ -4169,7 +4168,8 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v19', n: 'Removed the Open Direct button; heavy app pages show a clean search page instead of a black screen.' },
+    { v: 'v20', n: 'Fortnite, Roblox, Scott Games, Minecraft and Newgrounds now always show the clean in-Xies search page instead of a black screen.' },
+    { v: 'v19', n: 'Removed the Open Direct button; heavy app pages show a search page instead of a black screen.' },
     { v: 'v18', n: 'Name stays Xies. Fresh build to clear cached Xies Hub title.' },
     { v: 'v17', n: 'Tic Tac Toe removed from Xies. Games panel now has FNAF, FNF, Fortnite and Minecraft.' },
     { v: 'v16', n: 'Name changed back to Xies instead of Xies Hub.' },
