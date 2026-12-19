@@ -1,1 +1,1 @@
-{"version":"2026-12-19.13","notes":"Local Tic Tac Toe game hub; parallel relay race; bounded cache; no page redirects for games"}
+{"version":"2026-12-19.14","notes":"Tic Tac Toe now hides the hub start page when it opens in the game frame"}

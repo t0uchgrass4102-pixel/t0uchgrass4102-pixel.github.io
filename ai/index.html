@@ -4143,7 +4143,8 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v13', n: 'Local Tic Tac Toe added to the Games hub; relays race in parallel; cache stays bounded; no URL redirects for games.' },
+    { v: 'v14', n: 'Tic Tac Toe now removes the start page so the game is visible in the game frame.' },
+    { v: 'v13', n: 'Local Tic Tac Toe added to the Games hub; relays race in parallel; cache stays bounded.' },
     { v: 'v12', n: 'Relays race in parallel for faster loads; page cache stays bounded at 24 pages.' },
     { v: 'v10', n: 'Movies panel, real meme sounds with synth fallback, FNAF and FNF tiles, update log, animated background.' },
     { v: 'v9', n: 'Working meme soundboard, unlimited custom boards and audio uploads, Roblox tile and Games.' },
@@ -4194,6 +4195,7 @@
   playTicTacToe.addEventListener('click', () => {
     gamesPanel.classList.remove('show');
     gamesPanel.setAttribute('aria-hidden', 'true');
+    startEl.classList.remove('active');
     const tab = activeTab();
     if (!tab) return;
     const gameUrl = new URL('games/tic-tac-toe.html', window.location.href).href;
