@@ -1,1 +1,1 @@
-{"version":"2026-12-19.34","notes":"Xies now caches itself with a service worker so it opens even when Wi-Fi or GitHub Pages is unreachable, instead of showing the Chrome offline page"}
+{"version":"2026-12-19.35","notes":"The AI is back out of maintenance; AI API keys list more models for OpenAI, Anthropic, Gemini and OpenRouter"}

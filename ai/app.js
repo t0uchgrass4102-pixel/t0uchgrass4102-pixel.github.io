@@ -2362,7 +2362,7 @@
   }
 
   function aiMaintOn() {
-    return storageGet('xies_ai_maintenance') !== '0';
+    return storageGet('xies_ai_maintenance') === '1';
   }
   function aiMaintBlocked() {
     return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
@@ -3712,6 +3712,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v35', n: 'The AI is out of maintenance and available again. AI API keys now list more models for OpenAI, Anthropic, Gemini and OpenRouter.' },
     { v: 'v34', n: 'Xies now registers a service worker that keeps its own page and script cached, so if the school Wi-Fi drops or GitHub Pages does not answer, Xies still opens instead of the Chrome offline dinosaur. Reconnect Wi-Fi to load sites again.' },
     { v: 'v33', n: 'Pressing YouTube, TikTok, Twitch, Kick, Roblox, Fortnite, Minecraft, FNAF, FNF and the other app tiles now opens the real website through Xies instead of a custom search or hub page. Games load their real page too, and the AI stays on maintenance.' },
     { v: 'v32', n: 'Xies AI and FreeMilk AI are now on full maintenance, so the AI is unavailable to everyone. Developer tools have an AI maintenance on/off button so the owner can turn it back on.' },
@@ -4965,21 +4966,21 @@
   const AK_PROVIDERS = {
     openai: { label: 'OpenAI', kind: 'openai', base: 'https://api.openai.com/v1', models: [
       'gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-5-chat-latest', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano',
-      'gpt-4o', 'gpt-4o-mini', 'o3', 'o3-mini', 'o4-mini', 'o1', 'o1-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo'
+      'gpt-4o', 'gpt-4o-mini', 'o3', 'o3-mini', 'o4-mini', 'o1', 'o1-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo', 'gpt-5.1', 'gpt-5-pro', 'gpt-4.5-preview', 'chatgpt-4o-latest', 'o3-pro', 'codex-mini-latest'
     ] },
     anthropic: { label: 'Anthropic', kind: 'anthropic', models: [
       'claude-opus-4-1-20250805', 'claude-opus-4-20250514', 'claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219',
-      'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229', 'claude-3-haiku-20240307'
+      'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229', 'claude-3-haiku-20240307', 'claude-opus-4-5-20251101', 'claude-sonnet-4-5-20250929', 'claude-haiku-4-5-20251001'
     ] },
     gemini: { label: 'Google Gemini', kind: 'gemini', models: [
       'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite',
-      'gemini-1.5-pro', 'gemini-1.5-flash'
+      'gemini-1.5-pro', 'gemini-1.5-flash', 'gemini-2.5-flash-preview-05-20', 'gemini-2.0-pro-exp', 'gemini-exp-1206'
     ] },
     openrouter: { label: 'OpenRouter', kind: 'openai', base: 'https://openrouter.ai/api/v1', models: [
       'openai/gpt-4o-mini', 'openai/gpt-4o', 'openai/gpt-4.1', 'openai/gpt-5', 'anthropic/claude-sonnet-4',
       'anthropic/claude-3.7-sonnet', 'google/gemini-2.5-flash', 'meta-llama/llama-3.3-70b-instruct',
       'mistralai/mistral-small-3.2-24b-instruct', 'deepseek/deepseek-chat', 'deepseek/deepseek-r1',
-      'qwen/qwen3-235b-a22b', 'x-ai/grok-3', 'x-ai/grok-3-mini'
+      'qwen/qwen3-235b-a22b', 'x-ai/grok-3', 'x-ai/grok-3-mini', 'openai/gpt-5.1', 'anthropic/claude-sonnet-4-5', 'google/gemini-2.5-pro', 'meta-llama/llama-4-maverick', 'deepseek/deepseek-v3.1'
     ] },
     groq: { label: 'Groq', kind: 'openai', base: 'https://api.groq.com/openai/v1', models: [
       'llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'llama-3.1-70b-versatile', 'mixtral-8x7b-32768',
