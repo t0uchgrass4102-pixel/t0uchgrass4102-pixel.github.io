@@ -2577,6 +2577,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v25', n: 'JavaScript now loads from a separate cached app.js file, so Xies buttons can work even when inline scripts are blocked.' },
     { v: 'v24', n: 'Local Minecraft-style Block World added to Xies Games: unlimited blocks, mobs, save and new world.' },
     { v: 'v23', n: 'YouTube player has a Bypass age gate button that switches the in-Xies player to a Piped copy.' },
     { v: 'v22', n: 'YouTube tile opens an in-Xies search page with many video results instead of one sample video.' },

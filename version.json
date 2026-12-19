@@ -1,1 +1,1 @@
-{"version":"2026-12-19.24","notes":"Local Minecraft-style Block World game added inside Xies with building, mobs, saving and no external server"}
+{"version":"2026-12-19.25","notes":"JavaScript moved to external cached app.js so Xies buttons work when inline scripts are blocked"}
