@@ -1167,7 +1167,15 @@
 (() => {
   'use strict';
 
-  const PAGE_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const PAGE_HTML = (() => {
+    const clone = document.documentElement.cloneNode(true);
+    let script = window.__XIES_SOURCE__ || '';
+    clone.querySelectorAll('script').forEach((s) => {
+      if (!script) script += s.textContent + '\n';
+      s.remove();
+    });
+    return { html: '<!DOCTYPE html>\n' + clone.outerHTML, script: script };
+  })();
 
   const PROXIES = [
     (u) => 'https://proxy.cors.dev/' + u,
@@ -2492,9 +2500,13 @@
     }
     const writePage = () => {
       try {
+        try { w.__XIES_SOURCE__ = PAGE_HTML.script; } catch (e) {}
         w.document.open();
-        w.document.write(PAGE_HTML);
+        w.document.write(PAGE_HTML.html);
         w.document.close();
+        if (PAGE_HTML.script) {
+          try { w.eval(PAGE_HTML.script); } catch (e) {}
+        }
         return true;
       } catch (e) {
         return false;
@@ -2511,6 +2523,13 @@
       }, 300);
       return;
     }
+    setTimeout(() => {
+      try {
+        if (w.document && w.document.body && w.document.body.childNodes.length === 0) {
+          writePage();
+        }
+      } catch (e) {}
+    }, 350);
     settingsSub.textContent = 'Opened in a new tab at about:blank.';
     openSettings(false);
   }
@@ -2702,6 +2721,11 @@
 
   cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
   cookieDecline.addEventListener('click', () => saveCookieChoice('declined'));
+
+  const startNoteEl = document.querySelector('.start-note');
+  if (startNoteEl) {
+    startNoteEl.textContent = 'Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.';
+  }
 
   // Boot
   const first = createTab();
