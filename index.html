@@ -301,6 +301,54 @@
     max-width: 360px;
   }
 
+  /* Cookie notice */
+  .cookie {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #161d2b;
+    border: 1px solid #2b3650;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+  }
+  .cookie.show { display: flex; }
+  .cookie-copy {
+    flex: 1 1 180px;
+    min-width: 0;
+    font-size: .8rem;
+    line-height: 1.4;
+    color: #93a0b8;
+  }
+  .cookie-copy strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: .86rem;
+    color: #f1f5f9;
+  }
+  .cookie-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  .cookie-btn {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 12px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cookie-btn.ghost { background: #222c40; color: #cbd5e1; }
+
   /* Decoy screen */
   .decoy {
     position: fixed;
@@ -409,6 +457,7 @@
       <button class="go" type="submit">Go</button>
     </form>
     <button class="navbtn" id="reloadBtn" type="button" aria-label="Reload" disabled>↻</button>
+    <button class="navbtn" id="directBtn" type="button" aria-label="Open directly in a new tab" title="Open directly in a new tab" disabled>↗</button>
   </div>
 
   <div class="viewport" id="viewport">
@@ -418,8 +467,19 @@
         <div class="start-logo">Xies</div>
         <p class="start-sub">A free web proxy that runs in this page. Type an address above or tap a shortcut.</p>
         <div class="tiles" id="tiles"></div>
-        <p class="start-note">Ads and trackers are filtered out by default. Pages come through free public relays, so logins, games and heavy apps may not work. Open each site in its own tab with +.</p>
+        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab if a relay can't load it. Logins, games and heavy apps may still need a direct open.</p>
       </div>
+    </div>
+  </div>
+
+  <div class="cookie" id="cookie" role="dialog" aria-live="polite" aria-label="Cookie notice">
+    <div class="cookie-copy">
+      <strong>Cookies on Xies</strong>
+      <span>Xies uses cookies to remember your tabs and preferences.</span>
+    </div>
+    <div class="cookie-actions">
+      <button class="cookie-btn ghost" id="cookieDecline" type="button">Decline</button>
+      <button class="cookie-btn" id="cookieAccept" type="button">Accept</button>
     </div>
   </div>
 
@@ -457,6 +517,7 @@
     { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
+    { name: 'YouTube', url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', color: '#ef4444', letter: 'Y' },
     { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
   ];
 
@@ -514,12 +575,16 @@
   const backBtn = document.getElementById('backBtn');
   const reloadBtn = document.getElementById('reloadBtn');
   const homeBtn = document.getElementById('homeBtn');
+  const directBtn = document.getElementById('directBtn');
   const adsBtn = document.getElementById('adsBtn');
   const cloakBtn = document.getElementById('cloakBtn');
   const panicBtn = document.getElementById('panicBtn');
   const decoyEl = document.getElementById('decoy');
   const progressEl = document.getElementById('progress');
   const faviconEl = document.getElementById('favicon');
+  const cookieEl = document.getElementById('cookie');
+  const cookieAccept = document.getElementById('cookieAccept');
+  const cookieDecline = document.getElementById('cookieDecline');
 
   const tabs = [];
   let activeId = null;
@@ -527,6 +592,24 @@
   let cloaked = false;
   let decoyOpen = false;
   let blockAds = true;
+
+  function storageGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function storageSet(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (e) {
+      // Storage can be unavailable in private mode; the UI still works.
+    }
+  }
+
+  let cookieChoice = storageGet('xies_cookie_choice');
 
   const decoder = document.createElement('textarea');
 
@@ -590,11 +673,99 @@
     }
   }
 
+  function parseStartTime(raw) {
+    if (!raw) return '';
+    const v = String(raw).trim();
+    if (/^\d+$/.test(v)) return v;
+    let s = 0;
+    let m = v.match(/(\d+)\s*h/i);
+    if (m) s += parseInt(m[1], 10) * 3600;
+    m = v.match(/(\d+)\s*m/i);
+    if (m) s += parseInt(m[1], 10) * 60;
+    m = v.match(/(\d+)\s*s/i);
+    if (m) s += parseInt(m[1], 10);
+    return s ? String(s) : '';
+  }
+
+  function parseYouTube(rawUrl) {
+    let u;
+    try {
+      u = new URL(rawUrl);
+    } catch (e) {
+      return null;
+    }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    let id = '';
+    if (host === 'youtu.be') {
+      id = u.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'music.youtube.com') {
+      if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+      else {
+        const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/);
+        if (m) id = m[1];
+      }
+    } else {
+      return null;
+    }
+    id = id.replace(/[^A-Za-z0-9_-]/g, '');
+    const list = (u.searchParams.get('list') || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!id && !list) return null;
+    return {
+      id: id,
+      list: list,
+      start: parseStartTime(u.searchParams.get('t') || u.searchParams.get('start') || ''),
+      url: rawUrl
+    };
+  }
+
+  function youtubeDoc(yt, originalUrl) {
+    const params = new URLSearchParams();
+    params.set('rel', '0');
+    params.set('playsinline', '1');
+    if (yt.start) params.set('start', yt.start);
+    let src;
+    if (yt.id) {
+      if (yt.list) params.set('list', yt.list);
+      src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
+    } else {
+      params.set('list', yt.list);
+      params.set('listType', 'playlist');
+      src = 'https://www.youtube-nocookie.com/embed/videoseries?' + params.toString();
+    }
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<meta name="referrer" content="strict-origin-when-cross-origin"><title>YouTube</title><style>' +
+      '*{box-sizing:border-box}html,body{height:100%;margin:0}' +
+      'body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:#0b0e14;' +
+      'color:#e6eaf2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;' +
+      'padding:10px 14px;border-bottom:1px solid #1c2230;font-size:.85rem;font-weight:600}' +
+      'header a{color:#93c5fd;text-decoration:none;font-weight:600}' +
+      '.player{flex:1;display:grid;place-items:center;padding:12px}' +
+      '.wrap{width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:14px;' +
+      'overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}' +
+      'iframe{width:100%;height:100%;border:0;display:block}' +
+      '.note{margin:0;padding:0 14px 16px;text-align:center;color:#6b7a93;font-size:.72rem;line-height:1.5}' +
+      '</style></head><body>' +
+      '<header><span>YouTube</span><a href="' + escapeHtml(originalUrl) + '" target="_blank" rel="noopener">Open on YouTube</a></header>' +
+      '<div class="player"><div class="wrap">' +
+      '<iframe src="' + escapeHtml(src) + '" title="YouTube video player" ' +
+      'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" ' +
+      'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '</div></div>' +
+      '<p class="note">This plays from YouTube\u2019s own embed. Open it on YouTube for search, comments and sign-in.</p>' +
+      '</body></html>';
+  }
+
   function injectedHead(url, blockAds) {
     const u = JSON.stringify(url).replace(/</g, '\\u003c');
     let out = '<base href="' + escapeHtml(url) + '">';
     if (blockAds) out += '<style>' + AD_CSS + '</style>';
     out += '<script>(function(){var start=' + u + ';' +
+      'function memStore(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){var ks=Object.keys(d);return i>=0&&i<ks.length?ks[i]:null},get length(){return Object.keys(d).length}}}' +
+      'function safeStore(n){try{var s=window[n];if(s){s.getItem("__x");return}}catch(e){}try{Object.defineProperty(window,n,{value:memStore(),configurable:true});return}catch(e){}try{window[n]=memStore()}catch(e){}}' +
+      'safeStore("localStorage");safeStore("sessionStorage");' +
+      'try{var cj={};Object.defineProperty(document,"cookie",{configurable:true,get:function(){return Object.keys(cj).map(function(k){return k+"="+cj[k]}).join("; ")},set:function(v){v=String(v).split(";")[0];var i=v.indexOf("=");if(i>0){cj[v.slice(0,i).trim()]=v.slice(i+1).trim()}}})}catch(e){}' +
       'function abs(h){try{return new URL(h,document.baseURI||start).href}catch(e){return null}}' +
       'document.addEventListener("click",function(e){' +
       'var el=e.target;while(el&&el.nodeType!==1)el=el.parentElement;' +
@@ -659,12 +830,14 @@
       'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px;text-align:center}' +
       '.box{max-width:360px}h1{font-size:1.05rem;margin:0 0 8px}' +
       'p{color:#8b99b0;font-size:.85rem;line-height:1.5;margin:0 0 6px;word-break:break-word}' +
+      'p a{color:#7dd3fc}' +
       'button{margin-top:16px;appearance:none;border:0;border-radius:999px;background:#2563eb;' +
       'color:#fff;padding:10px 18px;font:inherit;font-weight:600;font-size:.85rem}' +
       '</style></head><body><div class="box">' +
       '<h1>Couldn\u2019t load this page</h1>' +
       '<p>' + escapeHtml(url) + '</p>' +
       '<p>' + escapeHtml(detail) + '</p>' +
+      '<p><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">Open this site directly in a new tab</a></p>' +
       '<button type="button" onclick="parent.postMessage({source:\'xies\',type:\'reload\'},\'*\')">Try again</button>' +
       '</div></body></html>';
   }
@@ -691,7 +864,7 @@
     const id = nextId++;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
-    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals allow-downloads');
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.title = 'Web page';
     frame.srcdoc = LOADING_DOC;
@@ -770,6 +943,7 @@
     backBtn.disabled = !(tab && tab.index > 0);
     reloadBtn.disabled = !(tab && tab.index >= 0);
     homeBtn.disabled = !tab;
+    directBtn.disabled = !(tab && currentUrl(tab));
     progressEl.classList.toggle('on', !!(tab && tab.loading));
     if (tab) startEl.classList.toggle('active', url === '');
   }
@@ -818,6 +992,19 @@
     renderTabs();
     if (tab.id === activeId) startEl.classList.remove('active');
     syncChrome();
+
+    const yt = parseYouTube(url);
+    if (yt) {
+      tab.loading = false;
+      tab.title = yt.id ? 'YouTube' : 'YouTube playlist';
+      tab.rawHtml = null;
+      tab.pageUrl = url;
+      tab.frame.srcdoc = youtubeDoc(yt, url);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
 
     fetchViaProxy(url).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
@@ -915,6 +1102,13 @@
     loadUrl(tab, tab.history[tab.index]);
   });
 
+  directBtn.addEventListener('click', () => {
+    const tab = activeTab();
+    const url = tab ? currentUrl(tab) : '';
+    if (!url) return;
+    window.open(url, '_blank', 'noopener');
+  });
+
   homeBtn.addEventListener('click', () => {
     const tab = activeTab();
     if (!tab) return;
@@ -932,6 +1126,22 @@
     urlInput.blur();
   });
 
+  function saveCookieChoice(choice) {
+    cookieChoice = choice;
+    storageSet('xies_cookie_choice', choice);
+    try {
+      document.cookie = 'xies_consent=' + choice + '; max-age=31536000; path=/; SameSite=Lax';
+    } catch (e) {
+      // Cookies may be blocked; the choice is still remembered if storage works.
+    }
+    cookieEl.classList.remove('show');
+  }
+
+  function syncCookie() {
+    const undecided = !cookieChoice;
+    cookieEl.classList.toggle('show', undecided && !decoyOpen && !cloaked);
+  }
+
   function applyDocumentChrome() {
     if (decoyOpen) {
       document.title = 'Untitled document - Google Docs';
@@ -943,6 +1153,7 @@
       document.title = 'Xies — free web proxy';
       faviconEl.href = ICON_PROXY;
     }
+    syncCookie();
   }
 
   function setDecoy(open) {
@@ -979,6 +1190,9 @@
       setDecoy(false);
     }
   });
+
+  cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
+  cookieDecline.addEventListener('click', () => saveCookieChoice('declined'));
 
   // Boot
   const first = createTab();
