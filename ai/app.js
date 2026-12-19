@@ -17,6 +17,25 @@
     (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
   ];
 
+  const PIPED_APIS = [
+    'https://api.piped.private.coffee',
+    'https://pipedapi.ducks.party'
+  ];
+
+  const INVIDIOUS_APIS = [
+    'https://invidious.f5.si'
+  ];
+
+  const SERVER_KEY = 'xies_server';
+
+  const APP_NAMES = {
+    'fortnite.com': 'Fortnite',
+    'roblox.com': 'Roblox',
+    'scottgames.com': 'FNAF',
+    'minecraft.net': 'Minecraft',
+    'newgrounds.com': 'Newgrounds'
+  };
+
   const QUICK_LINKS = [
     { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
     { name: 'Bing', url: 'https://www.bing.com/', color: '#f97316', letter: 'B' },
@@ -182,6 +201,26 @@
   const playBlockWorld = document.getElementById('playBlockWorld');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
+  const exploreFreeMilk = document.getElementById('exploreFreeMilk');
+  const exploreFix = document.getElementById('exploreFix');
+  const aiTitle = document.getElementById('aiTitle');
+  const fmSplash = document.getElementById('fmSplash');
+  const fixPanel = document.getElementById('fixPanel');
+  const fixBtn = document.getElementById('fixBtn');
+  const fixClose = document.getElementById('fixClose');
+  const fixArea = document.getElementById('fixArea');
+  const fixText = document.getElementById('fixText');
+  const fixSave = document.getElementById('fixSave');
+  const fixCopy = document.getElementById('fixCopy');
+  const fixList = document.getElementById('fixList');
+  const fixNote = document.getElementById('fixNote');
+  const fixReload = document.getElementById('fixReload');
+  const fixCache = document.getElementById('fixCache');
+  const fixServerOff = document.getElementById('fixServerOff');
+  const fixResetSearch = document.getElementById('fixResetSearch');
+  const serverUrl = document.getElementById('serverUrl');
+  const serverSave = document.getElementById('serverSave');
+  const serverNote = document.getElementById('serverNote');
 
   const tabs = [];
   let activeId = null;
@@ -215,6 +254,16 @@
   let settingsOpen = false;
   let blockPopups = storageGet('xies_block_popups') !== '0';
   const pageCache = new Map();
+  const ytCache = new Map();
+  let fmMode = false;
+  let fixOpen = false;
+  let fixes = [];
+  try {
+    fixes = JSON.parse(storageGet('xies_fixes') || '[]');
+    if (!Array.isArray(fixes)) fixes = [];
+  } catch (e) {
+    fixes = [];
+  }
   let reviewOpen = false;
   let reviewType = '';
   let pendingUpdate = '';
@@ -258,6 +307,10 @@
   function decodeEntities(s) {
     decoder.innerHTML = s;
     return decoder.value;
+  }
+
+  function safeWords(s) {
+    return String(s || '').replace(/\b(fuck\w*|shit\w*|bitch\w*|asshole\w*|dick\w*|cunt\w*|slut\w*|whore\w*|piss\w*)\b/gi, '***');
   }
 
   function pageText(html) {
@@ -513,6 +566,438 @@
       start: parseStartTime(u.searchParams.get('t') || u.searchParams.get('start') || ''),
       url: rawUrl
     };
+  }
+
+  function parseYouTubeHome(rawUrl) {
+    let u;
+    try { u = new URL(rawUrl); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    if (host !== 'youtube.com' && host !== 'music.youtube.com') return null;
+    if (u.pathname === '/' || u.pathname === '') return { query: '' };
+    if (u.pathname === '/results' || u.pathname === '/search') {
+      return { query: u.searchParams.get('search_query') || u.searchParams.get('query') || '' };
+    }
+    if (u.pathname === '/feed/trending' || u.pathname === '/feed/explore') return { query: '' };
+    return null;
+  }
+
+  function fmtDur(sec) {
+    sec = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+  }
+
+  function fmtViews(n) {
+    if (n === null || n === undefined || n === '' || isNaN(Number(n))) return '';
+    n = Number(n);
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B views';
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M views';
+    if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K views';
+    return n + ' views';
+  }
+
+  function normVideo(it) {
+    if (!it || typeof it !== 'object') return null;
+    if (it.type && it.type !== 'video' && it.type !== 'stream') return null;
+    let id = it.videoId || '';
+    if (!id && it.url) {
+      const m = String(it.url).match(/[?&]v=([A-Za-z0-9_-]{6,})/);
+      if (m) id = m[1];
+    }
+    id = String(id || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (id.length < 6) return null;
+    const title = String(it.title || '').replace(/\s+/g, ' ').trim();
+    if (!title) return null;
+    let thumb = '';
+    if (Array.isArray(it.videoThumbnails) && it.videoThumbnails.length) {
+      const pick = it.videoThumbnails.find((t) => t && Number(t.width) >= 300) || it.videoThumbnails[0];
+      thumb = pick && pick.url ? String(pick.url) : '';
+    }
+    if (!thumb && it.thumbnail) thumb = String(it.thumbnail);
+    if (!thumb) thumb = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
+    let views = null;
+    if (typeof it.views === 'number') views = it.views;
+    else if (typeof it.viewCount === 'number') views = it.viewCount;
+    else if (it.views !== undefined && it.views !== null && it.views !== '' && !isNaN(Number(it.views))) views = Number(it.views);
+    const dur = Number(it.duration || it.lengthSeconds || 0);
+    return {
+      id: id,
+      title: title.slice(0, 120),
+      author: String(it.uploaderName || it.uploader || it.author || '').slice(0, 60),
+      thumb: thumb,
+      duration: dur > 0 ? dur : 0,
+      views: views,
+      published: String(it.uploadedDate || it.publishedText || it.uploaded || '').slice(0, 30)
+    };
+  }
+
+  async function jsonRace(urls, timeout) {
+    const limit = timeout || 6000;
+    const racers = urls.map((u) => {
+      const ctrl = new AbortController();
+      const p = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          ctrl.abort();
+          reject(new Error('Video server timed out'));
+        }, limit);
+        fetch(u, { signal: ctrl.signal })
+          .then((res) => {
+            if (!res.ok) throw new Error('Video server returned HTTP ' + res.status);
+            return res.json();
+          })
+          .then((data) => {
+            clearTimeout(timer);
+            resolve({ data: data, ctrl: ctrl });
+          })
+          .catch((err) => {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+      return { p: p, ctrl: ctrl };
+    });
+    let winner = null;
+    try {
+      winner = await firstOf(racers.map((r) => r.p));
+    } catch (e) {
+      winner = null;
+    }
+    if (!winner) throw new Error('No video server answered.');
+    racers.forEach((r) => {
+      if (r.ctrl !== winner.ctrl) {
+        try { r.ctrl.abort(); } catch (e) {}
+      }
+    });
+    return winner.data;
+  }
+
+  async function ytVideos(query) {
+    const q = String(query || '').trim().slice(0, 100);
+    const key = (q ? 'q:' : 'trend:') + q.toLowerCase();
+    if (ytCache.has(key)) return ytCache.get(key);
+    const urls = [];
+    if (q) {
+      PIPED_APIS.forEach((b) => urls.push(b + '/search?q=' + encodeURIComponent(q) + '&filter=videos'));
+      INVIDIOUS_APIS.forEach((b) => urls.push(b + '/api/v1/search?q=' + encodeURIComponent(q) + '&type=video'));
+    } else {
+      PIPED_APIS.forEach((b) => urls.push(b + '/trending?region=US'));
+      INVIDIOUS_APIS.forEach((b) => urls.push(b + '/api/v1/trending?region=US'));
+    }
+    const data = await jsonRace(urls);
+    const list = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+    const videos = [];
+    const seen = {};
+    list.forEach((it) => {
+      const v = normVideo(it);
+      if (v && !seen[v.id]) {
+        seen[v.id] = 1;
+        videos.push(v);
+      }
+    });
+    if (!videos.length) throw new Error('No videos found.');
+    const out = videos.slice(0, 24);
+    ytCache.set(key, out);
+    if (ytCache.size > 30) ytCache.delete(ytCache.keys().next().value);
+    return out;
+  }
+
+  function ytHubDoc(opts) {
+    const optsSafe = opts || {};
+    const qText = String(optsSafe.query || '').trim().slice(0, 100);
+    const q = escapeHtml(qText);
+    const videos = Array.isArray(optsSafe.videos) ? optsSafe.videos : null;
+    const failed = !!optsSafe.failed;
+    let cards = '';
+    if (videos) {
+      cards = videos.map((v) => {
+        const thumb = v.thumb ? ' style="background-image:url(&quot;' + escapeHtml(v.thumb) + '&quot;)"' : '';
+        const meta = [];
+        if (v.author) meta.push(escapeHtml(v.author));
+        const views = fmtViews(v.views);
+        if (views) meta.push(escapeHtml(views));
+        if (v.published) meta.push(escapeHtml(v.published));
+        return '<button class="card" type="button" data-id="' + escapeHtml(v.id) + '">' +
+          '<span class="thumb"' + thumb + '>' + (v.duration ? '<span class="dur">' + fmtDur(v.duration) + '</span>' : '') + '</span>' +
+          '<span class="meta"><strong>' + escapeHtml(v.title) + '</strong><span>' + meta.join(' \u00b7 ') + '</span></span></button>';
+      }).join('');
+    }
+    let status = '';
+    if (videos === null) {
+      status = '<p class="note">Loading ' + (qText ? 'results for \u201c' + q + '\u201d' : 'trending videos') + '\u2026</p>';
+    } else if (failed || !videos.length) {
+      status = '<p class="note">No videos came back from the free video servers. Try again in a moment.</p>' +
+        '<button class="retry" id="retry" type="button">Try again</button>';
+    }
+    const heading = qText ? 'Results for \u201c' + q + '\u201d' : 'Trending on YouTube';
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube</title><style>' +
+      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
+      'body{background:#0b0e14;color:#e6eaf2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #1c2230;font-size:.9rem;font-weight:700}' +
+      'header i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:#ef4444}' +
+      'main{padding:14px 12px 30px;max-width:860px;margin:0 auto}' +
+      'form{display:flex;gap:8px;margin:0 0 14px}' +
+      'input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid #2a3650;background:#0c121d;color:#e6eaf2;padding:0 12px;font:inherit;font-size:.9rem;outline:none}' +
+      'input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.18)}' +
+      'button{font:inherit;cursor:pointer}' +
+      'form button{appearance:none;border:0;border-radius:12px;height:44px;padding:0 14px;background:#dc2626;color:#fff;font-size:.85rem;font-weight:700}' +
+      '.home{appearance:none;border:1px solid #2a3650;border-radius:999px;background:#172131;color:#bfdbfe;padding:5px 10px;font-size:.72rem;font-weight:700}' +
+      'h1{margin:0 0 10px;font-size:1rem}' +
+      'p.note{color:#8b99b0;font-size:.82rem;line-height:1.5;margin:10px 0}' +
+      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}' +
+      '.card{appearance:none;display:flex;flex-direction:column;gap:7px;text-align:left;padding:8px;border-radius:14px;border:1px solid #222d40;background:#141b29;color:#e6eaf2}' +
+      '.card:active{transform:scale(.985)}' +
+      '.thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:9px;background:#1c2536 center/cover no-repeat;overflow:hidden}' +
+      '.thumb::before{content:"\u25B6";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(230,234,242,.55);font-size:1.1rem}' +
+      '.thumb[style]{background-color:#000}.thumb[style]::before{display:none}' +
+      '.dur{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.8);color:#fff;font-size:.68rem;font-weight:700}' +
+      '.meta{display:flex;flex-direction:column;gap:3px;min-width:0}' +
+      '.meta strong{font-size:.8rem;font-weight:650;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
+      '.meta span{font-size:.68rem;color:#7c8aa5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.retry{appearance:none;border:1px solid #2a3650;border-radius:999px;background:#172131;color:#bfdbfe;padding:8px 12px;font-size:.76rem;font-weight:700;margin-top:4px}' +
+      '@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.meta strong{font-size:.72rem}}' +
+      '</style></head><body>' +
+      '<header><span><i></i>YouTube inside Xies</span><button class="home" id="home" type="button">Home</button></header>' +
+      '<main><form id="f"><input id="q" type="search" placeholder="Search YouTube..." value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search YouTube"><button type="submit">Search</button></form>' +
+      '<h1>' + heading + '</h1>' +
+      (cards ? '<div class="grid">' + cards + '</div>' : '') +
+      status +
+      '</main>' +
+      '<script>(function(){' +
+      'var f=document.getElementById("f");var q=document.getElementById("q");' +
+      'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
+      'if(f){f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;go("https://www.youtube.com/results?search_query="+encodeURIComponent(v));});}' +
+      'var h=document.getElementById("home");if(h){h.addEventListener("click",function(){go("https://www.youtube.com/");});}' +
+      'var r=document.getElementById("retry");if(r){r.addEventListener("click",function(){parent.postMessage({source:"xies",type:"reload"},"*");});}' +
+      'Array.prototype.forEach.call(document.querySelectorAll(".card[data-id]"),function(c){c.addEventListener("click",function(){go("https://www.youtube.com/watch?v="+encodeURIComponent(c.getAttribute("data-id")));});});' +
+      '})();<\/script></body></html>';
+  }
+
+  function loadYouTubeHub(tab, query) {
+    const seq = ++tab.loadSeq;
+    const q = String(query || '').trim().slice(0, 100);
+    const url = q ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) : 'https://www.youtube.com/';
+    tab.loading = true;
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    tab.title = q ? 'YouTube: ' + q : 'YouTube';
+    ensureSandboxFrame(tab);
+    tab.frame.srcdoc = ytHubDoc({ query: q, videos: null });
+    renderTabs();
+    syncChrome();
+    ytVideos(q).then((videos) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      tab.loading = false;
+      tab.frame.srcdoc = ytHubDoc({ query: q, videos: videos });
+      renderTabs();
+      syncChrome();
+    }).catch(() => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      tab.loading = false;
+      tab.frame.srcdoc = ytHubDoc({ query: q, videos: [], failed: true });
+      renderTabs();
+      syncChrome();
+    });
+  }
+
+  function searchInfo(rawUrl) {
+    let u;
+    try { u = new URL(rawUrl); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    let name = '';
+    if (host === 'bing.com' && u.pathname.indexOf('/search') === 0) name = 'Bing';
+    else if (host === 'duckduckgo.com' && (u.pathname === '/html' || u.pathname === '/html/')) name = 'DuckDuckGo';
+    else if (host === 'lite.duckduckgo.com' && u.pathname.indexOf('/lite') === 0) name = 'DuckDuckGo';
+    else if (host === 'google.com' && u.pathname === '/search') name = 'Google';
+    else if (host === 'search.brave.com' && u.pathname === '/search') name = 'Brave';
+    else return null;
+    const query = u.searchParams.get('q') || u.searchParams.get('query') || '';
+    if (!query) return null;
+    return { name: name, query: query };
+  }
+
+  function decodeSearchLink(href) {
+    const h = String(href || '').trim();
+    if (!h) return '';
+    try {
+      const u = new URL(h, 'https://www.google.com');
+      if (u.pathname.indexOf('/ck/a') === 0) {
+        let p = u.searchParams.get('u') || '';
+        if (p.indexOf('a1') === 0) p = p.slice(2);
+        p = p.replace(/-/g, '+').replace(/_/g, '/');
+        while (p.length % 4) p += '=';
+        const d = atob(p);
+        if (/^https?:\/\//i.test(d)) return d;
+      }
+      if (u.pathname === '/url') {
+        const g = u.searchParams.get('q') || u.searchParams.get('url') || '';
+        if (/^https?:\/\//i.test(g)) return g;
+      }
+      if (u.pathname.indexOf('/l/') === 0) {
+        const d = u.searchParams.get('uddg') || '';
+        if (/^https?:\/\//i.test(d)) return d;
+      }
+      if (/^https?:\/\//i.test(h)) return u.href;
+    } catch (e) {}
+    return /^https?:\/\//i.test(h) ? h : '';
+  }
+
+  function parseSearchResults(name, html) {
+    let doc;
+    try { doc = new DOMParser().parseFromString(html, 'text/html'); } catch (e) { return []; }
+    const results = [];
+    const seen = {};
+    const add = (title, url, snippet) => {
+      title = String(title || '').replace(/\s+/g, ' ').trim();
+      if (!title || !url || !/^https?:\/\//i.test(url) || seen[url]) return;
+      seen[url] = 1;
+      let host = '';
+      try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) {}
+      results.push({
+        title: title.slice(0, 140),
+        url: url,
+        snippet: String(snippet || '').replace(/\s+/g, ' ').trim().slice(0, 240),
+        host: host
+      });
+    };
+    if (name === 'Bing') {
+      doc.querySelectorAll('li.b_algo').forEach((li) => {
+        const a = li.querySelector('h2 a') || li.querySelector('a');
+        const p = li.querySelector('.b_caption p') || li.querySelector('p');
+        if (a) add(a.textContent, decodeSearchLink(a.getAttribute('href')), p ? p.textContent : '');
+      });
+    } else if (name === 'DuckDuckGo') {
+      doc.querySelectorAll('.result, .result__body, tr').forEach((el) => {
+        const a = el.querySelector('a.result__a, a.result-link');
+        if (!a) return;
+        const sn = el.querySelector('.result__snippet, .result-snippet');
+        add(a.textContent, decodeSearchLink(a.getAttribute('href')), sn ? sn.textContent : '');
+      });
+    } else {
+      doc.querySelectorAll('a').forEach((a) => {
+        const h3 = a.querySelector('h3');
+        if (!h3) return;
+        const href = a.getAttribute('href') || '';
+        if (href.charAt(0) === '#' || /^javascript:/i.test(href)) return;
+        const url = decodeSearchLink(href);
+        if (!url) return;
+        const box = a.closest('div');
+        let sn = '';
+        if (box) {
+          const p = box.querySelector('p, .VwiC3b, .st');
+          if (p) sn = p.textContent;
+        }
+        add(h3.textContent, url, sn);
+      });
+    }
+    return results.slice(0, 18);
+  }
+
+  function searchResultsDoc(info, results, failed) {
+    const name = escapeHtml(info.name || 'Search');
+    const q = escapeHtml(info.query || '');
+    const searchBase = JSON.stringify(searchUrlFor('')).replace(/</g, '\\u003c');
+    let body = '';
+    if (results === null) {
+      body = '<p class="note">Searching the web\u2026</p>';
+    } else if (failed || !results.length) {
+      body = '<p class="note">No results came back. Try again, or change the search engine in Settings.</p>' +
+        '<button class="retry" id="retry" type="button">Try again</button>';
+    } else {
+      body = results.map((r) =>
+        '<a class="res" href="#" data-u="' + escapeHtml(r.url) + '">' +
+        '<span class="site">' + escapeHtml(r.host || 'website') + '</span>' +
+        '<strong>' + escapeHtml(r.title) + '</strong>' +
+        (r.snippet ? '<span class="snip">' + escapeHtml(r.snippet) + '</span>' : '') +
+        '</a>'
+      ).join('');
+    }
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + q + ' - ' + name + '</title><style>' +
+      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
+      'body{background:#0b0e14;color:#e6eaf2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #1c2230;font-size:.88rem;font-weight:700}' +
+      'header i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:#60a5fa}' +
+      'main{padding:14px 12px 30px;max-width:720px;margin:0 auto}' +
+      'form{display:flex;gap:8px;margin:0 0 14px}' +
+      'input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid #2a3650;background:#0c121d;color:#e6eaf2;padding:0 12px;font:inherit;font-size:.9rem;outline:none}' +
+      'input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.18)}' +
+      'button{font:inherit;cursor:pointer}' +
+      'form button{appearance:none;border:0;border-radius:12px;height:44px;padding:0 14px;background:#2563eb;color:#fff;font-size:.85rem;font-weight:700}' +
+      '.res{display:flex;flex-direction:column;gap:3px;padding:10px 2px;border-bottom:1px solid #1a2233;text-decoration:none;color:inherit}' +
+      '.res:active{opacity:.8}' +
+      '.site{font-size:.68rem;color:#7c8aa5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.res strong{font-size:.92rem;color:#93c5fd;font-weight:650;line-height:1.35;word-break:break-word}' +
+      '.snip{font-size:.78rem;color:#9aa8bf;line-height:1.45}' +
+      'p.note{color:#8b99b0;font-size:.82rem;line-height:1.5;margin:10px 0}' +
+      '.retry{appearance:none;border:1px solid #2a3650;border-radius:999px;background:#172131;color:#bfdbfe;padding:8px 12px;font-size:.76rem;font-weight:700;margin-top:4px}' +
+      '</style></head><body>' +
+      '<header><span><i></i>' + name + ' inside Xies</span><span>Results</span></header>' +
+      '<main><form id="f"><input id="q" type="search" placeholder="Search the web..." value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search"><button type="submit">Search</button></form>' +
+      body + '</main>' +
+      '<script>(function(){' +
+      'var f=document.getElementById("f");var q=document.getElementById("q");' +
+      'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
+      'if(f){f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;go(' + searchBase + ' + encodeURIComponent(v));});}' +
+      'var r=document.getElementById("retry");if(r){r.addEventListener("click",function(){parent.postMessage({source:"xies",type:"reload"},"*");});}' +
+      'Array.prototype.forEach.call(document.querySelectorAll(".res[data-u]"),function(a){a.addEventListener("click",function(e){e.preventDefault();go(a.getAttribute("data-u"));});});' +
+      '})();<\/script></body></html>';
+  }
+
+  function loadSearchPage(tab, url, info) {
+    const seq = ++tab.loadSeq;
+    tab.loading = true;
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    tab.title = info.name + ': ' + info.query;
+    ensureSandboxFrame(tab);
+    tab.frame.srcdoc = searchResultsDoc(info, null);
+    renderTabs();
+    syncChrome();
+    const finish = (html) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      let results = [];
+      try { results = parseSearchResults(info.name, html); } catch (e) {}
+      pageCache.set(url, html);
+      if (pageCache.size > 20) pageCache.delete(pageCache.keys().next().value);
+      tab.rawHtml = html;
+      tab.loading = false;
+      if (results.length) {
+        tab.title = info.query.slice(0, 40) + ' - ' + info.name;
+        tab.frame.srcdoc = searchResultsDoc(info, results);
+      } else {
+        tab.title = extractTitle(html, url);
+        tab.frame.srcdoc = prepareHtml(html, url, blockAds, blockPopups);
+      }
+      renderTabs();
+      syncChrome();
+    };
+    const cached = pageCache.get(url);
+    if (cached) {
+      finish(cached);
+      return;
+    }
+    fetchViaProxy(url).then(finish).catch((err) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      tab.loading = false;
+      tab.title = info.name + ' search';
+      tab.frame.srcdoc = errorDoc(url, err);
+      renderTabs();
+      syncChrome();
+    });
+  }
+
+  function parseArchiveMovie(rawUrl) {
+    let u;
+    try { u = new URL(rawUrl); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host !== 'archive.org') return null;
+    const m = u.pathname.match(/^\/(?:details|embed)\/([A-Za-z0-9._-]+)/);
+    if (!m) return null;
+    if (m[1] === 'moviesandfilms') return null;
+    return { id: m[1] };
   }
 
   function parseTikTok(rawUrl) {
@@ -831,39 +1316,77 @@
       '</div></body></html>';
   }
 
-  async function fetchViaProxy(url) {
-    const attempts = PROXIES.map((build) => new Promise((resolve, reject) => {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => {
-        ctrl.abort();
-        reject(new Error('Relay timed out'));
-      }, 9000);
-      fetch(build(url), { signal: ctrl.signal, cache: 'no-store' })
-        .then((res) => {
-          if (!res.ok) throw new Error('Relay returned HTTP ' + res.status);
-          return res.text();
-        })
-        .then((text) => {
-          clearTimeout(timer);
-          if (!text || text.length < 20) throw new Error('Relay returned an empty page');
-          resolve(text);
-        })
-        .catch((err) => {
-          clearTimeout(timer);
-          reject(err);
+  function serverBase() {
+    let s = '';
+    try { s = storageGet(SERVER_KEY) || ''; } catch (e) {}
+    s = String(s || '').trim().replace(/\/+$/, '');
+    return /^https:\/\//i.test(s) ? s : '';
+  }
+
+  function firstOf(promises) {
+    if (typeof Promise.any === 'function') return Promise.any(promises);
+    return new Promise((resolve, reject) => {
+      let left = promises.length;
+      let done = false;
+      if (!left) {
+        reject(new Error('Nothing to try'));
+        return;
+      }
+      promises.forEach((p) => {
+        p.then((value) => {
+          if (!done) {
+            done = true;
+            resolve(value);
+          }
+        }, () => {
+          left--;
+          if (left === 0 && !done) reject(new Error('All attempts failed'));
         });
-    }));
-    const fail = () => new Error('All free relays failed or timed out. Public proxies can be blocked or busy \u2014 try again in a moment.');
-    if (Promise.any) {
-      try { return await Promise.any(attempts); } catch (e) {}
-    }
-    return await new Promise((resolve, reject) => {
-      let left = attempts.length;
-      attempts.forEach((p) => p.then(resolve, () => {
-        left--;
-        if (left === 0) reject(fail());
-      }));
+      });
     });
+  }
+
+  async function fetchViaProxy(url) {
+    const builders = PROXIES.slice();
+    const srv = serverBase();
+    if (srv) builders.unshift((u) => srv + '/fetch?url=' + encodeURIComponent(u));
+    const racers = builders.map((build) => {
+      const ctrl = new AbortController();
+      const p = new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          ctrl.abort();
+          reject(new Error('Relay timed out'));
+        }, 6500);
+        fetch(build(url), { signal: ctrl.signal, cache: 'no-store' })
+          .then((res) => {
+            if (!res.ok) throw new Error('Relay returned HTTP ' + res.status);
+            return res.text();
+          })
+          .then((text) => {
+            clearTimeout(timer);
+            if (!text || text.length < 20) throw new Error('Relay returned an empty page');
+            resolve({ text: text, ctrl: ctrl });
+          })
+          .catch((err) => {
+            clearTimeout(timer);
+            reject(err);
+          });
+      });
+      return { p: p, ctrl: ctrl };
+    });
+    let winner = null;
+    try {
+      winner = await firstOf(racers.map((r) => r.p));
+    } catch (e) {
+      winner = null;
+    }
+    if (!winner) throw new Error('All free relays failed or timed out. Public proxies can be blocked or busy \u2014 try again in a moment.');
+    racers.forEach((r) => {
+      if (r.ctrl !== winner.ctrl) {
+        try { r.ctrl.abort(); } catch (e) {}
+      }
+    });
+    return winner.text;
   }
 
   function createTab() {
@@ -1013,6 +1536,12 @@
       return;
     }
 
+    const yh = parseYouTubeHome(url);
+    if (yh) {
+      loadYouTubeHub(tab, yh.query);
+      return;
+    }
+
     const tt = parseTikTok(url);
     if (tt) {
       tab.loading = false;
@@ -1051,6 +1580,39 @@
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
+      return;
+    }
+
+    const srv = serverBase();
+    const appHost = appHostOf(url);
+    if (appHost && srv) {
+      tab.loading = false;
+      tab.title = APP_NAMES[appHost] || appHost;
+      tab.rawHtml = null;
+      tab.pageUrl = url;
+      loadEmbed(tab, srv + '/page?url=' + encodeURIComponent(url));
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
+
+    const mv = parseArchiveMovie(url);
+    if (mv) {
+      tab.loading = false;
+      tab.title = 'Movie';
+      tab.rawHtml = null;
+      tab.pageUrl = url;
+      loadEmbed(tab, 'https://archive.org/embed/' + encodeURIComponent(mv.id));
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
+
+    const sinfo = searchInfo(url);
+    if (sinfo) {
+      loadSearchPage(tab, url, sinfo);
       return;
     }
 
@@ -1189,6 +1751,130 @@
       const tab = activeTab();
       if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
     });
+  });
+
+  function safeFixText(s) {
+    let t = String(s || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 240);
+    return safeWords(t);
+  }
+
+  function renderFixes() {
+    if (!fixList) return;
+    fixList.textContent = '';
+    if (!fixes.length) {
+      const empty = document.createElement('div');
+      empty.className = 'review-item';
+      empty.textContent = 'No fixes saved yet. Fixes you save stay on this device.';
+      fixList.appendChild(empty);
+      return;
+    }
+    fixes.forEach((f) => {
+      const item = document.createElement('div');
+      item.className = 'review-item';
+      const strong = document.createElement('strong');
+      strong.textContent = (f.area || 'Fix') + ' \u00b7 website fix';
+      const body = document.createElement('div');
+      body.textContent = f.text || '';
+      item.appendChild(strong);
+      item.appendChild(body);
+      fixList.appendChild(item);
+    });
+  }
+
+  function openFix(open) {
+    fixOpen = !!open;
+    if (!fixPanel) return;
+    fixPanel.classList.toggle('show', fixOpen);
+    fixPanel.setAttribute('aria-hidden', fixOpen ? 'false' : 'true');
+    if (fixOpen) {
+      if (settingsOpen) openSettings(false);
+      if (bgOpen) openBGPanel(false);
+      if (soundOpen) openSound(false);
+      if (reviewOpen) openReview(false);
+      if (accessOpen) openAccess(false);
+      if (aiOpen) aiSetOpen(false);
+      renderFixes();
+    }
+  }
+
+  if (fixClose) fixClose.addEventListener('click', () => openFix(false));
+  if (fixPanel) {
+    fixPanel.addEventListener('click', (e) => { if (e.target === fixPanel) openFix(false); });
+  }
+  if (fixBtn) fixBtn.addEventListener('click', () => openFix(true));
+  if (exploreFix) exploreFix.addEventListener('click', () => openFix(true));
+  if (fixSave) fixSave.addEventListener('click', () => {
+    const text = safeFixText(fixText ? fixText.value : '');
+    if (!text) {
+      if (fixNote) fixNote.textContent = 'Write what is broken and how to fix it first.';
+      return;
+    }
+    const area = fixArea ? fixArea.value : 'Other';
+    fixes.unshift({ area: area, text: text, when: Date.now() });
+    fixes = fixes.slice(0, 20);
+    storageSet('xies_fixes', JSON.stringify(fixes));
+    if (fixText) fixText.value = '';
+    renderFixes();
+    if (fixNote) fixNote.textContent = 'Saved on this device. Only website fixes are allowed.';
+  });
+  if (fixCopy) fixCopy.addEventListener('click', () => {
+    if (!fixes.length) {
+      if (fixNote) fixNote.textContent = 'Save a fix first.';
+      return;
+    }
+    const lines = ['Xies fixes (website only):'];
+    fixes.forEach((f) => lines.push('- [' + (f.area || 'Fix') + '] ' + (f.text || '')));
+    const report = lines.join('\n');
+    const done = () => { if (fixNote) fixNote.textContent = 'Copied. Paste it to send your website fix.'; };
+    const fallback = () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = report;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      } catch (e) {
+        if (fixNote) fixNote.textContent = 'Could not copy. Long-press a fix and copy it.';
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(report).then(done).catch(fallback);
+    } else {
+      fallback();
+    }
+  });
+  if (fixReload) fixReload.addEventListener('click', () => window.location.reload());
+  if (fixCache) fixCache.addEventListener('click', () => {
+    pageCache.clear();
+    ytCache.clear();
+    if (fixNote) fixNote.textContent = 'Page cache cleared. Reload a page to fetch it fresh.';
+  });
+  if (fixServerOff) fixServerOff.addEventListener('click', () => {
+    storageSet(SERVER_KEY, '');
+    syncSettings();
+    if (fixNote) fixNote.textContent = 'Server turned off. Xies is using free relays again.';
+  });
+  if (fixResetSearch) fixResetSearch.addEventListener('click', () => {
+    storageSet('xies_search_engine', 'bing');
+    syncSettings();
+    if (fixNote) fixNote.textContent = 'Search engine set to Bing.';
+  });
+  document.addEventListener('click', (e) => {
+    if (!fixOpen || !fixPanel) return;
+    const t = e.target;
+    if (t && (fixPanel.contains(t) || (fixBtn && fixBtn.contains(t)) || (exploreFix && exploreFix.contains(t)))) return;
+    openFix(false);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && fixOpen) {
+      e.preventDefault();
+      openFix(false);
+    }
   });
 
   // Messages from proxied pages
@@ -1369,9 +2055,49 @@
 
   function updateAiContext() {
     const ctx = aiTabContext();
+    if (fmMode) {
+      aiContextEl.textContent = 'Fixes Xies only \u00b7 FreeMilk';
+      return;
+    }
     aiContextEl.textContent = ctx.url
       ? 'On: ' + ctx.title.slice(0, 44)
       : 'Study helper';
+  }
+
+  function xiesSelfCheck() {
+    let engine = 'bing';
+    try { engine = storageGet('xies_search_engine') || 'bing'; } catch (e) {}
+    return 'server ' + (serverBase() ? 'on (' + serverBase() + ')' : 'not set') +
+      ', search engine ' + engine +
+      ', internet ' + (navigator.onLine ? 'online' : 'offline') +
+      ', JavaScript loaded.';
+  }
+
+  function setAiMode(fm) {
+    fmMode = !!fm;
+    aiPanel.classList.toggle('fm', fmMode);
+    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
+    if (aiInput) aiInput.placeholder = fmMode ? 'Tell FreeMilk AI what to fix\u2026' : 'Ask about homework or this page\u2026';
+    updateAiContext();
+  }
+
+  function playFreeMilkAnim() {
+    if (!fmSplash) return;
+    fmSplash.classList.remove('show');
+    void fmSplash.offsetWidth;
+    fmSplash.classList.add('show');
+  }
+
+  function openFreeMilkAI() {
+    if (settingsOpen) openSettings(false);
+    if (bgOpen) openBGPanel(false);
+    if (soundOpen) openSound(false);
+    if (reviewOpen) openReview(false);
+    if (accessOpen) openAccess(false);
+    if (fixOpen) openFix(false);
+    setAiMode(true);
+    aiSetOpen(true);
+    playFreeMilkAnim();
   }
 
   function aiSetOpen(open) {
@@ -1379,7 +2105,10 @@
     aiPanel.classList.toggle('show', open);
     aiPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     aiBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    aiPanel.classList.toggle('fm', fmMode);
+    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
     if (open) {
+      if (fixOpen) openFix(false);
       updateAiContext();
       setTimeout(() => {
         try { aiInput.focus(); } catch (e) {}
@@ -1394,17 +2123,19 @@
       const welcome = document.createElement('div');
       welcome.className = 'ai-welcome';
       const strong = document.createElement('strong');
-      strong.textContent = 'Hi, I\u2019m Xies AI.';
+      strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Xies AI.';
       welcome.appendChild(strong);
       welcome.appendChild(document.createTextNode(
-        'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free helper, so I can be a little slow or busy sometimes, and I can only read page text when the page was loaded through the proxy.'
+        fmMode
+          ? 'I only fix the Xies website: search, YouTube, games, movies, soundboard, settings and speed. Everything stays school-safe, with no bad stuff. Pick a fix above or tell me what is broken.'
+          : 'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free helper, so I can be a little slow or busy sometimes, and I can only read page text when the page was loaded through the proxy.'
       ));
       aiLog.appendChild(welcome);
     } else {
       aiMessages.forEach((m) => {
         const div = document.createElement('div');
         div.className = 'ai-msg ' + (m.role === 'user' ? 'user' : m.role === 'error' ? 'error' : 'bot');
-        div.textContent = m.content;
+        div.textContent = m.role === 'assistant' ? safeWords(m.content) : m.content;
         aiLog.appendChild(div);
       });
     }
@@ -1523,14 +2254,20 @@
     aiInput.style.height = 'auto';
 
     const ctx = aiTabContext();
-    const system = 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
-      'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
-      'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
-      'If page text is provided, use it when useful and say when you are unsure. ' +
-      'Do not ask for personal details.' +
-      (ctx.text
-        ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\nVisible page text (may be cut off):\n' + ctx.text
-        : (ctx.url ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\n(No readable page text is available for this tab.)' : ''));
+    const system = (fmMode
+      ? 'You are FreeMilk AI, the safe website-fixer built into Xies. You ONLY help fix the Xies website: search, YouTube, games, movies, soundboard, backgrounds, settings, buttons, and loading speed (especially on a school Chromebook). ' +
+        'If the user asks about anything else, politely say you only fix the Xies website. Keep every answer school-safe: no bad language, no violence, no adult topics, no personal details. ' +
+        'Give short numbered steps that a learner can try. Mention the Fix Xies panel, Reload Xies, Clear page cache, Turn server off, or Settings when they fit. ' +
+        'Never claim you changed the website yourself; only explain how to fix it.\n\nXies status: ' + xiesSelfCheck() +
+        (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '\nCurrent tab: start page')
+      : 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
+        'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
+        'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
+        'If page text is provided, use it when useful and say when you are unsure. ' +
+        'Do not ask for personal details.' +
+        (ctx.text
+          ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\nVisible page text (may be cut off):\n' + ctx.text
+          : (ctx.url ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\n(No readable page text is available for this tab.)' : '')));
 
     const apiMessages = [{ role: 'system', content: system.slice(0, 4500) }];
     aiMessages
@@ -1785,7 +2522,10 @@
     screenFile.value = '';
   });
 
-  aiBtn.addEventListener('click', () => aiSetOpen(!aiOpen));
+  aiBtn.addEventListener('click', () => {
+    if (!aiOpen) setAiMode(false);
+    aiSetOpen(!aiOpen);
+  });
   aiClose.addEventListener('click', () => aiSetOpen(false));
   aiClear.addEventListener('click', () => {
     aiMessages = [];
@@ -1807,7 +2547,7 @@
     aiInput.style.height = 'auto';
     aiInput.style.height = Math.min(110, aiInput.scrollHeight) + 'px';
   });
-  document.querySelectorAll('.ai-chip').forEach((chip) => {
+  document.querySelectorAll('.study-chips .ai-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
       if (chip.id === 'aiScreen') {
         aiAskScreen();
@@ -1816,11 +2556,19 @@
       aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
     });
   });
+  document.querySelectorAll('#aiFmChips .ai-chip').forEach((chip) => {
+    chip.addEventListener('click', () => aiAsk(chip.getAttribute('data-prompt') || chip.textContent));
+  });
+  if (exploreFreeMilk) exploreFreeMilk.addEventListener('click', openFreeMilkAI);
 
   function syncSettings() {
     searchEngineSel.value = storageGet('xies_search_engine') || 'bing';
     setAds.setAttribute('aria-checked', blockAds ? 'true' : 'false');
     setPopups.setAttribute('aria-checked', blockPopups ? 'true' : 'false');
+    if (serverUrl) serverUrl.value = serverBase();
+    if (serverNote) serverNote.textContent = serverBase()
+      ? 'Server on. Pages, search and games load through your server first.'
+      : 'No server yet. Xies uses free relays and fast video APIs.';
   }
 
   function openSettings(open) {
@@ -1916,6 +2664,18 @@
     window.location.reload();
   });
   aboutBlankBtn.addEventListener('click', openAboutBlank);
+  if (serverSave) serverSave.addEventListener('click', () => {
+    const v = String(serverUrl ? serverUrl.value : '').trim().replace(/\/+$/, '');
+    if (v && !/^https:\/\//i.test(v)) {
+      if (serverNote) serverNote.textContent = 'Use a full https:// address, like https://xies.your-name.workers.dev.';
+      return;
+    }
+    storageSet(SERVER_KEY, v);
+    syncSettings();
+    if (serverNote) serverNote.textContent = v
+      ? 'Server saved. Reload Xies, then open a game or page to use it.'
+      : 'Server cleared. Xies is using free relays again.';
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && settingsOpen) {
       e.preventDefault();
@@ -2577,6 +3337,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v26', n: 'YouTube home and search now open inside Xies with real video results, web search opens as a clean Xies page, Archive movies play inside Xies, games can run through a free Xies Server, and Fix Xies + FreeMilk AI with its milk animation are added.' },
     { v: 'v25', n: 'JavaScript now loads from a separate cached app.js file, so Xies buttons can work even when inline scripts are blocked.' },
     { v: 'v24', n: 'Local Minecraft-style Block World added to Xies Games: unlimited blocks, mobs, save and new world.' },
     { v: 'v23', n: 'YouTube player has a Bypass age gate button that switches the in-Xies player to a Piped copy.' },

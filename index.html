@@ -1266,6 +1266,28 @@
     font-size: .68rem;
     color: #9ca3af;
   }
+  /* FreeMilk AI + Fix Xies */
+  .fm-btn { background: linear-gradient(135deg, #e0f2fe, #bfdbfe) !important; border-color: #93c5fd !important; color: #0c4a6e !important; }
+  .fm-anim { display: none; position: relative; flex: 0 0 auto; height: 34px; overflow: hidden; background: linear-gradient(180deg, #eff6ff, #dbeafe); border-bottom: 1px solid #bfdbfe; }
+  .ai.fm .fm-anim { display: block; }
+  .fm-anim i { position: absolute; left: 50%; top: 6px; width: 14px; height: 20px; margin-left: -7px; border-radius: 3px 3px 7px 7px; background: #fff; box-shadow: inset 0 -8px 0 #bfdbfe; transform-origin: 50% 100%; animation: fmPour 2.4s ease-in-out infinite; }
+  .fm-anim i::before { content: ""; position: absolute; left: 5px; top: -5px; width: 4px; height: 6px; border-radius: 2px 2px 0 0; background: #fff; }
+  .fm-anim b { position: absolute; left: 50%; top: 25px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #93c5fd; opacity: 0; animation: fmDrop 1.2s linear infinite; }
+  .fm-anim b:nth-of-type(1) { animation-delay: 0s; }
+  .fm-anim b:nth-of-type(2) { animation-delay: .4s; }
+  .fm-anim b:nth-of-type(3) { animation-delay: .8s; }
+  @keyframes fmPour { 0%, 100% { transform: rotate(0deg); } 35%, 65% { transform: rotate(38deg); } }
+  @keyframes fmDrop { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px) scale(1); } }
+  .ai:not(.fm) .fm-chips { display: none; }
+  .ai.fm .study-chips { display: none; }
+  .fm-splash { position: fixed; inset: 0; z-index: 54; pointer-events: none; opacity: 0; overflow: hidden; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.95) 0%, rgba(219,234,254,.65) 30%, rgba(219,234,254,0) 65%); }
+  .fm-splash.show { animation: fmSplash 1.3s ease-out forwards; }
+  .fm-splash::after { content: ""; position: absolute; left: -15%; right: -15%; bottom: -32%; height: 58%; border-radius: 50% 50% 0 0 / 40% 40% 0 0; background: linear-gradient(180deg, #fff, #e0f2fe); animation: fmWave 1.3s ease-out forwards; }
+  @keyframes fmSplash { 0% { opacity: 0; } 18% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes fmWave { 0% { transform: translateY(60%); } 45% { transform: translateY(0); } 100% { transform: translateY(75%); } }
+  .fix-select { display: block; width: 100%; height: 40px; margin-top: 10px; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 10px; font: inherit; font-size: .82rem; outline: none; }
+  .fix-text { display: block; width: 100%; min-height: 82px; margin-top: 8px; resize: vertical; border-radius: 12px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 10px 12px; font: inherit; font-size: .84rem; line-height: 1.4; outline: none; }
+  .fix-select:focus, .fix-text:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
 </style>
 </head>
 <body>
@@ -1308,6 +1330,8 @@
           <button class="explore-btn" id="exploreSound" type="button">Soundboard</button>
           <button class="explore-btn" id="exploreEffects" type="button">Effects</button>
           <button class="explore-btn" id="exploreReviews" type="button">Reviews</button>
+          <button class="explore-btn fm-btn" id="exploreFreeMilk" type="button">FreeMilk AI</button>
+          <button class="explore-btn" id="exploreFix" type="button">Fix Xies</button>
         </div>
         <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
       </div>
@@ -1328,7 +1352,7 @@
   <section class="ai" id="aiPanel" aria-label="Xies AI study helper" aria-hidden="true">
     <header class="ai-head">
       <div>
-        <h2 class="ai-title">Xies AI</h2>
+        <h2 class="ai-title" id="aiTitle">Xies AI</h2>
         <span class="ai-context" id="aiContext">Study helper</span>
       </div>
       <div class="ai-head-actions">
@@ -1336,13 +1360,21 @@
         <button class="ai-icon" id="aiClose" type="button" title="Close AI" aria-label="Close AI">×</button>
       </div>
     </header>
-    <div class="ai-chips">
+    <div class="fm-anim" id="fmAnim" aria-hidden="true"><i></i><b></b><b></b><b></b></div>
+    <div class="ai-chips study-chips">
       <button class="ai-chip" type="button" data-prompt="Summarize the page I'm on in simple terms.">Summarize page</button>
       <button class="ai-chip" type="button" data-prompt="Explain the page I'm on step by step, in simple terms.">Explain page</button>
       <button class="ai-chip" type="button" data-prompt="Give me 3 practice questions about the page I'm on, then wait for my answers.">Quiz me</button>
       <button class="ai-chip" type="button" data-prompt="Help me get started on my homework. Ask me what I'm working on.">Help with homework</button>
       <button class="ai-chip" id="aiScreen" type="button">Share screen</button>
       <button class="ai-chip" id="aiShot" type="button">Upload screenshot</button>
+    </div>
+    <div class="ai-chips fm-chips" id="aiFmChips">
+      <button class="ai-chip" type="button" data-prompt="Check Xies for problems and tell me how to fix them.">Check Xies</button>
+      <button class="ai-chip" type="button" data-prompt="Search inside Xies isn't working. How do I fix it?">Fix search</button>
+      <button class="ai-chip" type="button" data-prompt="YouTube won't play inside Xies. How do I fix it?">Fix YouTube</button>
+      <button class="ai-chip" type="button" data-prompt="Games won't open inside Xies. How do I fix them?">Fix games</button>
+      <button class="ai-chip" type="button" data-prompt="Xies is slow. How do I make it faster?">Make it faster</button>
     </div>
     <div class="ai-log" id="aiLog" aria-live="polite"></div>
     <form class="ai-form" id="aiForm">
@@ -1430,7 +1462,7 @@
         <button class="ai-chip" type="button" data-game="https://www.newgrounds.com/portal/view/770371">FNF</button>
         <button class="ai-chip" type="button" data-game="https://www.fortnite.com/">Fortnite</button>
         <button class="ai-chip" id="playBlockWorld" type="button">Minecraft · local</button>
-        <p class="setting-desc" style="margin-top:10px">Games open inside Xies and may need the ↗ direct button when a site refuses the proxy.</p>
+        <p class="setting-desc" style="margin-top:10px">Games open inside Xies. Add a free Xies Server in Settings to run full game pages; without it, Xies shows a clean search page.</p>
       </div>
     </div>
   </div>
@@ -1444,7 +1476,7 @@
       <div class="settings-body">
         <button class="ai-chip" type="button" data-movie="https://archive.org/details/his_girl_friday">His Girl Friday (1940)</button>
         <button class="ai-chip" type="button" data-movie="https://archive.org/details/moviesandfilms">Browse Archive movies</button>
-        <p class="setting-desc" style="margin-top:10px">Archive films play in the built-in Xies viewer. Other movie sites may still need the direct ↗ button.</p>
+        <p class="setting-desc" style="margin-top:10px">Archive films now play inside Xies. Other movie sites may still need the direct ↗ button.</p>
       </div>
     </div>
   </div>
@@ -1544,6 +1576,21 @@
           <span class="settings-badge">On</span>
         </div>
         <div class="setting-row">
+          <div><strong>Fix Xies</strong><span class="setting-desc">Fix the website yourself, or save a website fix.</span></div>
+          <button class="settings-btn" id="fixBtn" type="button">Open</button>
+        </div>
+        <div class="setting-row" style="display:block">
+          <div>
+            <strong>Xies Server</strong>
+            <span class="setting-desc">Optional free server for faster pages and full games. Leave blank for free relays.</span>
+          </div>
+          <div class="bg-url-row">
+            <input id="serverUrl" class="access-input" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="ai-send" id="serverSave" type="button">Save</button>
+          </div>
+          <p class="review-note" id="serverNote">No server yet. Xies uses free relays and fast video APIs.</p>
+        </div>
+        <div class="setting-row">
           <div><strong>Update log</strong><span class="setting-desc">See what changed in every Xies update.</span></div>
           <button class="settings-btn" id="updatesBtn" type="button">Open</button>
         </div>
@@ -1576,6 +1623,44 @@
       </div>
     </div>
   </div>
+
+  <div class="settings" id="fixPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Fix Xies">
+      <header class="settings-head">
+        <div><h2>Fix Xies</h2><span class="settings-sub">Fix the website yourself · school-safe only</span></div>
+        <button class="ai-icon" id="fixClose" type="button" aria-label="Close Fix Xies">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="review-row">
+          <button class="review-choice" id="fixReload" type="button">Reload Xies</button>
+          <button class="review-choice" id="fixCache" type="button">Clear page cache</button>
+        </div>
+        <div class="review-row">
+          <button class="review-choice" id="fixServerOff" type="button">Turn server off</button>
+          <button class="review-choice" id="fixResetSearch" type="button">Search: Bing</button>
+        </div>
+        <select id="fixArea" class="fix-select" aria-label="What needs fixing">
+          <option value="Search">Search</option>
+          <option value="YouTube">YouTube</option>
+          <option value="Games">Games</option>
+          <option value="Movies">Movies</option>
+          <option value="Soundboard">Soundboard</option>
+          <option value="FreeMilk AI">FreeMilk AI</option>
+          <option value="Settings">Settings</option>
+          <option value="Speed">Speed</option>
+        </select>
+        <textarea id="fixText" class="fix-text" rows="3" maxlength="240" placeholder="What's broken, and how should Xies fix it?" autocomplete="off"></textarea>
+        <div class="review-actions">
+          <button class="ai-send" id="fixSave" type="button">Save my fix</button>
+          <button class="ai-icon" id="fixCopy" type="button" title="Copy my fixes" aria-label="Copy my fixes">⧉</button>
+        </div>
+        <div class="review-list" id="fixList"></div>
+        <p class="review-note" id="fixNote">Saved on this device only. People can only fix the website here — no other changes, and school-safe words only.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="fm-splash" id="fmSplash" aria-hidden="true"></div>
 
   <div class="decoy" id="decoy" aria-hidden="true">
     <div class="d-top">

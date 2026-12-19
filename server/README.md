@@ -1,0 +1,33 @@
+# Xies Server
+
+One free server for Xies. It makes Xies faster (your own relay instead of busy public ones) and it is the server for every game/app in Xies: Fortnite, Roblox, FNAF, FNF, Minecraft, Newgrounds and any other site.
+
+It is a single Cloudflare Worker. The free plan is more than enough for school use.
+
+## Deploy it (about 2 minutes, no computer needed)
+
+1. Go to https://dash.cloudflare.com and sign in (or sign up free).
+2. Open **Workers & Pages** → **Create** → **Create Worker**.
+3. Name it `xies-server` and tap **Deploy**.
+4. Tap **Edit code**, delete everything, paste the whole `server/worker.js` file from this project, then tap **Deploy**.
+5. Open the Worker's page and copy its address, like `https://xies-server.your-name.workers.dev`.
+6. Open Xies → **Settings** → **Xies Server**, paste that address, tap **Save**, then reload Xies.
+
+If you use the command line instead:
+
+```
+cd server
+npx wrangler deploy
+```
+
+## What it does
+
+- `/health` — shows `{ "ok": true }`.
+- `/fetch?url=...` — Xies loads pages, search pages, JSON and images through your server.
+- `/page?url=...` — Xies loads games and apps in a full iframe through your server, with links kept inside Xies.
+
+Without a server, Xies still works with free public relays and the free video search APIs. With the server, pages, search, games and movies load faster and games run as real pages instead of a search fallback.
+
+## Fix Xies
+
+If something breaks, open Xies → **Fix Xies**. You can reload, clear the page cache, turn the server off, reset search to Bing, and save a website fix report. The report copies as plain text and stays on the device.
