@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Xies — free web proxy</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #0d1118;
+    color: #e6eaf2;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button { font-family: inherit; touch-action: manipulation; }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px;
+    background: #0b0e14;
+    border-bottom: 1px solid #1c2230;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+  .brand .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    box-shadow: 0 0 12px rgba(96, 165, 250, .6);
+  }
+  .top-actions { display: flex; gap: 8px; }
+  .btn {
+    appearance: none;
+    border: 1px solid #2a3448;
+    background: #171d2a;
+    color: #dbe3f2;
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn[aria-pressed="true"] {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #fff;
+  }
+  .tabstrip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #0b0e14;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabstrip::-webkit-scrollbar { display: none; }
+  .tab {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 180px;
+    padding: 7px 8px 7px 11px;
+    border-radius: 10px;
+    background: #141a26;
+    color: #96a3b8;
+    border: 1px solid transparent;
+    font-size: .8rem;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .tab.active {
+    background: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+  .tab-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 128px;
+  }
+  .tab-close {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 6px;
+    cursor: pointer;
+    opacity: .7;
+  }
+  .tab-close:active { background: rgba(255, 255, 255, .1); }
+  .tab-add {
+    appearance: none;
+    border: 0;
+    background: #1e293b;
+    color: #cbd5e1;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .navbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    background: #111622;
+    border-top: 1px solid #1c2230;
+    border-bottom: 1px solid #1c2230;
+  }
+  .navbtn {
+    appearance: none;
+    border: 0;
+    background: #1a2130;
+    color: #dbe3f2;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .navbtn:disabled { opacity: .35; cursor: default; }
+  .urlform {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+  #urlInput {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid #283246;
+    background: #0d121c;
+    color: #e6eaf2;
+    padding: 0 12px;
+    font-size: .88rem;
+    font-family: inherit;
+    outline: none;
+  }
+  #urlInput:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .go {
+    appearance: none;
+    border: 0;
+    background: #2563eb;
+    color: #fff;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: .85rem;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: #0d1118;
+    overflow: hidden;
+  }
+  .frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #fff;
+    display: none;
+  }
+  .frame.active { display: block; }
+  .progress {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 100%;
+    z-index: 6;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .progress::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 40%;
+    background: linear-gradient(90deg, transparent, #60a5fa, #a78bfa, transparent);
+    opacity: 0;
+    animation: slide 1s linear infinite;
+  }
+  .progress.on::before { opacity: 1; }
+  @keyframes slide {
+    from { transform: translateX(-120%); }
+    to { transform: translateX(320%); }
+  }
+  .start {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: none;
+    overflow: auto;
+    padding: 28px 20px 40px;
+    background: radial-gradient(700px 400px at 50% -10%, #1c2740 0%, #0d1118 60%);
+  }
+  .start.active { display: block; }
+  .start-inner {
+    max-width: 520px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .start-logo {
+    margin-top: 6vh;
+    font-size: 1.6rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+  .start-sub {
+    color: #93a0b8;
+    font-size: .92rem;
+    line-height: 1.45;
+    margin: 8px auto 24px;
+    max-width: 360px;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 6px;
+    background: #141b29;
+    border: 1px solid #222d40;
+    border-radius: 16px;
+    color: #e6eaf2;
+    font-family: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tile:active { transform: scale(.97); }
+  .tile-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .start-note {
+    color: #6b7a93;
+    font-size: .75rem;
+    line-height: 1.5;
+    margin: 26px auto 0;
+    max-width: 360px;
+  }
+
+  /* Cookie notice */
+  .cookie {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 40;
+    display: none;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    max-width: 520px;
+    margin: 0 auto;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: #161d2b;
+    border: 1px solid #2b3650;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .45);
+  }
+  .cookie.show { display: flex; }
+  .cookie-copy {
+    flex: 1 1 180px;
+    min-width: 0;
+    font-size: .8rem;
+    line-height: 1.4;
+    color: #93a0b8;
+  }
+  .cookie-copy strong {
+    display: block;
+    margin-bottom: 2px;
+    font-size: .86rem;
+    color: #f1f5f9;
+  }
+  .cookie-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+  .cookie-btn {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 8px 12px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cookie-btn.ghost { background: #222c40; color: #cbd5e1; }
+
+  /* AI study helper */
+  .ai {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 24px));
+    height: min(70vh, 540px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .ai.show { display: flex; }
+  .ai-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #0f1622;
+    border-bottom: 1px solid #1f2a3d;
+  }
+  .ai-title {
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+  .ai-context {
+    display: block;
+    max-width: 220px;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .7rem;
+    color: #7c8aa5;
+  }
+  .ai-head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .ai-icon {
+    appearance: none;
+    border: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: #1b2536;
+    color: #cbd5e1;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .ai-icon:active { transform: scale(.95); }
+  .ai-chips {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid #1a2434;
+  }
+  .ai-chips::-webkit-scrollbar { display: none; }
+  .ai-chip {
+    appearance: none;
+    border: 1px solid #2b3750;
+    background: #172131;
+    color: #b9c6dc;
+    border-radius: 999px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-chip:active { transform: scale(.97); }
+  .ai-log {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ai-msg {
+    max-width: 88%;
+    padding: 9px 11px;
+    border-radius: 14px;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .ai-msg.user {
+    align-self: flex-end;
+    background: #1d4ed8;
+    color: #fff;
+    border-bottom-right-radius: 5px;
+  }
+  .ai-msg.bot {
+    align-self: flex-start;
+    background: #1a2333;
+    color: #e2eaf7;
+    border-bottom-left-radius: 5px;
+  }
+  .ai-msg.error {
+    align-self: stretch;
+    max-width: 100%;
+    background: #2a1d1d;
+    border: 1px solid #5b2f2f;
+    color: #f4b8b8;
+    font-size: .78rem;
+  }
+  .ai-welcome {
+    padding: 4px 2px;
+    color: #93a0b8;
+    font-size: .82rem;
+    line-height: 1.5;
+  }
+  .ai-welcome strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #e2eaf7;
+  }
+  .ai-form {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #0f1622;
+    border-top: 1px solid #1f2a3d;
+  }
+  #aiInput {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    max-height: 110px;
+    resize: none;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: .85rem;
+    line-height: 1.35;
+    outline: none;
+  }
+  #aiInput:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .ai-send {
+    appearance: none;
+    border: 0;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .83rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-send:disabled { opacity: .5; cursor: default; }
+  .ai-foot {
+    flex: 0 0 auto;
+    padding: 0 12px 8px;
+    background: #0f1622;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+  @media (max-width: 360px) {
+    .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+    .top-actions { gap: 5px; }
+    .btn { padding: 8px 9px; font-size: .76rem; }
+  }
+
+  /* Decoy screen */
+  .decoy {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: none;
+    overflow: auto;
+    background: #fff;
+    color: #1f2937;
+    cursor: pointer;
+    font-family: "Helvetica Neue", Arial, sans-serif;
+  }
+  .decoy.show { display: block; }
+  .d-top {
+    position: sticky;
+    top: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+    background: #f9fafb;
+    border-bottom: 1px solid #e5e7eb;
+  }
+  .d-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1a73e8;
+  }
+  .d-icon {
+    position: relative;
+    width: 22px;
+    height: 26px;
+    border-radius: 3px;
+    background: #1a73e8;
+  }
+  .d-icon::before {
+    content: "";
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    top: 7px;
+    height: 2px;
+    background: #fff;
+    box-shadow: 0 5px 0 #fff, 0 10px 0 #fff;
+  }
+  .d-menus {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: .82rem;
+    color: #4b5563;
+  }
+  .d-page {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 40px 28px 110px;
+  }
+  .d-page h1 {
+    margin: 0 0 26px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1.7rem;
+    font-weight: 500;
+    color: #202124;
+  }
+  .d-page p {
+    margin: 0 0 16px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 1rem;
+    line-height: 1.75;
+    color: #202124;
+  }
+  .d-hint {
+    position: fixed;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, .85);
+    font-size: .68rem;
+    color: #9ca3af;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>Xies</div>
+    <div class="top-actions">
+      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
+      <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads on</button>
+      <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
+      <button class="btn" id="panicBtn" type="button">Hide</button>
+    </div>
+  </header>
+
+  <div class="tabstrip" id="tabstrip" role="tablist" aria-label="Tabs"></div>
+
+  <div class="navbar">
+    <button class="navbtn" id="backBtn" type="button" aria-label="Back" disabled>‹</button>
+    <button class="navbtn" id="homeBtn" type="button" aria-label="Home">⌂</button>
+    <form class="urlform" id="urlForm">
+      <input id="urlInput" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search or enter address" aria-label="Address or search">
+      <button class="go" type="submit">Go</button>
+    </form>
+    <button class="navbtn" id="reloadBtn" type="button" aria-label="Reload" disabled>↻</button>
+    <button class="navbtn" id="directBtn" type="button" aria-label="Open directly in a new tab" title="Open directly in a new tab" disabled>↗</button>
+  </div>
+
+  <div class="viewport" id="viewport">
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div class="start active" id="start">
+      <div class="start-inner">
+        <div class="start-logo">Xies</div>
+        <p class="start-sub">A free web proxy that runs in this page. Type an address above or tap a shortcut.</p>
+        <div class="tiles" id="tiles"></div>
+        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab. Tap AI for homework help; it's a free, slow study helper.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="cookie" id="cookie" role="dialog" aria-live="polite" aria-label="Cookie notice">
+    <div class="cookie-copy">
+      <strong>Cookies on Xies</strong>
+      <span>Xies uses cookies to remember your tabs and preferences.</span>
+    </div>
+    <div class="cookie-actions">
+      <button class="cookie-btn ghost" id="cookieDecline" type="button">Decline</button>
+      <button class="cookie-btn" id="cookieAccept" type="button">Accept</button>
+    </div>
+  </div>
+
+  <section class="ai" id="aiPanel" aria-label="Xies AI study helper" aria-hidden="true">
+    <header class="ai-head">
+      <div>
+        <h2 class="ai-title">Xies AI</h2>
+        <span class="ai-context" id="aiContext">Study helper</span>
+      </div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="aiClear" type="button" title="New chat" aria-label="New chat">↺</button>
+        <button class="ai-icon" id="aiClose" type="button" title="Close AI" aria-label="Close AI">×</button>
+      </div>
+    </header>
+    <div class="ai-chips">
+      <button class="ai-chip" type="button" data-prompt="Summarize the page I'm on in simple terms.">Summarize page</button>
+      <button class="ai-chip" type="button" data-prompt="Explain the page I'm on step by step, in simple terms.">Explain page</button>
+      <button class="ai-chip" type="button" data-prompt="Give me 3 practice questions about the page I'm on, then wait for my answers.">Quiz me</button>
+      <button class="ai-chip" type="button" data-prompt="Help me get started on my homework. Ask me what I'm working on.">Help with homework</button>
+    </div>
+    <div class="ai-log" id="aiLog" aria-live="polite"></div>
+    <form class="ai-form" id="aiForm">
+      <textarea id="aiInput" rows="1" placeholder="Ask about homework or this page…" aria-label="Message Xies AI"></textarea>
+      <button class="ai-send" id="aiSend" type="submit">Ask</button>
+    </form>
+    <div class="ai-foot" id="aiFoot">Free AI · ready</div>
+  </section>
+
+  <div class="decoy" id="decoy" aria-hidden="true">
+    <div class="d-top">
+      <div class="d-brand"><span class="d-icon"></span>Docs</div>
+      <div class="d-menus">
+        <span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Tools</span><span>Help</span>
+      </div>
+    </div>
+    <div class="d-page">
+      <h1>Untitled document</h1>
+      <p>Photosynthesis is the process by which green plants, algae and some bacteria convert light energy into chemical energy. In plants, this takes place mainly in the leaves, inside small structures called chloroplasts, which contain the green pigment chlorophyll.</p>
+      <p>The overall reaction uses carbon dioxide and water, and releases oxygen as a by-product. Light energy is captured and used to produce glucose, which the plant can store or use for growth. This is why the rate of photosynthesis depends on light intensity, temperature and the availability of carbon dioxide.</p>
+      <p>Respiration is the opposite process: cells break down glucose to release the energy they need. Plants respire all the time, while photosynthesis happens only when there is light. These two processes are closely linked in the carbon cycle.</p>
+      <p>This paragraph is still being drafted. One useful way to remember the topic is to follow the energy: light energy becomes chemical energy in glucose, and that energy is later released for the plant's own use.</p>
+    </div>
+    <div class="d-hint">Tap anywhere to return</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const PROXIES = [
+    (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    (u) => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+    (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+  ];
+
+  const QUICK_LINKS = [
+    { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
+    { name: 'DuckDuckGo', url: 'https://lite.duckduckgo.com/lite/', color: '#f97316', letter: 'D' },
+    { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
+    { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
+    { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
+    { name: 'YouTube', url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', color: '#ef4444', letter: 'Y' },
+    { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
+  ];
+
+  const AD_HOSTS = [
+    'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'googletagservices.com',
+    'adservice.google.com', 'ads.google.com', 'amazon-adsystem.com', 'adnxs.com', 'adsrvr.org',
+    'criteo.com', 'criteo.net', 'taboola.com', 'outbrain.com', 'pubmatic.com', 'rubiconproject.com',
+    'openx.net', 'casalemedia.com', 'quantserve.com', 'scorecardresearch.com', 'adroll.com',
+    'sharethrough.com', 'teads.tv', 'media.net', 'mgid.com', 'revcontent.com', 'yieldmo.com',
+    'spotxchange.com', 'indexww.com', '33across.com', 'gumgum.com', 'districtm.io',
+    'google-analytics.com', 'analytics.google.com', 'googletagmanager.com', 'hotjar.com',
+    'clarity.ms', 'mixpanel.com', 'segment.io', 'amplitude.com', 'fullstory.com',
+    'mouseflow.com', 'crazyegg.com'
+  ];
+
+  const AD_CSS = '.adsbygoogle,ins.adsbygoogle,' +
+    '.ad,.ads,.advert,.adverts,.advertisement,.advertising,' +
+    '.ad-banner,.ad-container,.ad-wrapper,.ad-slot,.ad-unit,.ad-box,.ad-block,' +
+    '[id="ad"],[id="ads"],[id^="ad-"],[id^="ads-"],[id^="google_ads"],[id^="div-gpt-ad"],' +
+    '[class*="advert"],[class*="adsbygoogle"],[data-ad],[data-ad-slot],[data-ad-client],' +
+    'iframe[src*="doubleclick.net"],iframe[src*="googlesyndication.com"],' +
+    'iframe[src*="amazon-adsystem.com"],iframe[src*="adnxs.com"],' +
+    'iframe[id^="google_ads_iframe"]{display:none!important}';
+
+  const ICON_PROXY = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+    '<rect width="64" height="64" rx="14" fill="#2563eb"/>' +
+    '<circle cx="22" cy="22" r="6" fill="none" stroke="#fff" stroke-width="5"/>' +
+    '<path d="M42 16l12 12M54 16L42 28" stroke="#fff" stroke-width="5" stroke-linecap="round"/>' +
+    '</svg>'
+  );
+
+  const ICON_DOCS = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
+    '<rect width="64" height="64" rx="12" fill="#1a73e8"/>' +
+    '<rect x="18" y="12" width="28" height="40" rx="3" fill="#fff"/>' +
+    '<rect x="23" y="21" width="18" height="3" fill="#1a73e8"/>' +
+    '<rect x="23" y="29" width="18" height="3" fill="#1a73e8"/>' +
+    '<rect x="23" y="37" width="12" height="3" fill="#1a73e8"/>' +
+    '</svg>'
+  );
+
+  const LOADING_DOC = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+    'html,body{height:100%;margin:0}' +
+    'body{display:grid;place-items:center;background:#0d1118;color:#7c8aa5;' +
+    'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:.9rem}' +
+    '</style></head><body>Loading…</body></html>';
+
+  const tabstripEl = document.getElementById('tabstrip');
+  const startEl = document.getElementById('start');
+  const tilesEl = document.getElementById('tiles');
+  const viewportEl = document.getElementById('viewport');
+  const urlForm = document.getElementById('urlForm');
+  const urlInput = document.getElementById('urlInput');
+  const backBtn = document.getElementById('backBtn');
+  const reloadBtn = document.getElementById('reloadBtn');
+  const homeBtn = document.getElementById('homeBtn');
+  const directBtn = document.getElementById('directBtn');
+  const adsBtn = document.getElementById('adsBtn');
+  const cloakBtn = document.getElementById('cloakBtn');
+  const panicBtn = document.getElementById('panicBtn');
+  const decoyEl = document.getElementById('decoy');
+  const progressEl = document.getElementById('progress');
+  const faviconEl = document.getElementById('favicon');
+  const cookieEl = document.getElementById('cookie');
+  const cookieAccept = document.getElementById('cookieAccept');
+  const cookieDecline = document.getElementById('cookieDecline');
+  const aiBtn = document.getElementById('aiBtn');
+  const aiPanel = document.getElementById('aiPanel');
+  const aiLog = document.getElementById('aiLog');
+  const aiForm = document.getElementById('aiForm');
+  const aiInput = document.getElementById('aiInput');
+  const aiSend = document.getElementById('aiSend');
+  const aiFoot = document.getElementById('aiFoot');
+  const aiClear = document.getElementById('aiClear');
+  const aiClose = document.getElementById('aiClose');
+  const aiContextEl = document.getElementById('aiContext');
+
+  const tabs = [];
+  let activeId = null;
+  let nextId = 1;
+  let cloaked = false;
+  let decoyOpen = false;
+  let blockAds = true;
+
+  function storageGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function storageSet(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+    } catch (e) {
+      // Storage can be unavailable in private mode; the UI still works.
+    }
+  }
+
+  let cookieChoice = storageGet('xies_cookie_choice');
+  let aiOpen = false;
+  let aiBusy = false;
+  let aiCooldownUntil = 0;
+  let aiCooldownTimer = null;
+  let aiMessages = [];
+
+  const decoder = document.createElement('textarea');
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function decodeEntities(s) {
+    decoder.innerHTML = s;
+    return decoder.value;
+  }
+
+  function pageText(html) {
+    if (!html) return '';
+    return String(html)
+      .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<\/(p|div|li|h[1-6]|tr|section|article|blockquote|pre)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s*\n+/g, '\n')
+      .trim();
+  }
+
+  function activeTab() {
+    for (const t of tabs) if (t.id === activeId) return t;
+    return null;
+  }
+
+  function currentUrl(tab) {
+    return tab.index >= 0 ? tab.history[tab.index] : '';
+  }
+
+  function normalizeUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    if (!/\s/.test(s) && /^[^\s/:]+(\.[^\s/:]+)+(:\d+)?(\/.*)?$/.test(s)) {
+      return 'https://' + s;
+    }
+    return 'https://duckduckgo.com/html/?q=' + encodeURIComponent(s);
+  }
+
+  function extractTitle(html, url) {
+    const m = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
+    let t = m ? decodeEntities(m[1].replace(/\s+/g, ' ').trim()) : '';
+    if (!t) {
+      try {
+        t = new URL(url).hostname.replace(/^www\./, '');
+      } catch (e) {
+        t = 'Page';
+      }
+    }
+    return t.slice(0, 60) || 'Page';
+  }
+
+  function isBlockedHost(host) {
+    for (const d of AD_HOSTS) {
+      if (host === d || host.endsWith('.' + d)) return true;
+    }
+    return false;
+  }
+
+  function isBlockedUrl(raw, base) {
+    try {
+      return isBlockedHost(new URL(raw, base).hostname.toLowerCase());
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function parseStartTime(raw) {
+    if (!raw) return '';
+    const v = String(raw).trim();
+    if (/^\d+$/.test(v)) return v;
+    let s = 0;
+    let m = v.match(/(\d+)\s*h/i);
+    if (m) s += parseInt(m[1], 10) * 3600;
+    m = v.match(/(\d+)\s*m/i);
+    if (m) s += parseInt(m[1], 10) * 60;
+    m = v.match(/(\d+)\s*s/i);
+    if (m) s += parseInt(m[1], 10);
+    return s ? String(s) : '';
+  }
+
+  function parseYouTube(rawUrl) {
+    let u;
+    try {
+      u = new URL(rawUrl);
+    } catch (e) {
+      return null;
+    }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    let id = '';
+    if (host === 'youtu.be') {
+      id = u.pathname.split('/').filter(Boolean)[0] || '';
+    } else if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'music.youtube.com') {
+      if (u.pathname === '/watch') id = u.searchParams.get('v') || '';
+      else {
+        const m = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/);
+        if (m) id = m[1];
+      }
+    } else {
+      return null;
+    }
+    id = id.replace(/[^A-Za-z0-9_-]/g, '');
+    const list = (u.searchParams.get('list') || '').replace(/[^A-Za-z0-9_-]/g, '');
+    if (!id && !list) return null;
+    return {
+      id: id,
+      list: list,
+      start: parseStartTime(u.searchParams.get('t') || u.searchParams.get('start') || ''),
+      url: rawUrl
+    };
+  }
+
+  function youtubeEmbedUrl(yt) {
+    const params = new URLSearchParams();
+    params.set('rel', '0');
+    params.set('playsinline', '1');
+    if (yt.start) params.set('start', yt.start);
+    if (yt.id) {
+      if (yt.list) params.set('list', yt.list);
+      return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
+    }
+    params.set('list', yt.list);
+    params.set('listType', 'playlist');
+    return 'https://www.youtube-nocookie.com/embed/videoseries?' + params.toString();
+  }
+
+  function resetFrame(tab) {
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('src');
+    frame.removeAttribute('allow');
+    frame.removeAttribute('allowfullscreen');
+    frame.removeAttribute('referrerpolicy');
+    frame.allowFullscreen = false;
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.srcdoc = LOADING_DOC;
+  }
+
+  function ensureSandboxFrame(tab) {
+    if (!tab.frame.hasAttribute('sandbox')) resetFrame(tab);
+  }
+
+  function loadYouTube(tab, yt) {
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('sandbox');
+    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+    frame.setAttribute('allowfullscreen', '');
+    frame.allowFullscreen = true;
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.src = youtubeEmbedUrl(yt);
+  }
+
+  function youtubeDoc(yt, originalUrl) {
+    const params = new URLSearchParams();
+    params.set('rel', '0');
+    params.set('playsinline', '1');
+    if (yt.start) params.set('start', yt.start);
+    let src;
+    if (yt.id) {
+      if (yt.list) params.set('list', yt.list);
+      src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
+    } else {
+      params.set('list', yt.list);
+      params.set('listType', 'playlist');
+      src = 'https://www.youtube-nocookie.com/embed/videoseries?' + params.toString();
+    }
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+      '<meta name="referrer" content="strict-origin-when-cross-origin"><title>YouTube</title><style>' +
+      '*{box-sizing:border-box}html,body{height:100%;margin:0}' +
+      'body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;background:#0b0e14;' +
+      'color:#e6eaf2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;' +
+      'padding:10px 14px;border-bottom:1px solid #1c2230;font-size:.85rem;font-weight:600}' +
+      'header a{color:#93c5fd;text-decoration:none;font-weight:600}' +
+      '.player{flex:1;display:grid;place-items:center;padding:12px}' +
+      '.wrap{width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:14px;' +
+      'overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}' +
+      'iframe{width:100%;height:100%;border:0;display:block}' +
+      '.note{margin:0;padding:0 14px 16px;text-align:center;color:#6b7a93;font-size:.72rem;line-height:1.5}' +
+      '</style></head><body>' +
+      '<header><span>YouTube</span><a href="' + escapeHtml(originalUrl) + '" target="_blank" rel="noopener">Open on YouTube</a></header>' +
+      '<div class="player"><div class="wrap">' +
+      '<iframe src="' + escapeHtml(src) + '" title="YouTube video player" ' +
+      'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" ' +
+      'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '</div></div>' +
+      '<p class="note">This plays from YouTube\u2019s own embed. Open it on YouTube for search, comments and sign-in.</p>' +
+      '</body></html>';
+  }
+
+  function injectedHead(url, blockAds) {
+    const u = JSON.stringify(url).replace(/</g, '\\u003c');
+    let out = '<base href="' + escapeHtml(url) + '">';
+    if (blockAds) out += '<style>' + AD_CSS + '</style>';
+    out += '<script>(function(){var start=' + u + ';' +
+      'function memStore(){var d={};return{getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(d,k)?d[k]:null},setItem:function(k,v){d[String(k)]=String(v)},removeItem:function(k){delete d[String(k)]},clear:function(){d={}},key:function(i){var ks=Object.keys(d);return i>=0&&i<ks.length?ks[i]:null},get length(){return Object.keys(d).length}}}' +
+      'function safeStore(n){try{var s=window[n];if(s){s.getItem("__x");return}}catch(e){}try{Object.defineProperty(window,n,{value:memStore(),configurable:true});return}catch(e){}try{window[n]=memStore()}catch(e){}}' +
+      'safeStore("localStorage");safeStore("sessionStorage");' +
+      'try{var cj={};Object.defineProperty(document,"cookie",{configurable:true,get:function(){return Object.keys(cj).map(function(k){return k+"="+cj[k]}).join("; ")},set:function(v){v=String(v).split(";")[0];var i=v.indexOf("=");if(i>0){cj[v.slice(0,i).trim()]=v.slice(i+1).trim()}}})}catch(e){}' +
+      'function abs(h){try{return new URL(h,document.baseURI||start).href}catch(e){return null}}' +
+      'document.addEventListener("click",function(e){' +
+      'var el=e.target;while(el&&el.nodeType!==1)el=el.parentElement;' +
+      'var a=el&&el.closest?el.closest("a"):null;if(!a)return;' +
+      'var h=a.getAttribute("href");' +
+      'if(!h||h.charAt(0)==="#"||/^javascript:/i.test(h))return;' +
+      'var u=abs(h);if(!u||!/^https?:/i.test(u))return;' +
+      'e.preventDefault();parent.postMessage({source:"xies",type:"navigate",url:u},"*");' +
+      '},true);' +
+      'document.addEventListener("submit",function(e){' +
+      'var f=e.target;if(!f||!f.getAttribute)return;' +
+      'var m=(f.getAttribute("method")||"get").toLowerCase();if(m!=="get")return;' +
+      'e.preventDefault();' +
+      'try{var u=new URL(abs(f.getAttribute("action")||"")||document.baseURI);' +
+      'if(!/^https?:/i.test(u.href))return;u.search="";' +
+      'new FormData(f).forEach(function(v,k){if(typeof v==="string")u.searchParams.append(k,v)});' +
+      'parent.postMessage({source:"xies",type:"navigate",url:u.href},"*")}catch(err){}' +
+      '},true);' +
+      '})();<\/script>';
+    if (blockAds) {
+      const hosts = JSON.stringify(AD_HOSTS).replace(/</g, '\\u003c');
+      out += '<script>(function(){' +
+        'var BLOCKED=' + hosts + ';' +
+        'function host(u){try{return new URL(u,document.baseURI||location.href).hostname.toLowerCase()}catch(e){return""}}' +
+        'function isB(u){var h=host(String(u||""));if(!h)return false;for(var i=0;i<BLOCKED.length;i++){var d=BLOCKED[i];if(h===d||h.slice(-(d.length+1))==="."+d)return true}return false}' +
+        'try{var of=window.fetch;if(of){window.fetch=function(input,init){try{var u=typeof input==="string"?input:(input&&input.url)||"";if(isB(u))return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}))}catch(e){}return of.apply(this,arguments)}}}catch(e){}' +
+        'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{if(isB(u)){arguments[1]="data:application/json,%7B%7D"}}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
+        'try{if(navigator.sendBeacon){var sb=navigator.sendBeacon.bind(navigator);navigator.sendBeacon=function(u,d){try{if(isB(u))return true}catch(e){}return sb(u,d)}}}catch(e){}' +
+        'try{window.adsbygoogle=window.adsbygoogle||[];window.adsbygoogle.push=function(){}}catch(e){}' +
+        '})();<\/script>';
+    }
+    return out;
+  }
+
+  function prepareHtml(html, url, blockAds) {
+    html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?\s*content-security-policy\s*["']?[^>]*>/gi, '');
+    html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?\s*refresh\s*["']?[^>]*>/gi, '');
+    html = html.replace(/\s+integrity\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+    html = html.replace(/<base\b[^>]*>/gi, '');
+    if (blockAds) {
+      html = html.replace(/<script\b[^>]*\bsrc\s*=\s*(["'])([^"']*)\1[^>]*>\s*<\/script>/gi, (m, q, src) => isBlockedUrl(src, url) ? '' : m);
+      html = html.replace(/<iframe\b[^>]*\bsrc\s*=\s*(["'])([^"']*)\1[^>]*>\s*<\/iframe>/gi, (m, q, src) => isBlockedUrl(src, url) ? '' : m);
+      html = html.replace(/<link\b[^>]*\bhref\s*=\s*(["'])([^"']*)\1[^>]*>/gi, (m, q, href) => isBlockedUrl(href, url) ? '' : m);
+      html = html.replace(/<img\b[^>]*\bsrc\s*=\s*(["'])([^"']*)\1[^>]*>/gi, (m, q, src) => isBlockedUrl(src, url) ? '' : m);
+    }
+    const inject = injectedHead(url, blockAds);
+    if (/<head\b[^>]*>/i.test(html)) {
+      return html.replace(/<head\b[^>]*>/i, (m) => m + inject);
+    }
+    if (/<html\b[^>]*>/i.test(html)) {
+      return html.replace(/<html\b[^>]*>/i, (m) => m + '<head>' + inject + '</head>');
+    }
+    return '<!DOCTYPE html><html><head>' + inject + '</head><body>' + html + '</body></html>';
+  }
+
+  function errorDoc(url, err) {
+    const detail = err && err.message ? err.message : 'The page could not be fetched.';
+    return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+      'html,body{height:100%;margin:0}' +
+      'body{display:grid;place-items:center;background:#0d1118;color:#dbe3f2;' +
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px;text-align:center}' +
+      '.box{max-width:360px}h1{font-size:1.05rem;margin:0 0 8px}' +
+      'p{color:#8b99b0;font-size:.85rem;line-height:1.5;margin:0 0 6px;word-break:break-word}' +
+      'p a{color:#7dd3fc}' +
+      'button{margin-top:16px;appearance:none;border:0;border-radius:999px;background:#2563eb;' +
+      'color:#fff;padding:10px 18px;font:inherit;font-weight:600;font-size:.85rem}' +
+      '</style></head><body><div class="box">' +
+      '<h1>Couldn\u2019t load this page</h1>' +
+      '<p>' + escapeHtml(url) + '</p>' +
+      '<p>' + escapeHtml(detail) + '</p>' +
+      '<p><a href="' + escapeHtml(url) + '" target="_blank" rel="noopener">Open this site directly in a new tab</a></p>' +
+      '<button type="button" onclick="parent.postMessage({source:\'xies\',type:\'reload\'},\'*\')">Try again</button>' +
+      '</div></body></html>';
+  }
+
+  async function fetchViaProxy(url) {
+    for (const build of PROXIES) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10000);
+      try {
+        const res = await fetch(build(url), { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('Relay returned HTTP ' + res.status);
+        const text = await res.text();
+        if (!text || text.length < 20) throw new Error('Relay returned an empty page');
+        return text;
+      } catch (err) {
+        clearTimeout(timer);
+      }
+    }
+    throw new Error('All free relays failed or timed out. Public proxies can be blocked or busy \u2014 try again in a moment.');
+  }
+
+  function createTab() {
+    const id = nextId++;
+    const frame = document.createElement('iframe');
+    frame.className = 'frame';
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    frame.title = 'Web page';
+    frame.srcdoc = LOADING_DOC;
+    viewportEl.appendChild(frame);
+    const tab = {
+      id: id,
+      title: 'New tab',
+      history: [],
+      index: -1,
+      frame: frame,
+      tabEl: null,
+      loadSeq: 0,
+      loading: false,
+      rawHtml: null,
+      pageUrl: ''
+    };
+    tabs.push(tab);
+    return tab;
+  }
+
+  function renderTabs() {
+    tabstripEl.textContent = '';
+    tabs.forEach((t) => {
+      const el = document.createElement('div');
+      el.className = 'tab' + (t.id === activeId ? ' active' : '');
+      el.setAttribute('role', 'tab');
+      el.setAttribute('aria-selected', t.id === activeId ? 'true' : 'false');
+      el.tabIndex = 0;
+
+      const title = document.createElement('span');
+      title.className = 'tab-title';
+      title.textContent = t.title;
+
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.className = 'tab-close';
+      close.setAttribute('aria-label', 'Close tab');
+      close.textContent = '×';
+      close.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeTab(t.id);
+      });
+
+      el.appendChild(title);
+      el.appendChild(close);
+      el.addEventListener('click', () => activateTab(t.id));
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activateTab(t.id);
+        }
+      });
+
+      t.tabEl = el;
+      tabstripEl.appendChild(el);
+    });
+
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'tab-add';
+    add.setAttribute('aria-label', 'New tab');
+    add.textContent = '+';
+    add.addEventListener('click', () => {
+      const t = createTab();
+      renderTabs();
+      activateTab(t.id);
+      urlInput.focus();
+    });
+    tabstripEl.appendChild(add);
+  }
+
+  function syncChrome() {
+    const tab = activeTab();
+    const url = tab ? currentUrl(tab) : '';
+    if (document.activeElement !== urlInput) urlInput.value = url;
+    backBtn.disabled = !(tab && tab.index > 0);
+    reloadBtn.disabled = !(tab && tab.index >= 0);
+    homeBtn.disabled = !tab;
+    directBtn.disabled = !(tab && currentUrl(tab));
+    progressEl.classList.toggle('on', !!(tab && tab.loading));
+    if (tab) startEl.classList.toggle('active', url === '');
+    if (aiOpen) updateAiContext();
+  }
+
+  function activateTab(id) {
+    activeId = id;
+    tabs.forEach((t) => {
+      const isActive = t.id === id;
+      t.frame.classList.toggle('active', isActive);
+      if (t.tabEl) {
+        t.tabEl.classList.toggle('active', isActive);
+        t.tabEl.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      }
+    });
+    syncChrome();
+    const tab = activeTab();
+    if (tab && tab.tabEl) {
+      tab.tabEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
+  }
+
+  function closeTab(id) {
+    const idx = tabs.findIndex((t) => t.id === id);
+    if (idx === -1) return;
+    const tab = tabs[idx];
+    tab.loadSeq++;
+    if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
+    tabs.splice(idx, 1);
+
+    if (!tabs.length) {
+      const fresh = createTab();
+      activeId = fresh.id;
+    } else if (activeId === id) {
+      activeId = tabs[Math.min(idx, tabs.length - 1)].id;
+    }
+    renderTabs();
+    activateTab(activeId);
+  }
+
+  function loadUrl(tab, url) {
+    const seq = ++tab.loadSeq;
+    tab.loading = true;
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    tab.title = 'Loading…';
+    renderTabs();
+    if (tab.id === activeId) startEl.classList.remove('active');
+    syncChrome();
+
+    const yt = parseYouTube(url);
+    if (yt) {
+      tab.loading = false;
+      tab.title = 'YouTube';
+      tab.rawHtml = null;
+      tab.pageUrl = url;
+      loadYouTube(tab, yt);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
+
+    ensureSandboxFrame(tab);
+    fetchViaProxy(url).then((html) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      tab.title = extractTitle(html, url);
+      tab.rawHtml = html;
+      tab.pageUrl = url;
+      tab.frame.srcdoc = prepareHtml(html, url, blockAds);
+      tab.loading = false;
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+    }).catch((err) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      tab.title = 'Can\u2019t load';
+      tab.loading = false;
+      tab.frame.srcdoc = errorDoc(url, err);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+    });
+  }
+
+  function navigateTab(tab, url, replace) {
+    if (!url) return;
+    if (replace && tab.index >= 0) {
+      tab.history[tab.index] = url;
+    } else {
+      tab.history = tab.history.slice(0, tab.index + 1);
+      tab.history.push(url);
+      tab.index = tab.history.length - 1;
+    }
+    loadUrl(tab, url);
+  }
+
+  // Quick link tiles
+  QUICK_LINKS.forEach((item) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tile';
+    const ic = document.createElement('span');
+    ic.className = 'tile-icon';
+    ic.style.background = item.color;
+    ic.textContent = item.letter;
+    const label = document.createElement('span');
+    label.textContent = item.name;
+    b.appendChild(ic);
+    b.appendChild(label);
+    b.addEventListener('click', () => {
+      const tab = activeTab();
+      if (tab) navigateTab(tab, item.url);
+    });
+    tilesEl.appendChild(b);
+  });
+
+  // Messages from proxied pages
+  window.addEventListener('message', (e) => {
+    const data = e.data;
+    if (!data || typeof data !== 'object' || data.source !== 'xies') return;
+    let tab = null;
+    for (const t of tabs) {
+      if (t.frame.contentWindow === e.source) {
+        tab = t;
+        break;
+      }
+    }
+    if (!tab) return;
+    if (data.type === 'navigate' && typeof data.url === 'string') {
+      const u = normalizeUrl(data.url);
+      if (u) navigateTab(tab, u);
+    } else if (data.type === 'reload') {
+      if (currentUrl(tab)) loadUrl(tab, currentUrl(tab));
+    }
+  });
+
+  urlForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const tab = activeTab();
+    if (!tab) return;
+    const url = normalizeUrl(urlInput.value);
+    if (!url) return;
+    urlInput.blur();
+    navigateTab(tab, url);
+  });
+
+  backBtn.addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || tab.index <= 0) return;
+    tab.index--;
+    loadUrl(tab, tab.history[tab.index]);
+  });
+
+  reloadBtn.addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab || tab.index < 0) return;
+    loadUrl(tab, tab.history[tab.index]);
+  });
+
+  directBtn.addEventListener('click', () => {
+    const tab = activeTab();
+    const url = tab ? currentUrl(tab) : '';
+    if (!url) return;
+    window.open(url, '_blank', 'noopener');
+  });
+
+  homeBtn.addEventListener('click', () => {
+    const tab = activeTab();
+    if (!tab) return;
+    tab.loadSeq++;
+    tab.loading = false;
+    tab.history = [];
+    tab.index = -1;
+    tab.rawHtml = null;
+    tab.pageUrl = '';
+    tab.title = 'New tab';
+    resetFrame(tab);
+    renderTabs();
+    syncChrome();
+    startEl.classList.add('active');
+    urlInput.blur();
+  });
+
+  function saveCookieChoice(choice) {
+    cookieChoice = choice;
+    storageSet('xies_cookie_choice', choice);
+    try {
+      document.cookie = 'xies_consent=' + choice + '; max-age=31536000; path=/; SameSite=Lax';
+    } catch (e) {
+      // Cookies may be blocked; the choice is still remembered if storage works.
+    }
+    cookieEl.classList.remove('show');
+  }
+
+  function syncCookie() {
+    const undecided = !cookieChoice;
+    cookieEl.classList.toggle('show', undecided && !decoyOpen && !cloaked && !aiOpen);
+  }
+
+  function applyDocumentChrome() {
+    if (decoyOpen) {
+      document.title = 'Untitled document - Google Docs';
+      faviconEl.href = ICON_DOCS;
+    } else if (cloaked) {
+      document.title = 'Google Docs';
+      faviconEl.href = ICON_DOCS;
+    } else {
+      document.title = 'Xies — free web proxy';
+      faviconEl.href = ICON_PROXY;
+    }
+    syncCookie();
+  }
+
+  function setDecoy(open) {
+    decoyOpen = open;
+    decoyEl.classList.toggle('show', open);
+    decoyEl.setAttribute('aria-hidden', open ? 'false' : 'true');
+    applyDocumentChrome();
+  }
+
+  adsBtn.addEventListener('click', () => {
+    blockAds = !blockAds;
+    adsBtn.textContent = blockAds ? 'Ads on' : 'Ads off';
+    adsBtn.setAttribute('aria-pressed', blockAds ? 'true' : 'false');
+    // Re-render pages already loaded, using the cached copy instead of refetching
+    tabs.forEach((t) => {
+      if (t.rawHtml && t.pageUrl && !t.loading) {
+        t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds);
+      }
+    });
+  });
+
+  cloakBtn.addEventListener('click', () => {
+    cloaked = !cloaked;
+    cloakBtn.textContent = cloaked ? 'Cloaked' : 'Cloak';
+    cloakBtn.setAttribute('aria-pressed', cloaked ? 'true' : 'false');
+    applyDocumentChrome();
+  });
+
+  panicBtn.addEventListener('click', () => setDecoy(true));
+  decoyEl.addEventListener('click', () => setDecoy(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && decoyOpen) {
+      e.preventDefault();
+      setDecoy(false);
+    }
+  });
+
+  const AI_ENDPOINT = 'https://text.pollinations.ai/';
+  const AI_COOLDOWN = 45;
+
+  function aiTabContext() {
+    const tab = activeTab();
+    if (!tab) return { title: 'Study helper', url: '', text: '' };
+    const url = currentUrl(tab);
+    let text = '';
+    if (tab.rawHtml && tab.pageUrl === url) {
+      text = pageText(tab.rawHtml).slice(0, 2300);
+    }
+    return { title: tab.title || 'Page', url: url, text: text };
+  }
+
+  function updateAiContext() {
+    const ctx = aiTabContext();
+    aiContextEl.textContent = ctx.url
+      ? 'On: ' + ctx.title.slice(0, 44)
+      : 'Study helper';
+  }
+
+  function aiSetOpen(open) {
+    aiOpen = open;
+    aiPanel.classList.toggle('show', open);
+    aiPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    aiBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    if (open) {
+      updateAiContext();
+      setTimeout(() => {
+        try { aiInput.focus(); } catch (e) {}
+      }, 80);
+    }
+    syncCookie();
+  }
+
+  function aiRender() {
+    aiLog.textContent = '';
+    if (!aiMessages.length) {
+      const welcome = document.createElement('div');
+      welcome.className = 'ai-welcome';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Hi, I\u2019m Xies AI.';
+      welcome.appendChild(strong);
+      welcome.appendChild(document.createTextNode(
+        'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free, slow helper: one reply every 45 seconds, and I can only read page text when the page was loaded through the proxy.'
+      ));
+      aiLog.appendChild(welcome);
+    } else {
+      aiMessages.forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'ai-msg ' + (m.role === 'user' ? 'user' : m.role === 'error' ? 'error' : 'bot');
+        div.textContent = m.content;
+        aiLog.appendChild(div);
+      });
+    }
+    aiLog.scrollTop = aiLog.scrollHeight;
+  }
+
+  function updateAiCooldown() {
+    const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
+    if (left <= 0) {
+      if (aiCooldownTimer) {
+        clearInterval(aiCooldownTimer);
+        aiCooldownTimer = null;
+      }
+      aiCooldownUntil = 0;
+      aiFoot.textContent = 'Free AI \u00b7 ready';
+      aiSend.disabled = aiBusy;
+      return;
+    }
+    aiFoot.textContent = 'Free AI \u00b7 ready in ' + left + 's';
+    aiSend.disabled = true;
+  }
+
+  function startAiCooldown(seconds) {
+    aiCooldownUntil = Date.now() + Math.max(5, Number(seconds) || AI_COOLDOWN) * 1000;
+    if (aiCooldownTimer) clearInterval(aiCooldownTimer);
+    aiCooldownTimer = setInterval(updateAiCooldown, 500);
+    updateAiCooldown();
+  }
+
+  function aiBuildPrompt(apiMessages) {
+    return apiMessages.map((m) => {
+      if (m.role === 'system') return 'Instructions: ' + m.content;
+      if (m.role === 'assistant') return 'Assistant: ' + m.content;
+      return 'User: ' + m.content;
+    }).join('\n\n') + '\n\nAssistant:';
+  }
+
+  async function aiRequest(apiMessages) {
+    try {
+      const res = await fetch(AI_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: apiMessages })
+      });
+      const raw = await res.text();
+      return { res: res, raw: raw };
+    } catch (postErr) {
+      const prompt = aiBuildPrompt(apiMessages).slice(0, 9000);
+      try {
+        const res = await fetch(AI_ENDPOINT + encodeURIComponent(prompt), { cache: 'no-store' });
+        const raw = await res.text();
+        return { res: res, raw: raw };
+      } catch (getErr) {
+        const wrapped = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(AI_ENDPOINT + encodeURIComponent(prompt));
+        const res = await fetch(wrapped, { cache: 'no-store' });
+        const raw = await res.text();
+        return { res: res, raw: raw };
+      }
+    }
+  }
+
+  async function aiAsk(text) {
+    if (aiBusy) return;
+    const question = String(text || '').trim().slice(0, 1200);
+    if (!question) return;
+
+    if (aiCooldownUntil > Date.now()) {
+      const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
+      aiMessages.push({
+        role: 'error',
+        content: 'The free AI is cooling down. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then ask again.'
+      });
+      aiRender();
+      updateAiCooldown();
+      return;
+    }
+
+    aiBusy = true;
+    aiSend.disabled = true;
+    aiSend.textContent = '\u2026';
+    aiMessages.push({ role: 'user', content: question });
+    aiRender();
+    aiInput.value = '';
+    aiInput.style.height = 'auto';
+
+    const ctx = aiTabContext();
+    const system = 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
+      'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
+      'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
+      'If page text is provided, use it when useful and say when you are unsure. ' +
+      'Do not ask for personal details.' +
+      (ctx.text
+        ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\nVisible page text (may be cut off):\n' + ctx.text
+        : (ctx.url ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\n(No readable page text is available for this tab.)' : ''));
+
+    const apiMessages = [{ role: 'system', content: system.slice(0, 4500) }];
+    aiMessages
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .slice(-6)
+      .forEach((m) => apiMessages.push({ role: m.role, content: m.content.slice(0, 1100) }));
+
+    try {
+      const result = await aiRequest(apiMessages);
+      const res = result.res;
+      const answer = String(result.raw || '').replace(/\r/g, '').trim();
+      const lower = answer.toLowerCase();
+      const isLimit = res.status === 402 || res.status === 429 || lower.indexOf('free limit reached') !== -1;
+      const isRejected = res.status === 400 || lower.indexOf('this prompt can\u2019t be used') !== -1 || lower.indexOf("this prompt can't be used") !== -1;
+
+      if (isLimit) {
+        let wait = AI_COOLDOWN;
+        const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+        if (retry && /^\d+$/.test(retry.trim())) {
+          wait = Math.min(180, Math.max(5, parseInt(retry.trim(), 10)));
+        }
+        aiMessages.push({ role: 'error', content: 'The free AI is cooling down. Wait ' + wait + ' seconds, then ask again.' });
+        aiRender();
+        startAiCooldown(wait);
+      } else if (isRejected) {
+        aiMessages.push({ role: 'error', content: 'The AI didn\u2019t like that prompt. Try rephrasing it simply.' });
+        aiRender();
+      } else if (!res.ok) {
+        const reason = answer.replace(/\s+/g, ' ').slice(0, 160) || ('HTTP ' + res.status);
+        aiMessages.push({ role: 'error', content: 'AI error: ' + reason });
+        aiRender();
+      } else if (!answer) {
+        aiMessages.push({ role: 'error', content: 'The AI sent an empty reply. Try again.' });
+        aiRender();
+      } else {
+        aiMessages.push({ role: 'assistant', content: answer.slice(0, 4000) });
+        aiRender();
+        startAiCooldown(AI_COOLDOWN);
+      }
+    } catch (err) {
+      aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
+      aiRender();
+    } finally {
+      aiBusy = false;
+      aiSend.textContent = 'Ask';
+      aiSend.disabled = aiCooldownUntil > Date.now();
+    }
+  }
+
+  aiBtn.addEventListener('click', () => aiSetOpen(!aiOpen));
+  aiClose.addEventListener('click', () => aiSetOpen(false));
+  aiClear.addEventListener('click', () => {
+    aiMessages = [];
+    aiRender();
+    updateAiContext();
+    try { aiInput.focus(); } catch (e) {}
+  });
+  aiForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    aiAsk(aiInput.value);
+  });
+  aiInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      aiAsk(aiInput.value);
+    }
+  });
+  aiInput.addEventListener('input', () => {
+    aiInput.style.height = 'auto';
+    aiInput.style.height = Math.min(110, aiInput.scrollHeight) + 'px';
+  });
+  document.querySelectorAll('.ai-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
+    });
+  });
+
+  aiRender();
+
+  cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
+  cookieDecline.addEventListener('click', () => saveCookieChoice('declined'));
+
+  // Boot
+  const first = createTab();
+  activeId = first.id;
+  renderTabs();
+  activateTab(first.id);
+  applyDocumentChrome();
+})();
+</script>
+</body>
+</html>

@@ -349,6 +349,196 @@
   }
   .cookie-btn.ghost { background: #222c40; color: #cbd5e1; }
 
+  /* AI study helper */
+  .ai {
+    position: fixed;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    display: none;
+    flex-direction: column;
+    width: min(420px, calc(100vw - 24px));
+    height: min(70vh, 540px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .ai.show { display: flex; }
+  .ai-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #0f1622;
+    border-bottom: 1px solid #1f2a3d;
+  }
+  .ai-title {
+    margin: 0;
+    font-size: .92rem;
+    font-weight: 700;
+    color: #f1f5f9;
+  }
+  .ai-context {
+    display: block;
+    max-width: 220px;
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: .7rem;
+    color: #7c8aa5;
+  }
+  .ai-head-actions { display: flex; gap: 6px; flex: 0 0 auto; }
+  .ai-icon {
+    appearance: none;
+    border: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: #1b2536;
+    color: #cbd5e1;
+    font-size: 1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .ai-icon:active { transform: scale(.95); }
+  .ai-chips {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid #1a2434;
+  }
+  .ai-chips::-webkit-scrollbar { display: none; }
+  .ai-chip {
+    appearance: none;
+    border: 1px solid #2b3750;
+    background: #172131;
+    color: #b9c6dc;
+    border-radius: 999px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: .72rem;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-chip:active { transform: scale(.97); }
+  .ai-log {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ai-msg {
+    max-width: 88%;
+    padding: 9px 11px;
+    border-radius: 14px;
+    font-size: .84rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .ai-msg.user {
+    align-self: flex-end;
+    background: #1d4ed8;
+    color: #fff;
+    border-bottom-right-radius: 5px;
+  }
+  .ai-msg.bot {
+    align-self: flex-start;
+    background: #1a2333;
+    color: #e2eaf7;
+    border-bottom-left-radius: 5px;
+  }
+  .ai-msg.error {
+    align-self: stretch;
+    max-width: 100%;
+    background: #2a1d1d;
+    border: 1px solid #5b2f2f;
+    color: #f4b8b8;
+    font-size: .78rem;
+  }
+  .ai-welcome {
+    padding: 4px 2px;
+    color: #93a0b8;
+    font-size: .82rem;
+    line-height: 1.5;
+  }
+  .ai-welcome strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #e2eaf7;
+  }
+  .ai-form {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #0f1622;
+    border-top: 1px solid #1f2a3d;
+  }
+  #aiInput {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    max-height: 110px;
+    resize: none;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: .85rem;
+    line-height: 1.35;
+    outline: none;
+  }
+  #aiInput:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .ai-send {
+    appearance: none;
+    border: 0;
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .83rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .ai-send:disabled { opacity: .5; cursor: default; }
+  .ai-foot {
+    flex: 0 0 auto;
+    padding: 0 12px 8px;
+    background: #0f1622;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+  @media (max-width: 360px) {
+    .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+    .top-actions { gap: 5px; }
+    .btn { padding: 8px 9px; font-size: .76rem; }
+  }
+
   /* Decoy screen */
   .decoy {
     position: fixed;
@@ -441,6 +631,7 @@
   <header class="topbar">
     <div class="brand"><span class="dot"></span>Xies</div>
     <div class="top-actions">
+      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
       <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads on</button>
       <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
       <button class="btn" id="panicBtn" type="button">Hide</button>
@@ -467,7 +658,7 @@
         <div class="start-logo">Xies</div>
         <p class="start-sub">A free web proxy that runs in this page. Type an address above or tap a shortcut.</p>
         <div class="tiles" id="tiles"></div>
-        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab if a relay can't load it. Logins, games and heavy apps may still need a direct open.</p>
+        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab. Tap AI for homework help; it's a free, slow study helper.</p>
       </div>
     </div>
   </div>
@@ -482,6 +673,31 @@
       <button class="cookie-btn" id="cookieAccept" type="button">Accept</button>
     </div>
   </div>
+
+  <section class="ai" id="aiPanel" aria-label="Xies AI study helper" aria-hidden="true">
+    <header class="ai-head">
+      <div>
+        <h2 class="ai-title">Xies AI</h2>
+        <span class="ai-context" id="aiContext">Study helper</span>
+      </div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="aiClear" type="button" title="New chat" aria-label="New chat">↺</button>
+        <button class="ai-icon" id="aiClose" type="button" title="Close AI" aria-label="Close AI">×</button>
+      </div>
+    </header>
+    <div class="ai-chips">
+      <button class="ai-chip" type="button" data-prompt="Summarize the page I'm on in simple terms.">Summarize page</button>
+      <button class="ai-chip" type="button" data-prompt="Explain the page I'm on step by step, in simple terms.">Explain page</button>
+      <button class="ai-chip" type="button" data-prompt="Give me 3 practice questions about the page I'm on, then wait for my answers.">Quiz me</button>
+      <button class="ai-chip" type="button" data-prompt="Help me get started on my homework. Ask me what I'm working on.">Help with homework</button>
+    </div>
+    <div class="ai-log" id="aiLog" aria-live="polite"></div>
+    <form class="ai-form" id="aiForm">
+      <textarea id="aiInput" rows="1" placeholder="Ask about homework or this page…" aria-label="Message Xies AI"></textarea>
+      <button class="ai-send" id="aiSend" type="submit">Ask</button>
+    </form>
+    <div class="ai-foot" id="aiFoot">Free AI · ready</div>
+  </section>
 
   <div class="decoy" id="decoy" aria-hidden="true">
     <div class="d-top">
@@ -585,6 +801,16 @@
   const cookieEl = document.getElementById('cookie');
   const cookieAccept = document.getElementById('cookieAccept');
   const cookieDecline = document.getElementById('cookieDecline');
+  const aiBtn = document.getElementById('aiBtn');
+  const aiPanel = document.getElementById('aiPanel');
+  const aiLog = document.getElementById('aiLog');
+  const aiForm = document.getElementById('aiForm');
+  const aiInput = document.getElementById('aiInput');
+  const aiSend = document.getElementById('aiSend');
+  const aiFoot = document.getElementById('aiFoot');
+  const aiClear = document.getElementById('aiClear');
+  const aiClose = document.getElementById('aiClose');
+  const aiContextEl = document.getElementById('aiContext');
 
   const tabs = [];
   let activeId = null;
@@ -610,6 +836,11 @@
   }
 
   let cookieChoice = storageGet('xies_cookie_choice');
+  let aiOpen = false;
+  let aiBusy = false;
+  let aiCooldownUntil = 0;
+  let aiCooldownTimer = null;
+  let aiMessages = [];
 
   const decoder = document.createElement('textarea');
 
@@ -624,6 +855,26 @@
   function decodeEntities(s) {
     decoder.innerHTML = s;
     return decoder.value;
+  }
+
+  function pageText(html) {
+    if (!html) return '';
+    return String(html)
+      .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, ' ')
+      .replace(/<\/(p|div|li|h[1-6]|tr|section|article|blockquote|pre)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s*\n+/g, '\n')
+      .trim();
   }
 
   function activeTab() {
@@ -988,6 +1239,7 @@
     directBtn.disabled = !(tab && currentUrl(tab));
     progressEl.classList.toggle('on', !!(tab && tab.loading));
     if (tab) startEl.classList.toggle('active', url === '');
+    if (aiOpen) updateAiContext();
   }
 
   function activateTab(id) {
@@ -1182,7 +1434,7 @@
 
   function syncCookie() {
     const undecided = !cookieChoice;
-    cookieEl.classList.toggle('show', undecided && !decoyOpen && !cloaked);
+    cookieEl.classList.toggle('show', undecided && !decoyOpen && !cloaked && !aiOpen);
   }
 
   function applyDocumentChrome() {
@@ -1233,6 +1485,231 @@
       setDecoy(false);
     }
   });
+
+  const AI_ENDPOINT = 'https://text.pollinations.ai/';
+  const AI_COOLDOWN = 45;
+
+  function aiTabContext() {
+    const tab = activeTab();
+    if (!tab) return { title: 'Study helper', url: '', text: '' };
+    const url = currentUrl(tab);
+    let text = '';
+    if (tab.rawHtml && tab.pageUrl === url) {
+      text = pageText(tab.rawHtml).slice(0, 2300);
+    }
+    return { title: tab.title || 'Page', url: url, text: text };
+  }
+
+  function updateAiContext() {
+    const ctx = aiTabContext();
+    aiContextEl.textContent = ctx.url
+      ? 'On: ' + ctx.title.slice(0, 44)
+      : 'Study helper';
+  }
+
+  function aiSetOpen(open) {
+    aiOpen = open;
+    aiPanel.classList.toggle('show', open);
+    aiPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    aiBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    if (open) {
+      updateAiContext();
+      setTimeout(() => {
+        try { aiInput.focus(); } catch (e) {}
+      }, 80);
+    }
+    syncCookie();
+  }
+
+  function aiRender() {
+    aiLog.textContent = '';
+    if (!aiMessages.length) {
+      const welcome = document.createElement('div');
+      welcome.className = 'ai-welcome';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Hi, I\u2019m Xies AI.';
+      welcome.appendChild(strong);
+      welcome.appendChild(document.createTextNode(
+        'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free, slow helper: one reply every 45 seconds, and I can only read page text when the page was loaded through the proxy.'
+      ));
+      aiLog.appendChild(welcome);
+    } else {
+      aiMessages.forEach((m) => {
+        const div = document.createElement('div');
+        div.className = 'ai-msg ' + (m.role === 'user' ? 'user' : m.role === 'error' ? 'error' : 'bot');
+        div.textContent = m.content;
+        aiLog.appendChild(div);
+      });
+    }
+    aiLog.scrollTop = aiLog.scrollHeight;
+  }
+
+  function updateAiCooldown() {
+    const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
+    if (left <= 0) {
+      if (aiCooldownTimer) {
+        clearInterval(aiCooldownTimer);
+        aiCooldownTimer = null;
+      }
+      aiCooldownUntil = 0;
+      aiFoot.textContent = 'Free AI \u00b7 ready';
+      aiSend.disabled = aiBusy;
+      return;
+    }
+    aiFoot.textContent = 'Free AI \u00b7 ready in ' + left + 's';
+    aiSend.disabled = true;
+  }
+
+  function startAiCooldown(seconds) {
+    aiCooldownUntil = Date.now() + Math.max(5, Number(seconds) || AI_COOLDOWN) * 1000;
+    if (aiCooldownTimer) clearInterval(aiCooldownTimer);
+    aiCooldownTimer = setInterval(updateAiCooldown, 500);
+    updateAiCooldown();
+  }
+
+  function aiBuildPrompt(apiMessages) {
+    return apiMessages.map((m) => {
+      if (m.role === 'system') return 'Instructions: ' + m.content;
+      if (m.role === 'assistant') return 'Assistant: ' + m.content;
+      return 'User: ' + m.content;
+    }).join('\n\n') + '\n\nAssistant:';
+  }
+
+  async function aiRequest(apiMessages) {
+    try {
+      const res = await fetch(AI_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: apiMessages })
+      });
+      const raw = await res.text();
+      return { res: res, raw: raw };
+    } catch (postErr) {
+      const prompt = aiBuildPrompt(apiMessages).slice(0, 9000);
+      try {
+        const res = await fetch(AI_ENDPOINT + encodeURIComponent(prompt), { cache: 'no-store' });
+        const raw = await res.text();
+        return { res: res, raw: raw };
+      } catch (getErr) {
+        const wrapped = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(AI_ENDPOINT + encodeURIComponent(prompt));
+        const res = await fetch(wrapped, { cache: 'no-store' });
+        const raw = await res.text();
+        return { res: res, raw: raw };
+      }
+    }
+  }
+
+  async function aiAsk(text) {
+    if (aiBusy) return;
+    const question = String(text || '').trim().slice(0, 1200);
+    if (!question) return;
+
+    if (aiCooldownUntil > Date.now()) {
+      const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
+      aiMessages.push({
+        role: 'error',
+        content: 'The free AI is cooling down. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then ask again.'
+      });
+      aiRender();
+      updateAiCooldown();
+      return;
+    }
+
+    aiBusy = true;
+    aiSend.disabled = true;
+    aiSend.textContent = '\u2026';
+    aiMessages.push({ role: 'user', content: question });
+    aiRender();
+    aiInput.value = '';
+    aiInput.style.height = 'auto';
+
+    const ctx = aiTabContext();
+    const system = 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
+      'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
+      'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
+      'If page text is provided, use it when useful and say when you are unsure. ' +
+      'Do not ask for personal details.' +
+      (ctx.text
+        ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\nVisible page text (may be cut off):\n' + ctx.text
+        : (ctx.url ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\n(No readable page text is available for this tab.)' : ''));
+
+    const apiMessages = [{ role: 'system', content: system.slice(0, 4500) }];
+    aiMessages
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .slice(-6)
+      .forEach((m) => apiMessages.push({ role: m.role, content: m.content.slice(0, 1100) }));
+
+    try {
+      const result = await aiRequest(apiMessages);
+      const res = result.res;
+      const answer = String(result.raw || '').replace(/\r/g, '').trim();
+      const lower = answer.toLowerCase();
+      const isLimit = res.status === 402 || res.status === 429 || lower.indexOf('free limit reached') !== -1;
+      const isRejected = res.status === 400 || lower.indexOf('this prompt can\u2019t be used') !== -1 || lower.indexOf("this prompt can't be used") !== -1;
+
+      if (isLimit) {
+        let wait = AI_COOLDOWN;
+        const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+        if (retry && /^\d+$/.test(retry.trim())) {
+          wait = Math.min(180, Math.max(5, parseInt(retry.trim(), 10)));
+        }
+        aiMessages.push({ role: 'error', content: 'The free AI is cooling down. Wait ' + wait + ' seconds, then ask again.' });
+        aiRender();
+        startAiCooldown(wait);
+      } else if (isRejected) {
+        aiMessages.push({ role: 'error', content: 'The AI didn\u2019t like that prompt. Try rephrasing it simply.' });
+        aiRender();
+      } else if (!res.ok) {
+        const reason = answer.replace(/\s+/g, ' ').slice(0, 160) || ('HTTP ' + res.status);
+        aiMessages.push({ role: 'error', content: 'AI error: ' + reason });
+        aiRender();
+      } else if (!answer) {
+        aiMessages.push({ role: 'error', content: 'The AI sent an empty reply. Try again.' });
+        aiRender();
+      } else {
+        aiMessages.push({ role: 'assistant', content: answer.slice(0, 4000) });
+        aiRender();
+        startAiCooldown(AI_COOLDOWN);
+      }
+    } catch (err) {
+      aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
+      aiRender();
+    } finally {
+      aiBusy = false;
+      aiSend.textContent = 'Ask';
+      aiSend.disabled = aiCooldownUntil > Date.now();
+    }
+  }
+
+  aiBtn.addEventListener('click', () => aiSetOpen(!aiOpen));
+  aiClose.addEventListener('click', () => aiSetOpen(false));
+  aiClear.addEventListener('click', () => {
+    aiMessages = [];
+    aiRender();
+    updateAiContext();
+    try { aiInput.focus(); } catch (e) {}
+  });
+  aiForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    aiAsk(aiInput.value);
+  });
+  aiInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      aiAsk(aiInput.value);
+    }
+  });
+  aiInput.addEventListener('input', () => {
+    aiInput.style.height = 'auto';
+    aiInput.style.height = Math.min(110, aiInput.scrollHeight) + 'px';
+  });
+  document.querySelectorAll('.ai-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
+    });
+  });
+
+  aiRender();
 
   cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
   cookieDecline.addEventListener('click', () => saveCookieChoice('declined'));
