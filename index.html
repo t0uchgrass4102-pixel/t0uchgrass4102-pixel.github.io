@@ -760,6 +760,7 @@
     box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
   }
   .review-btn:active { transform: scale(.97); }
+  body.on-start .review-btn { display: none; }
   .review {
     position: fixed;
     right: 12px;
@@ -962,6 +963,30 @@
     color: #6b7a93;
     font-size: .68rem;
     line-height: 1.4;
+  }
+  .access-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .access-input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 38px;
+    margin-top: 8px;
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    font: inherit;
+    font-size: .8rem;
+    outline: none;
+  }
+  .access-input:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
   }
   .update {
     position: fixed;
@@ -1184,6 +1209,7 @@
           <button class="explore-btn" type="button" data-q="game cheats">Cheats</button>
           <button class="explore-btn" type="button" data-q="free movies">Movies</button>
           <button class="explore-btn" id="exploreEffects" type="button">Effects</button>
+          <button class="explore-btn" id="exploreReviews" type="button">Reviews</button>
         </div>
         <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
       </div>
@@ -1263,6 +1289,29 @@
     </div>
   </section>
 
+  <div class="settings" id="accessPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Xies Access">
+      <header class="settings-head">
+        <div><h2>Xies Access</h2><span class="settings-sub">One Xies account · separate login for each site</span></div>
+        <button class="ai-icon" id="accessClose" type="button" aria-label="Close Xies Access">×</button>
+      </header>
+      <div class="settings-body">
+        <span class="setting-desc">Website</span>
+        <input class="access-input" id="accessSite" placeholder="Website" autocomplete="off" autocapitalize="off">
+        <div class="access-row">
+          <input class="access-input" id="accessUser" placeholder="Username or email" autocomplete="off" autocapitalize="off">
+          <input class="access-input" id="accessPass" type="password" placeholder="Password or note" autocomplete="off">
+        </div>
+        <div class="review-actions">
+          <button class="ai-send" id="accessSave" type="button">Save account</button>
+          <button class="ai-icon" id="accessClear" type="button" aria-label="Clear Xies Access accounts">↺</button>
+        </div>
+        <div class="review-list" id="accessList"></div>
+        <p class="review-note">Saved on this device only. Each website has its own login; use Guest where you don't sign in.</p>
+      </div>
+    </div>
+  </div>
+
   <section class="bgpanel" id="bgPanel" aria-hidden="true">
     <div class="bg-card" role="dialog" aria-modal="true" aria-label="Background">
       <header class="settings-head">
@@ -1333,6 +1382,13 @@
             <span class="setting-desc">No account needed. Tabs and history stay in this session.</span>
           </div>
           <span class="settings-badge">On</span>
+        </div>
+        <div class="setting-row">
+          <div>
+            <strong>Xies Access</strong>
+            <span class="setting-desc">One Xies account; each website keeps its own separate login.</span>
+          </div>
+          <button class="settings-btn" id="accessBtn" type="button">Open</button>
         </div>
         <div class="setting-row">
           <div>
@@ -1429,6 +1485,10 @@
     'iframe[src*="amazon-adsystem.com"],iframe[src*="adnxs.com"],' +
     'iframe[id^="google_ads_iframe"]{display:none!important}';
 
+  const GUEST_CSS = '[class*="signin-modal"],[class*="sign-in-modal"],' +
+    '[class*="login-modal"],[class*="signup-modal"],[class*="auth-modal"],' +
+    '[role="dialog"][aria-label*="sign in" i],[role="dialog"][aria-label*="log in" i]{display:none!important}';
+
   const ICON_PROXY = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' +
     '<rect width="64" height="64" rx="14" fill="#2563eb"/>' +
@@ -1522,6 +1582,15 @@
   const bgSwatches = document.getElementById('bgSwatches');
   const bgFile = document.getElementById('bgFile');
   const bgNote = document.getElementById('bgNote');
+  const accessBtn = document.getElementById('accessBtn');
+  const accessPanel = document.getElementById('accessPanel');
+  const accessClose = document.getElementById('accessClose');
+  const accessSite = document.getElementById('accessSite');
+  const accessUser = document.getElementById('accessUser');
+  const accessPass = document.getElementById('accessPass');
+  const accessSave = document.getElementById('accessSave');
+  const accessClear = document.getElementById('accessClear');
+  const accessList = document.getElementById('accessList');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
 
@@ -1561,6 +1630,14 @@
   let reviewType = '';
   let pendingUpdate = '';
   let bgOpen = false;
+  let accessOpen = false;
+  let accessAccounts = [];
+  try {
+    accessAccounts = JSON.parse(storageGet('xies_access') || '[]');
+    if (!Array.isArray(accessAccounts)) accessAccounts = [];
+  } catch (e) {
+    accessAccounts = [];
+  }
   let reviews = [];
   try {
     reviews = JSON.parse(storageGet('xies_reviews') || '[]');
@@ -2046,12 +2123,9 @@
         '})();<\/script>';
     }
     if (blockPopups) {
+      out += '<style>' + GUEST_CSS + '</style>';
       out += '<script>(function(){' +
-        'var t=0;' +
-        'document.addEventListener("pointerdown",function(){t=Date.now()},true);' +
-        'document.addEventListener("keydown",function(){t=Date.now()},true);' +
         'try{var ow=window.open;window.open=function(){' +
-        'try{if(Date.now()-t<800){t=0;return ow.apply(window,arguments)}}catch(e){}' +
         'try{parent.postMessage({source:"xies",type:"popup"},"*")}catch(e){}' +
         'return null}}catch(e){}' +
         '})();<\/script>';
@@ -2215,6 +2289,7 @@
     directBtn.disabled = !(tab && currentUrl(tab));
     progressEl.classList.toggle('on', !!(tab && tab.loading));
     if (tab) startEl.classList.toggle('active', url === '');
+    document.body.classList.toggle('on-start', !tab || url === '');
     if (aiOpen) updateAiContext();
   }
 
@@ -2429,6 +2504,10 @@
     btn.addEventListener('click', () => {
       if (btn.id === 'exploreEffects') {
         openBGPanel(true);
+        return;
+      }
+      if (btn.id === 'exploreReviews') {
+        openReview(true);
         return;
       }
       const tab = activeTab();
@@ -3543,6 +3622,76 @@
     if (e.key === 'Escape' && bgOpen) {
       e.preventDefault();
       openBGPanel(false);
+    }
+  });
+
+  function openAccess(open) {
+    accessOpen = open;
+    accessPanel.classList.toggle('show', open);
+    accessPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      if (settingsOpen) openSettings(false);
+      if (bgOpen) openBGPanel(false);
+      if (aiOpen) aiSetOpen(false);
+      if (reviewOpen) openReview(false);
+      const tab = activeTab();
+      accessSite.value = tab && currentUrl(tab) ? (tab.url || tab.title || currentUrl(tab)) : 'Xies';
+      renderAccess();
+    }
+  }
+
+  function renderAccess() {
+    accessList.textContent = '';
+    if (!accessAccounts.length) {
+      const empty = document.createElement('div');
+      empty.className = 'review-item';
+      empty.textContent = 'No Xies Access accounts saved yet. Each website gets its own separate login.';
+      accessList.appendChild(empty);
+      return;
+    }
+    accessAccounts.slice(0, 12).forEach((r) => {
+      const item = document.createElement('div');
+      item.className = 'review-item';
+      const strong = document.createElement('strong');
+      strong.textContent = (r.site || 'Website').slice(0, 60);
+      const body = document.createElement('div');
+      body.textContent = (r.user || 'Guest') + (r.pass ? ' · password saved' : ' · no password');
+      item.appendChild(strong);
+      item.appendChild(body);
+      accessList.appendChild(item);
+    });
+  }
+
+  function saveAccess() {
+    const site = accessSite.value.trim().slice(0, 100);
+    const user = accessUser.value.trim().slice(0, 100);
+    const pass = accessPass.value.slice(0, 120);
+    if (!site) { accessSite.focus(); return; }
+    accessAccounts.unshift({ site: site, user: user || 'Guest', pass: pass, at: Date.now() });
+    if (accessAccounts.length > 30) accessAccounts = accessAccounts.slice(0, 30);
+    storageSet('xies_access', JSON.stringify(accessAccounts));
+    accessUser.value = '';
+    accessPass.value = '';
+    accessSave.textContent = 'Saved';
+    setTimeout(() => { accessSave.textContent = 'Save account'; }, 1200);
+    renderAccess();
+  }
+
+  accessBtn.addEventListener('click', () => openAccess(true));
+  accessClose.addEventListener('click', () => openAccess(false));
+  accessPanel.addEventListener('click', (e) => {
+    if (e.target === accessPanel) openAccess(false);
+  });
+  accessSave.addEventListener('click', saveAccess);
+  accessClear.addEventListener('click', () => {
+    accessAccounts = [];
+    storageSet('xies_access', '[]');
+    renderAccess();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && accessOpen) {
+      e.preventDefault();
+      openAccess(false);
     }
   });
 
