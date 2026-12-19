@@ -1429,7 +1429,7 @@
         <button class="ai-chip" type="button" data-game="https://www.scottgames.com/">FNAF</button>
         <button class="ai-chip" type="button" data-game="https://www.newgrounds.com/portal/view/770371">FNF</button>
         <button class="ai-chip" type="button" data-game="https://www.fortnite.com/">Fortnite</button>
-        <button class="ai-chip" type="button" data-game="https://www.minecraft.net/">Minecraft</button>
+        <button class="ai-chip" id="playBlockWorld" type="button">Minecraft · local</button>
         <p class="setting-desc" style="margin-top:10px">Games open inside Xies and may need the ↗ direct button when a site refuses the proxy.</p>
       </div>
     </div>
@@ -1777,6 +1777,7 @@
   const moviesClose = document.getElementById('moviesClose');
   const gamesPanel = document.getElementById('gamesPanel');
   const gamesClose = document.getElementById('gamesClose');
+  const playBlockWorld = document.getElementById('playBlockWorld');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
 
@@ -4174,7 +4175,8 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v23', n: 'YouTube player now has a Bypass age gate button that switches the in-Xies player to a Piped copy.' },
+    { v: 'v24', n: 'Local Minecraft-style Block World added to Xies Games: unlimited blocks, mobs, save and new world.' },
+    { v: 'v23', n: 'YouTube player has a Bypass age gate button that switches the in-Xies player to a Piped copy.' },
     { v: 'v22', n: 'YouTube tile opens an in-Xies search page with many video results instead of one sample video.' },
     { v: 'v21', n: 'YouTube plays inside Xies; its top bar is shielded so tapping never sends you out to YouTube.' },
     { v: 'v20', n: 'Fortnite, Roblox, Scott Games, Minecraft and Newgrounds show a clean in-Xies search page instead of a black screen.' },
@@ -4231,6 +4233,25 @@
   });
   gamesPanel.addEventListener('click', (e) => {
     if (e.target === gamesPanel) gamesClose.click();
+  });
+  playBlockWorld.addEventListener('click', () => {
+    gamesPanel.classList.remove('show');
+    gamesPanel.setAttribute('aria-hidden', 'true');
+    startEl.classList.remove('active');
+    const tab = activeTab();
+    if (!tab) return;
+    const gameUrl = new URL('games/minecraft.html', window.location.href).href;
+    tab.loadSeq++;
+    tab.loading = false;
+    tab.title = 'Block World';
+    tab.rawHtml = null;
+    tab.pageUrl = gameUrl;
+    tab.history = [gameUrl];
+    tab.index = 0;
+    loadEmbed(tab, gameUrl);
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
   });
   document.querySelectorAll('[data-game]').forEach((btn) => {
     btn.addEventListener('click', () => {
