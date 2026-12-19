@@ -1340,6 +1340,16 @@
   .api-key-row .k-main { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px; }
   .api-key-row .k-main strong { color: #e6eaf2; font-size: .8rem; }
   .api-key-row .k-main span { color: #7c8aa5; font-size: .68rem; word-break: break-word; }
+  /* FBI developer animation + Xies site check */
+  .fbi-anim { position: fixed; inset: 0; z-index: 140; pointer-events: none; overflow: hidden; background: #05080f; }
+  .fbi-shard { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, #17305e, #05080f 70%); will-change: transform; }
+  .fbi-anim.out .fbi-shard { animation: fbiSplit 3.2s cubic-bezier(.3, .7, .3, 1) forwards; }
+  @keyframes fbiSplit { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 30% { transform: translate(var(--tx), var(--ty)) rotate(var(--tr)); } 58% { transform: translate(calc(var(--tx) * .65), calc(var(--ty) * .65)) rotate(calc(var(--tr) * .65)); opacity: 1; } 78% { transform: translate(0, 0) rotate(0); opacity: 1; } 100% { transform: translate(0, 0) rotate(0); opacity: 0; } }
+  .fbi-badge { position: absolute; left: 50%; top: 50%; z-index: 3; transform: translate(-50%, -50%); padding: 14px 22px; border: 2px solid #f5c542; border-radius: 14px; background: rgba(5, 8, 15, .86); color: #f5c542; font-size: clamp(1rem, 4vw, 1.6rem); font-weight: 800; letter-spacing: .18em; text-align: center; animation: fbiBadge 3.2s ease forwards; }
+  .fbi-badge small { display: block; margin-top: 4px; color: #cbd5e1; font-size: .42em; letter-spacing: .12em; font-weight: 700; }
+  .fbi-slash { position: absolute; left: -20%; top: 50%; z-index: 2; width: 140%; height: 4px; background: linear-gradient(90deg, transparent, #fff, #f5c542, transparent); box-shadow: 0 0 20px #f5c542; animation: fbiSlash .55s ease-out forwards; }
+  @keyframes fbiSlash { 0% { transform: rotate(-16deg) translateX(-110%); opacity: 0; } 30% { opacity: 1; } 100% { transform: rotate(-16deg) translateX(110%); opacity: 0; } }
+  @keyframes fbiBadge { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.7); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); } }
 </style>
 </head>
 <body>
@@ -1785,6 +1795,11 @@
           <button class="ai-icon" id="fixCopy" type="button" title="Copy my fixes" aria-label="Copy my fixes">⧉</button>
         </div>
         <div class="review-list" id="fixList"></div>
+        <div class="rc-row" style="margin-top:10px">
+          <button class="settings-btn" id="fixCheckSites" type="button">Check all Xies sites</button>
+          <button class="settings-btn" id="fixAskAi" type="button">Ask AI to fix it</button>
+        </div>
+        <div class="review-list" id="fixSites"></div>
         <p class="review-note" id="fixNote">Saved on this device only. People can only fix the website here — no other changes, and school-safe words only.</p>
       </div>
     </div>
@@ -1870,6 +1885,7 @@
         <div class="rc-row" style="margin-top:10px">
           <button class="settings-btn" id="devPersonAdd" type="button">Add person</button>
           <button class="settings-btn" id="devLock" type="button">Lock Developer tools</button>
+          <button class="settings-btn" id="devFbiDownload" type="button">Download FBI animation</button>
         </div>
         <div id="devPeople"></div>
         <p class="review-note" style="margin-top:12px">Accounts that accepted cookies (Developer = owner or dev account, Normal = regular account):</p>
@@ -1974,6 +1990,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=30"></script>
+<script src="/ai/app.js?v=31"></script>
 </body>
 </html>

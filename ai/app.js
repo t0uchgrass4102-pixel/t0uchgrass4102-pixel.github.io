@@ -239,6 +239,10 @@
   const fixCache = document.getElementById('fixCache');
   const fixServerOff = document.getElementById('fixServerOff');
   const fixResetSearch = document.getElementById('fixResetSearch');
+  const fixCheckSites = document.getElementById('fixCheckSites');
+  const fixAskAi = document.getElementById('fixAskAi');
+  const fixSites = document.getElementById('fixSites');
+  const devFbiDownload = document.getElementById('devFbiDownload');
   const serverUrl = document.getElementById('serverUrl');
   const serverSave = document.getElementById('serverSave');
   const serverNote = document.getElementById('serverNote');
@@ -1823,6 +1827,167 @@
     });
   }
 
+  // Xies sites: last recheck on 2026-12-19 from the owner's phone network through proxy.cors.dev.
+  // ok = loaded through the relay; fail = did not load; unknown = not checked yet.
+  const XIES_SITES = [
+    ['Wikipedia', 'https://en.wikipedia.org/wiki/Main_Page', 'ok'],
+    ['Bing', 'https://www.bing.com/', 'ok'],
+    ['Hacker News', 'https://news.ycombinator.com/', 'ok'],
+    ['W3Schools', 'https://www.w3schools.com/', 'ok'],
+    ['MDN', 'https://developer.mozilla.org/', 'ok'],
+    ['YouTube', 'https://www.youtube.com/', 'ok'],
+    ['TikTok', 'https://www.tiktok.com/', 'ok'],
+    ['Kick', 'https://kick.com/', 'ok'],
+    ['Twitch', 'https://www.twitch.tv/', 'ok'],
+    ['Roblox', 'https://www.roblox.com/', 'ok'],
+    ['FNAF', 'https://www.scottgames.com/', 'ok'],
+    ['FNF', 'https://www.newgrounds.com/portal/view/770371', 'fail'],
+    ['Fortnite', 'https://www.fortnite.com/', 'ok'],
+    ['Minecraft', 'https://www.minecraft.net/', 'fail'],
+    ['Example', 'https://example.com/', 'ok'],
+    ['Poki', 'https://poki.com/', 'ok'],
+    ['CrazyGames', 'https://www.crazygames.com/', 'ok'],
+    ['Coolmath Games', 'https://www.coolmathgames.com/', 'ok'],
+    ['Blooket', 'https://www.blooket.com/', 'ok'],
+    ['Gimkit', 'https://www.gimkit.com/', 'ok'],
+    ['Kahoot', 'https://kahoot.it/', 'ok'],
+    ['Friv', 'https://www.friv.com/', 'unknown'],
+    ['Y8', 'https://www.y8.com/', 'unknown'],
+    ['Miniclip', 'https://www.miniclip.com/', 'unknown'],
+    ['Silvergames', 'https://www.silvergames.com/', 'unknown'],
+    ['Chess.com', 'https://www.chess.com/', 'unknown'],
+    ['Krunker', 'https://krunker.io/', 'unknown'],
+    ['1v1.LOL', 'https://1v1.lol/', 'unknown'],
+    ['Shell Shockers', 'https://shellshock.io/', 'unknown'],
+    ['Slither.io', 'https://slither.io/', 'unknown'],
+    ['Agar.io', 'https://agar.io/', 'unknown']
+  ];
+  let siteStatus = {};
+  try { siteStatus = JSON.parse(storageGet('xies_site_status') || '{}'); } catch (e) { siteStatus = {}; }
+  if (!siteStatus || typeof siteStatus !== 'object') siteStatus = {};
+
+  function siteState(name, base) {
+    const rec = siteStatus[name];
+    return rec && rec.state ? rec.state : base;
+  }
+  function siteReportText() {
+    const ok = [], fail = [], unknown = [];
+    XIES_SITES.forEach((s) => {
+      const st = siteState(s[0], s[2]);
+      (st === 'ok' ? ok : st === 'fail' ? fail : unknown).push(s[0]);
+    });
+    const checked = Object.keys(siteStatus).length;
+    return 'The owner reports that none of the Xies sites load for them right now. ' +
+      (checked
+        ? 'Live check from this device: loaded through relay: ' + (ok.join(', ') || 'none') + '; failed: ' + (fail.join(', ') || 'none') + '.'
+        : 'Last recheck from the owner\'s phone network (2026-12-19): loaded through relay: ' + (ok.join(', ') || 'none') + '; failed: ' + (fail.join(', ') || 'none') + '; not checked: ' + (unknown.join(', ') || 'none') + '.') +
+      ' To fix Xies websites: use Fix Xies, turn on the free Xies Server in Settings (school networks can block free relays), reload Xies, clear the page cache, and try the sites again.';
+  }
+  function xiesFixContext() {
+    return '\n\nXies websites for fixing: ' + siteReportText();
+  }
+  function renderSiteCheck() {
+    if (!fixSites) return;
+    fixSites.textContent = '';
+    XIES_SITES.forEach((s) => {
+      const st = siteState(s[0], s[2]);
+      const item = document.createElement('div');
+      item.className = 'review-item' + (st === 'ok' ? ' good' : st === 'fail' ? ' bad' : '');
+      const strong = document.createElement('strong');
+      strong.textContent = s[0] + ' \u00b7 ' + (st === 'ok' ? 'loaded through relay' : st === 'fail' ? 'failed' : 'not checked yet');
+      const body = document.createElement('div');
+      body.textContent = s[1];
+      item.appendChild(strong);
+      item.appendChild(body);
+      fixSites.appendChild(item);
+    });
+  }
+  async function checkXiesSites() {
+    if (fixNote) fixNote.textContent = 'Checking all Xies sites through the free relays\u2026';
+    const results = [];
+    for (let i = 0; i < XIES_SITES.length; i += 6) {
+      const batch = XIES_SITES.slice(i, i + 6);
+      const got = await Promise.all(batch.map(async (s) => {
+        try {
+          const html = await fetchViaProxy(s[1]);
+          return { name: s[0], state: html && html.length >= 20 ? 'ok' : 'fail', at: Date.now() };
+        } catch (e) {
+          return { name: s[0], state: 'fail', at: Date.now() };
+        }
+      }));
+      got.forEach((r) => results.push(r));
+    }
+    siteStatus = {};
+    results.forEach((r) => { siteStatus[r.name] = { state: r.state, at: r.at }; });
+    storageSet('xies_site_status', JSON.stringify(siteStatus));
+    renderSiteCheck();
+    const okCount = results.filter((r) => r.state === 'ok').length;
+    if (fixNote) fixNote.textContent = 'Site check finished: ' + okCount + ' loaded, ' + (results.length - okCount) + ' failed on this device. Tap Ask AI to fix it.';
+  }
+  function rcPlayFbiAnim() {
+    const old = document.querySelector('.fbi-anim');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'fbi-anim out';
+    wrap.setAttribute('aria-hidden', 'true');
+    const total = 12;
+    for (let i = 0; i < total; i++) {
+      const shard = document.createElement('div');
+      shard.className = 'fbi-shard';
+      const a = i * 100 / total;
+      const b = (i + 1) * 100 / total;
+      shard.style.clipPath = 'polygon(' + (a - 4) + '% 0%, ' + (b + 4) + '% 0%, ' + (b - 4) + '% 100%, ' + (a + 4) + '% 100%)';
+      const side = i < total / 2 ? -1 : 1;
+      shard.style.setProperty('--tx', (side * (18 + Math.random() * 22)).toFixed(1) + 'vw');
+      shard.style.setProperty('--ty', ((Math.random() * 2 - 1) * 26).toFixed(1) + 'vh');
+      shard.style.setProperty('--tr', (side * (8 + Math.random() * 16)).toFixed(1) + 'deg');
+      shard.style.animationDelay = (i * 0.03).toFixed(2) + 's';
+      wrap.appendChild(shard);
+    }
+    const slash = document.createElement('div');
+    slash.className = 'fbi-slash';
+    wrap.appendChild(slash);
+    const badge = document.createElement('div');
+    badge.className = 'fbi-badge';
+    badge.textContent = 'FBI';
+    const small = document.createElement('small');
+    small.textContent = 'XIES DEVELOPER ACCESS';
+    badge.appendChild(small);
+    wrap.appendChild(badge);
+    document.body.appendChild(wrap);
+    setTimeout(() => { if (wrap.parentNode) wrap.remove(); }, 3600);
+  }
+  function rcDownloadFbiAnim() {
+    const shards = [];
+    for (let i = 0; i < 12; i++) {
+      const a = i * 100 / 12, b = (i + 1) * 100 / 12;
+      const side = i < 6 ? -1 : 1;
+      const dx = side * (18 + (i % 6) * 4), dy = ((i % 2) ? 1 : -1) * (10 + (i % 5) * 4);
+      shards.push('<div class="shard" style="clip-path:polygon(' + (a - 4).toFixed(1) + '% 0%,' + (b + 4).toFixed(1) + '% 0%,' + (b - 4).toFixed(1) + '% 100%,' + (a + 4).toFixed(1) + '% 100%);--tx:' + dx + 'vw;--ty:' + dy + 'vh;--tr:' + (side * (8 + i)) + 'deg;animation-delay:' + (i * 0.03).toFixed(2) + 's"></div>');
+    }
+    const css = '@keyframes split{0%{transform:translate(0,0) rotate(0);opacity:1}30%{transform:translate(var(--tx),var(--ty)) rotate(var(--tr))}60%{transform:translate(calc(var(--tx)*.6),calc(var(--ty)*.6)) rotate(calc(var(--tr)*.6));opacity:1}80%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(0,0) rotate(0);opacity:0}}*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#05080f}.wrap{position:fixed;inset:0;overflow:hidden;background:#05080f}.shard{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#17305e,#05080f 70%);animation:split 3.2s cubic-bezier(.3,.7,.3,1) infinite}.badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;border:2px solid #f5c542;border-radius:14px;background:rgba(5,8,15,.86);color:#f5c542;font:800 clamp(1rem,4vw,1.6rem) Arial,sans-serif;letter-spacing:.18em;text-align:center;animation:badge 3.2s ease infinite}.badge small{display:block;margin-top:4px;color:#cbd5e1;font-size:.42em;letter-spacing:.12em}.slash{position:absolute;left:-20%;top:50%;width:140%;height:4px;background:linear-gradient(90deg,transparent,#fff,#f5c542,transparent);box-shadow:0 0 20px #f5c542;animation:slash .55s ease-out infinite}@keyframes slash{0%{transform:rotate(-16deg) translateX(-110%);opacity:0}30%{opacity:1}100%{transform:rotate(-16deg) translateX(110%);opacity:0}}@keyframes badge{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}15%{opacity:1;transform:translate(-50%,-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.9)}}';
+    const html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Xies FBI animation</title><style>' + css + '</style></head><body><div class="wrap">' + shards.join('') + '<div class="slash"></div><div class="badge">FBI<small>XIES DEVELOPER ACCESS</small></div></div></body></html>';
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'xies-fbi-animation.html';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => { URL.revokeObjectURL(url); }, 5000);
+  }
+
+  if (fixCheckSites) fixCheckSites.addEventListener('click', checkXiesSites);
+  if (fixAskAi) fixAskAi.addEventListener('click', () => {
+    const prompt = 'Fix the Xies websites for me. ' + siteReportText() + ' Tell me exactly what to do, step by step.';
+    openFix(false);
+    setAiMode(false);
+    aiSetOpen(true);
+    aiAsk(prompt);
+  });
+  if (devFbiDownload) devFbiDownload.addEventListener('click', rcDownloadFbiAnim);
+
   function openFix(open) {
     fixOpen = !!open;
     if (!fixPanel) return;
@@ -1836,6 +2001,7 @@
       if (accessOpen) openAccess(false);
       if (aiOpen) aiSetOpen(false);
       renderFixes();
+      renderSiteCheck();
     }
   }
 
@@ -2444,7 +2610,7 @@
         'If the user asks about anything else, politely say you only fix the Xies website. Keep every answer school-safe: no bad language, no violence, no adult topics, no personal details. ' +
         'Give short numbered steps that a learner can try. Mention the Fix Xies panel, Reload Xies, Clear page cache, Turn server off, or Settings when they fit. ' +
         'Never claim you changed the website yourself; only explain how to fix it.\n\nXies status: ' + xiesSelfCheck() +
-        (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '\nCurrent tab: start page')
+        (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '\nCurrent tab: start page') + xiesFixContext()
       : 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
         'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
         'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
@@ -2452,7 +2618,7 @@
         'Do not ask for personal details.' +
         (ctx.text
           ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\nVisible page text (may be cut off):\n' + ctx.text
-          : (ctx.url ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\n(No readable page text is available for this tab.)' : '')));
+          : (ctx.url ? '\n\nCurrent page: ' + ctx.title + '\nURL: ' + ctx.url + '\n(No readable page text is available for this tab.)' : ''))) + xiesFixContext();
 
     const apiMessages = [{ role: 'system', content: system.slice(0, 4500) }];
     aiMessages
@@ -3540,6 +3706,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v31', n: 'Fix Xies now checks all Xies websites and passes the report to Xies AI so it can help fix them. Joining with a developer email plays the FBI split-and-rebuild animation, which can also be downloaded from Developer tools. Owner emails still skip the code.' },
     { v: 'v30', n: 'Developer tools add a blacklist with one-time re-entry codes, daily codes give non-owner emails 1 day of access (owner emails stay unlimited), and FreeMilk AI stays on maintenance for everyone except owner emails. AI API keys in Settings can use any provider or model.' },
     { v: 'v29', n: 'FreeMilk AI is now on maintenance for everyone except the owner emails. AI API keys can be added in Settings with a big model list and a custom model ID, so any provider or model can be used.' },
     { v: 'v28', n: 'ReCloak is now built into Xies: change the displayed URL, tab name and logo, play a Looper cover clip, join with your email and a daily code (A/B/C/D access), and owner emails open hidden Developer tools.' },
@@ -4417,6 +4584,7 @@
     try { sessionStorage.setItem(RC_KEYS.dev, '1'); } catch (e) {}
     rcGrantAccess('A', 'owner', label || '', 0);
     openDevTools(true);
+    if (rcIsOwnerEmail(email)) rcPlayFbiAnim();
   }
   async function rcJoin() {
     const email = String(rcJoinEmailInput.value || '').trim().toLowerCase();
