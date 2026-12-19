@@ -1332,6 +1332,14 @@
   .rc-coderow span, .rc-personrow span { color: #93a0b8; flex: 1; min-width: 120px; }
   .rc-tiny { appearance: none; border: 1px solid #2a3650; border-radius: 999px; background: #172131; color: #bfdbfe; padding: 5px 9px; font-size: .68rem; font-weight: 650; cursor: pointer; }
   .rc-hidden { display: none !important; }
+  /* AI API keys + FreeMilk AI maintenance */
+  .ai.fm-maint .fm-chips { display: none !important; }
+  .ai.fm-maint .ai-form { opacity: .55; }
+  .api-key-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 10px; border-radius: 12px; border: 1px solid #243044; background: #172131; font-size: .76rem; color: #cbd5e1; margin-top: 8px; }
+  .api-key-row.active { border-color: #1d4ed8; background: #14213a; }
+  .api-key-row .k-main { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px; }
+  .api-key-row .k-main strong { color: #e6eaf2; font-size: .8rem; }
+  .api-key-row .k-main span { color: #7c8aa5; font-size: .68rem; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -1680,6 +1688,10 @@
           </div>
           <span class="settings-badge">On</span>
         </div>
+        <div class="setting-row">
+          <div><strong>AI API keys</strong><span class="setting-desc">Use your own API key and pick any AI model; keys stay on this device.</span></div>
+          <button class="settings-btn" id="apiKeyBtn" type="button">Open</button>
+        </div>
         <div class="setting-row" id="recloakRow">
           <div><strong>Re-cloak</strong><span class="setting-desc">Change the displayed URL, tab name and logo without changing the app.</span></div>
           <button class="settings-btn" id="recloakBtn" type="button">Open</button>
@@ -1867,6 +1879,43 @@
     </div>
   </div>
 
+  <div class="settings" id="apiKeyPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="AI API keys">
+      <header class="settings-head">
+        <div><h2>AI API keys</h2><span class="settings-sub">Add your own key and pick any model</span></div>
+        <button class="ai-icon" id="apiKeyClose" type="button" aria-label="Close AI API keys">×</button>
+      </header>
+      <div class="settings-body">
+        <p class="review-note">Keys stay on this device. When a key is active, Xies AI uses it with the model you pick; without one, the free AI is used.</p>
+        <div class="rc-field"><label for="akName">Key name</label><input id="akName" type="text" maxlength="40" placeholder="My key" autocomplete="off"></div>
+        <div class="rc-field" style="margin-top:8px"><label for="akProvider">Provider</label>
+          <select id="akProvider">
+            <option value="openai">OpenAI</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="groq">Groq</option>
+            <option value="mistral">Mistral</option>
+            <option value="deepseek">DeepSeek</option>
+            <option value="xai">xAI (Grok)</option>
+            <option value="together">Together AI</option>
+            <option value="custom">Custom (OpenAI-compatible)</option>
+          </select>
+        </div>
+        <div class="rc-field" style="margin-top:8px"><label for="akKey">API key</label><input id="akKey" type="password" placeholder="Paste your API key" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="rc-field" style="margin-top:8px"><label for="akModel">Model</label><select id="akModel"></select></div>
+        <div class="rc-field" style="margin-top:8px"><label for="akModelCustom">Custom model ID (optional — overrides the list, so any model works)</label><input id="akModelCustom" type="text" placeholder="e.g. gpt-4.1-mini or claude-sonnet-4-20250514" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="rc-field" style="margin-top:8px"><label for="akBase">Base URL (custom provider only)</label><input id="akBase" type="url" placeholder="https://api.example.com/v1" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="rc-row" style="margin-top:10px">
+          <button class="ai-send" id="akAdd" type="button">Save key</button>
+          <button class="settings-btn" id="akUseFree" type="button">Use free AI</button>
+        </div>
+        <div id="akList"></div>
+        <p class="review-note" id="akNote">No API keys saved yet.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="loopercover rc-hidden" id="looperCover" aria-hidden="true">
     <div class="loopbar">
       <div class="loopbar-row">
@@ -1916,6 +1965,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=28c"></script>
+<script src="/ai/app.js?v=29"></script>
 </body>
 </html>

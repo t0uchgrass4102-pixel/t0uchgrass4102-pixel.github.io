@@ -2158,6 +2158,11 @@
 
   function aiStatusText() {
     const p = aiPlan();
+    if (fmMode && fmOnMaintenance()) return 'FreeMilk AI \u00b7 maintenance (owners only)';
+    if (!fmMode) {
+      const k = typeof akActive === 'function' ? akActive() : null;
+      if (k) return 'Your key \u00b7 ' + (k.name || k.provider) + ' \u00b7 ' + String(k.model).slice(0, 30);
+    }
     return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
   }
 
@@ -2209,8 +2214,10 @@
   function setAiMode(fm) {
     fmMode = !!fm;
     aiPanel.classList.toggle('fm', fmMode);
+    aiPanel.classList.toggle('fm-maint', fmMode && fmOnMaintenance());
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
-    if (aiInput) aiInput.placeholder = fmMode ? 'Tell FreeMilk AI what to fix\u2026' : 'Ask about homework or this page\u2026';
+    if (aiInput) aiInput.placeholder = fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask about homework or this page\u2026';
+    if (aiSend) aiSend.disabled = (fmMode && fmOnMaintenance()) || aiBusy || aiCooldownUntil > Date.now();
     updateAiContext();
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
   }
@@ -2240,7 +2247,9 @@
     aiPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     aiBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
     aiPanel.classList.toggle('fm', fmMode);
+    aiPanel.classList.toggle('fm-maint', fmMode && fmOnMaintenance());
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
+    if (aiSend) aiSend.disabled = (fmMode && fmOnMaintenance()) || aiBusy || aiCooldownUntil > Date.now();
     if (open) {
       if (fixOpen) openFix(false);
       syncAiTuning();
@@ -2259,13 +2268,19 @@
       const welcome = document.createElement('div');
       welcome.className = 'ai-welcome';
       const strong = document.createElement('strong');
-      strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Xies AI.';
-      welcome.appendChild(strong);
-      welcome.appendChild(document.createTextNode(
-        fmMode
-          ? 'I only fix the Xies website: search, YouTube, games, movies, soundboard, settings and speed. Everything stays school-safe, with no bad stuff. Pick a fix above or tell me what is broken.'
-          : 'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free helper, so I can be a little slow or busy sometimes, and I can only read page text when the page was loaded through the proxy.'
-      ));
+      if (fmMode && fmOnMaintenance()) {
+        strong.textContent = 'FreeMilk AI is on maintenance';
+        welcome.appendChild(strong);
+        welcome.appendChild(document.createTextNode('FreeMilk AI is on maintenance right now and is only open to the owner emails. You can still use Xies AI, or add your own API key in Settings \u2192 AI API keys to use your own model.'));
+      } else {
+        strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Xies AI.';
+        welcome.appendChild(strong);
+        welcome.appendChild(document.createTextNode(
+          fmMode
+            ? 'I only fix the Xies website: search, YouTube, games, movies, soundboard, settings and speed. Everything stays school-safe, with no bad stuff. Pick a fix above or tell me what is broken.'
+            : 'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free helper, so I can be a little slow or busy sometimes, and I can only read page text when the page was loaded through the proxy.'
+        ));
+      }
       aiLog.appendChild(welcome);
     } else {
       aiMessages.forEach((m) => {
@@ -2302,6 +2317,10 @@
   }
 
   async function aiRequest(apiMessages, models, opts) {
+    if (!(opts && opts.forceFree) && !fmMode) {
+      const cfg = akActive();
+      if (cfg) return await akRequest(apiMessages, cfg, opts);
+    }
     let lastRes = null;
     let lastRaw = '';
     let lastError = null;
@@ -2394,6 +2413,12 @@
     const question = String(text || '').trim().slice(0, 1200);
     if (!question) return;
 
+    if (fmMode && fmOnMaintenance()) {
+      aiMessages.push({ role: 'error', content: 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Xies AI instead, or add your own API key in Settings \u2192 AI API keys.' });
+      aiRender();
+      return;
+    }
+
     if (aiCooldownUntil > Date.now()) {
       const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
       aiMessages.push({
@@ -2474,7 +2499,7 @@
           if (retry && /^\d+$/.test(retry.trim())) {
             wait = Math.min(60, Math.max(5, parseInt(retry.trim(), 10)));
           }
-          aiMessages.push({ role: 'error', content: 'The free AI is busy right now. Wait ' + wait + ' seconds, then ask again.' });
+          aiMessages.push({ role: 'error', content: 'The AI is busy right now. Wait ' + wait + ' seconds, then ask again.' });
           aiRender();
           startAiCooldown(wait);
         } else {
@@ -2486,6 +2511,8 @@
       const msg = err && err.message ? String(err.message) : '';
       if (msg && /long|time limit/i.test(msg)) {
         aiMessages.push({ role: 'error', content: msg + ' Try Fast, or choose a longer time limit.' });
+      } else if (msg && /provider|base URL|API key|model|HTTP \d|blocked|invalid/i.test(msg)) {
+        aiMessages.push({ role: 'error', content: 'AI error: ' + msg });
       } else {
         aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
       }
@@ -2493,7 +2520,7 @@
     } finally {
       aiBusy = false;
       aiSend.textContent = 'Ask';
-      aiSend.disabled = aiCooldownUntil > Date.now();
+      aiSend.disabled = (fmMode && fmOnMaintenance()) || aiCooldownUntil > Date.now();
       if (aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
     }
   }
@@ -2556,7 +2583,7 @@
           ]
         }
       ];
-      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b']);
+      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], { forceFree: true });
       const res = result.res;
       if (res && res.ok && result.answer) {
         aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
@@ -2643,7 +2670,7 @@
       }
     ];
     try {
-      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b']);
+      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], { forceFree: true });
       const res = result.res;
       if (res && res.ok && result.answer) {
         aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
@@ -3513,6 +3540,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v29', n: 'FreeMilk AI is now on maintenance for everyone except the owner emails. AI API keys can be added in Settings with a big model list and a custom model ID, so any provider or model can be used.' },
     { v: 'v28', n: 'ReCloak is now built into Xies: change the displayed URL, tab name and logo, play a Looper cover clip, join with your email and a daily code (A/B/C/D access), and owner emails open hidden Developer tools.' },
     { v: 'v27', n: 'AI thinking strength (Fast, Balanced, Deep) and a time limit can now be chosen in Settings and the AI panel, shown in the AI footer, and used by both Xies AI and FreeMilk AI.' },
     { v: 'v26', n: 'YouTube home and search now open inside Xies with real video results, web search opens as a clean Xies page, Archive movies play inside Xies, games can run through a free Xies Server, and Fix Xies + FreeMilk AI with its milk animation are added.' },
@@ -4522,6 +4550,304 @@
     openDevTools(false);
   }, true);
 
+  // ===== FreeMilk AI maintenance + AI API keys (any provider, any model) =====
+  function fmOnMaintenance() {
+    try {
+      const a = typeof rcGetAccess === 'function' ? rcGetAccess() : null;
+      const owner = (typeof rcIsOwnerEmail === 'function' && rcIsOwnerEmail(rcEmail())) || (a && a.source === 'owner');
+      return !owner;
+    } catch (e) {
+      return true;
+    }
+  }
+
+  const AK_PROVIDERS = {
+    openai: { label: 'OpenAI', kind: 'openai', base: 'https://api.openai.com/v1', models: [
+      'gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-5-chat-latest', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano',
+      'gpt-4o', 'gpt-4o-mini', 'o3', 'o3-mini', 'o4-mini', 'o1', 'o1-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-3.5-turbo'
+    ] },
+    anthropic: { label: 'Anthropic', kind: 'anthropic', models: [
+      'claude-opus-4-1-20250805', 'claude-opus-4-20250514', 'claude-sonnet-4-20250514', 'claude-3-7-sonnet-20250219',
+      'claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229', 'claude-3-haiku-20240307'
+    ] },
+    gemini: { label: 'Google Gemini', kind: 'gemini', models: [
+      'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite',
+      'gemini-1.5-pro', 'gemini-1.5-flash'
+    ] },
+    openrouter: { label: 'OpenRouter', kind: 'openai', base: 'https://openrouter.ai/api/v1', models: [
+      'openai/gpt-4o-mini', 'openai/gpt-4o', 'openai/gpt-4.1', 'openai/gpt-5', 'anthropic/claude-sonnet-4',
+      'anthropic/claude-3.7-sonnet', 'google/gemini-2.5-flash', 'meta-llama/llama-3.3-70b-instruct',
+      'mistralai/mistral-small-3.2-24b-instruct', 'deepseek/deepseek-chat', 'deepseek/deepseek-r1',
+      'qwen/qwen3-235b-a22b', 'x-ai/grok-3', 'x-ai/grok-3-mini'
+    ] },
+    groq: { label: 'Groq', kind: 'openai', base: 'https://api.groq.com/openai/v1', models: [
+      'llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'llama-3.1-70b-versatile', 'mixtral-8x7b-32768',
+      'gemma2-9b-it', 'deepseek-r1-distill-llama-70b', 'qwen-qwq-32b'
+    ] },
+    mistral: { label: 'Mistral', kind: 'openai', base: 'https://api.mistral.ai/v1', models: [
+      'mistral-large-latest', 'mistral-medium-latest', 'mistral-small-latest', 'ministral-8b-latest',
+      'ministral-3b-latest', 'codestral-latest', 'pixtral-large-latest', 'open-mistral-nemo'
+    ] },
+    deepseek: { label: 'DeepSeek', kind: 'openai', base: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] },
+    xai: { label: 'xAI', kind: 'openai', base: 'https://api.x.ai/v1', models: ['grok-4', 'grok-3', 'grok-3-mini', 'grok-2-latest'] },
+    together: { label: 'Together', kind: 'openai', base: 'https://api.together.xyz/v1', models: [
+      'meta-llama/Llama-3.3-70B-Instruct-Turbo', 'meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo',
+      'mistralai/Mixtral-8x7B-Instruct-v0.1', 'Qwen/Qwen2.5-72B-Instruct-Turbo', 'deepseek-ai/DeepSeek-R1', 'deepseek-ai/DeepSeek-V3'
+    ] },
+    custom: { label: 'Custom', kind: 'openai', base: '', models: ['custom-model'] }
+  };
+
+  const akPanel = rcEl('apiKeyPanel');
+  const akClose = rcEl('apiKeyClose');
+  const akBtn = rcEl('apiKeyBtn');
+  const akName = rcEl('akName');
+  const akProvider = rcEl('akProvider');
+  const akKeyInput = rcEl('akKey');
+  const akModel = rcEl('akModel');
+  const akModelCustom = rcEl('akModelCustom');
+  const akBase = rcEl('akBase');
+  const akAdd = rcEl('akAdd');
+  const akUseFree = rcEl('akUseFree');
+  const akList = rcEl('akList');
+  const akNote = rcEl('akNote');
+
+  function akRead() {
+    let list = [];
+    try { list = JSON.parse(storageGet('xies_api_keys') || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.filter((k) => k && k.key && k.provider && k.model);
+  }
+  function akSave(list) {
+    storageSet('xies_api_keys', JSON.stringify((list || []).slice(0, 20)));
+  }
+  function akActiveId() {
+    return storageGet('xies_api_active') || '';
+  }
+  function akActive() {
+    const id = akActiveId();
+    if (!id) return null;
+    return akRead().find((k) => k.id === id) || null;
+  }
+  function akMask(key) {
+    const k = String(key || '');
+    return k.length <= 10 ? '\u2022\u2022\u2022\u2022' : k.slice(0, 4) + '\u2026' + k.slice(-4);
+  }
+  function akFillModels() {
+    if (!akModel) return;
+    const key = akProvider ? akProvider.value : 'openai';
+    const prov = AK_PROVIDERS[key] || AK_PROVIDERS.custom;
+    akModel.textContent = '';
+    (prov.models || []).forEach((m) => {
+      const o = document.createElement('option');
+      o.value = m;
+      o.textContent = m;
+      akModel.appendChild(o);
+    });
+    if (akBase) akBase.disabled = key !== 'custom';
+  }
+  function akRender() {
+    if (!akList) return;
+    akList.textContent = '';
+    const list = akRead();
+    const active = akActiveId();
+    list.forEach((k) => {
+      const row = document.createElement('div');
+      row.className = 'api-key-row' + (k.id === active ? ' active' : '');
+      const main = document.createElement('div');
+      main.className = 'k-main';
+      const title = document.createElement('strong');
+      title.textContent = (k.name || 'API key') + (k.id === active ? ' \u00b7 active' : '');
+      const info = document.createElement('span');
+      info.textContent = ((AK_PROVIDERS[k.provider] || AK_PROVIDERS.custom).label) + ' \u00b7 ' + k.model + ' \u00b7 ' + akMask(k.key);
+      main.appendChild(title);
+      main.appendChild(info);
+      row.appendChild(main);
+      if (k.id !== active) {
+        const use = document.createElement('button');
+        use.type = 'button';
+        use.className = 'rc-tiny';
+        use.textContent = 'Use';
+        use.addEventListener('click', () => {
+          storageSet('xies_api_active', k.id);
+          akRender();
+          if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+        });
+        row.appendChild(use);
+      }
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'rc-tiny';
+      del.textContent = 'Remove';
+      del.addEventListener('click', () => {
+        akSave(akRead().filter((x) => x.id !== k.id));
+        if (k.id === active) storageSet('xies_api_active', '');
+        akRender();
+        if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+      });
+      row.appendChild(del);
+      akList.appendChild(row);
+    });
+    if (akNote) {
+      const activeCfg = akActive();
+      if (!list.length) akNote.textContent = 'No API keys saved yet. Free AI is used.';
+      else if (activeCfg) akNote.textContent = 'Xies AI is using ' + (activeCfg.name || 'your key') + ' with ' + activeCfg.model + '. FreeMilk AI still uses the free AI (owner emails only).';
+      else akNote.textContent = 'Saved keys: ' + list.length + '. No key is active, so Free AI is used.';
+    }
+  }
+  function akAddKey() {
+    const provider = akProvider ? akProvider.value : 'openai';
+    const prov = AK_PROVIDERS[provider] || AK_PROVIDERS.custom;
+    const key = String(akKeyInput ? akKeyInput.value : '').trim();
+    if (!key) { if (akNote) akNote.textContent = 'Paste an API key first.'; return; }
+    const model = String(akModelCustom && akModelCustom.value ? akModelCustom.value : (akModel ? akModel.value : '')).trim();
+    if (!model) { if (akNote) akNote.textContent = 'Pick a model or type a custom model ID.'; return; }
+    let base = '';
+    if (provider === 'custom') {
+      base = String(akBase ? akBase.value : '').trim().replace(/\/+$/, '');
+      if (!/^https:\/\//i.test(base)) { if (akNote) akNote.textContent = 'Custom provider needs a full https:// base URL.'; return; }
+    }
+    const list = akRead();
+    if (list.length >= 20) { if (akNote) akNote.textContent = 'You can save up to 20 keys.'; return; }
+    const cfg = {
+      id: 'k' + Date.now() + Math.floor(Math.random() * 1000),
+      name: String(akName ? akName.value : '').trim().slice(0, 40) || prov.label + ' key',
+      provider: AK_PROVIDERS[provider] ? provider : 'custom',
+      model: model.slice(0, 120),
+      key: key.slice(0, 500),
+      base: base,
+      at: Date.now()
+    };
+    list.unshift(cfg);
+    akSave(list);
+    storageSet('xies_api_active', cfg.id);
+    if (akKeyInput) akKeyInput.value = '';
+    if (akModelCustom) akModelCustom.value = '';
+    akRender();
+    if (akNote) akNote.textContent = 'Saved ' + cfg.name + ' (' + cfg.model + ') and set it as active.';
+    if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+  }
+  function openApiKeys(open) {
+    if (open) {
+      if (settingsOpen) openSettings(false);
+      if (fixOpen) openFix(false);
+      if (bgOpen) openBGPanel(false);
+      if (soundOpen) openSound(false);
+      if (reviewOpen) openReview(false);
+      if (accessOpen) openAccess(false);
+      if (aiOpen) aiSetOpen(false);
+      akFillModels();
+      akRender();
+    }
+    if (!akPanel) return;
+    akPanel.classList.toggle('show', !!open);
+    akPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+  }
+  async function akRequest(apiMessages, cfg, opts) {
+    const prov = AK_PROVIDERS[cfg.provider] || AK_PROVIDERS.custom;
+    const kind = prov.kind;
+    const timeoutMs = opts && opts.timeoutMs ? Number(opts.timeoutMs) : 30000;
+    const maxTokens = opts && opts.maxTokens ? Number(opts.maxTokens) : 700;
+    const temperature = opts && opts.temperature !== undefined && opts.temperature !== null ? Number(opts.temperature) : 0.5;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => { try { controller.abort(); } catch (e) {} }, timeoutMs) : null;
+    let url = '';
+    const headers = { 'Content-Type': 'application/json' };
+    let body = null;
+    const system = apiMessages.filter((m) => m.role === 'system').map((m) => m.content).join('\n');
+    const chat = apiMessages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.content }));
+    if (kind === 'anthropic') {
+      url = 'https://api.anthropic.com/v1/messages';
+      headers['x-api-key'] = cfg.key;
+      headers['anthropic-version'] = '2023-06-01';
+      headers['anthropic-dangerous-direct-browser-access'] = 'true';
+      body = { model: cfg.model, max_tokens: maxTokens, temperature: temperature, system: system.slice(0, 4000), messages: chat };
+    } else if (kind === 'gemini') {
+      const gm = String(cfg.model).replace(/^models\//, '');
+      url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(gm) + ':generateContent?key=' + encodeURIComponent(cfg.key);
+      const contents = chat.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content || '') }] }));
+      body = { contents: contents, generationConfig: { temperature: temperature, maxOutputTokens: maxTokens } };
+      if (system) body.systemInstruction = { parts: [{ text: system.slice(0, 4000) }] };
+    } else {
+      let base = prov.base || '';
+      if (cfg.provider === 'custom') base = String(cfg.base || '').trim().replace(/\/+$/, '');
+      if (!base) throw new Error('Missing base URL for this provider.');
+      url = base + '/chat/completions';
+      headers['Authorization'] = 'Bearer ' + cfg.key;
+      body = { model: cfg.model, messages: apiMessages.map((m) => ({ role: m.role, content: m.content })), temperature: temperature, max_tokens: maxTokens };
+      if (cfg.provider === 'openai' && /^(o\d|gpt-5)/i.test(cfg.model)) {
+        delete body.temperature;
+        delete body.max_tokens;
+        body.max_completion_tokens = maxTokens;
+      }
+    }
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(body),
+        signal: controller ? controller.signal : undefined
+      });
+    } catch (err) {
+      if (controller && controller.signal && controller.signal.aborted) {
+        throw new Error('The AI took too long to think.');
+      }
+      throw new Error('Could not reach the AI provider (' + prov.label + '). Check the API key, model and internet; some providers block browser requests.');
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    const raw = await res.text();
+    let answer = '';
+    try {
+      const data = JSON.parse(raw);
+      if (kind === 'anthropic') {
+        if (Array.isArray(data.content)) answer = data.content.map((p) => (p && p.type === 'text' ? p.text : '')).join('');
+      } else if (kind === 'gemini') {
+        const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+        if (Array.isArray(parts)) answer = parts.map((p) => (p && p.text ? p.text : '')).join('');
+      } else {
+        const choice = data && data.choices && data.choices[0] && data.choices[0].message;
+        answer = choice && (choice.content || choice.reasoning_content);
+        if (Array.isArray(answer)) answer = answer.map((p) => (p && p.text ? p.text : (typeof p === 'string' ? p : ''))).join('');
+      }
+    } catch (e) {}
+    let outRes;
+    try {
+      outRes = new Response(raw, { status: res.status, headers: res.headers });
+    } catch (e) {
+      outRes = new Response(raw, { status: res.ok ? 200 : (res.status || 500) });
+    }
+    return { res: outRes, raw: raw, answer: answer ? String(answer) : '', model: cfg.model };
+  }
+
+  if (akBtn) akBtn.addEventListener('click', () => openApiKeys(true));
+  if (akClose) akClose.addEventListener('click', () => openApiKeys(false));
+  if (akPanel) akPanel.addEventListener('click', (e) => { if (e.target === akPanel) openApiKeys(false); });
+  if (akProvider) akProvider.addEventListener('change', akFillModels);
+  if (akAdd) akAdd.addEventListener('click', akAddKey);
+  if (akUseFree) akUseFree.addEventListener('click', () => {
+    storageSet('xies_api_active', '');
+    akRender();
+    if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+    if (akNote) akNote.textContent = 'Using the free AI now. Saved keys stay listed below.';
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && akPanel && akPanel.classList.contains('show')) {
+      e.preventDefault();
+      openApiKeys(false);
+    }
+  });
+  document.addEventListener('click', (e) => {
+    if (!akPanel || !akPanel.classList.contains('show')) return;
+    const t = e.target;
+    if (t && (akPanel.contains(t) || (akBtn && akBtn.contains(t)))) return;
+    openApiKeys(false);
+  }, true);
+  function akInit() {
+    akFillModels();
+    akRender();
+  }
+
   function rcInit() {
     rcSyncCloakInputs();
     rcUpdateChrome();
@@ -4529,6 +4855,7 @@
     rcApplyAccess();
     applyDocumentChrome();
     syncChrome();
+    akInit();
   }
 
   // Boot
