@@ -1181,7 +1181,7 @@
       '</body></html>';
   }
 
-  function injectedHead(url, blockAds, blockPopups) {
+  function injectedHead(url, blockAds, blockPopups, cbOn) {
     const u = JSON.stringify(url).replace(/</g, '\\u003c');
     let out = '<base href="' + escapeHtml(url) + '">';
     if (blockAds) out += '<style>' + AD_CSS + '</style>';
@@ -1230,6 +1230,18 @@
         'return null}}catch(e){}' +
         '})();<\/script>';
     }
+    if (cbOn) {
+      out += '<style>' + cbDefenseCss() + '</style>';
+      out += '<script>(function(){' +
+        'var FILTER=/lightspeed|light-speed|linewize|linewise|goguardian|go-guardian|blocksi|securly|hapara|impero|contentkeeper|classroom-relay|classroomrelay|gaggle|lanschool/i;' +
+        'var RELAY="https://proxy.cors.dev/";' +
+        'function host(u){try{return new URL(u,document.baseURI||location.href).hostname.toLowerCase()}catch(e){return""}}' +
+        'function isF(u){return FILTER.test(host(u))}' +
+        'function cloak(u){try{var x=new URL(u,document.baseURI||location.href);if(!/^https?:$/i.test(x.protocol))return null;if(x.hostname.indexOf("cors.dev")!==-1)return null;if(x.hostname===location.hostname)return null;return RELAY+x.href}catch(e){return null}}' +
+        'try{var of=window.fetch;if(of){window.fetch=function(input,init){try{var m=init&&init.method?String(init.method).toUpperCase():"GET";var u=typeof input==="string"?input:(input&&input.url)||"";if(m==="GET"||m==="HEAD"){if(isF(u))return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}));var c=u?cloak(u):null;if(c)return of.call(this,c,init)}}catch(e){}return of.apply(this,arguments)}}}catch(e){}' +
+        'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{if(/^get$/i.test(String(m||""))){if(isF(u))u="data:application/json,%7B%7D";else{var c=cloak(u);if(c)u=c}}}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
+        '})();<\/script>';
+    }
     return out;
   }
 
@@ -1244,7 +1256,7 @@
       html = html.replace(/<link\b[^>]*\bhref\s*=\s*(["'])([^"']*)\1[^>]*>/gi, (m, q, href) => isBlockedUrl(href, url) ? '' : m);
       html = html.replace(/<img\b[^>]*\bsrc\s*=\s*(["'])([^"']*)\1[^>]*>/gi, (m, q, src) => isBlockedUrl(src, url) ? '' : m);
     }
-    const inject = injectedHead(url, blockAds, blockPopups);
+    const inject = injectedHead(url, blockAds, blockPopups, typeof cbModeOn === 'function' && cbModeOn());
     if (/<head\b[^>]*>/i.test(html)) {
       return html.replace(/<head\b[^>]*>/i, (m) => m + inject);
     }
@@ -1353,16 +1365,18 @@
   }
 
   async function fetchViaProxy(url) {
+    const cached = fastCache.get(url);
+    if (cached && Date.now() - cached.t < 300000) return cached.html;
     const builders = PROXIES.slice();
     const srv = serverBase();
-    if (srv) builders.unshift((u) => srv + '/fetch?url=' + encodeURIComponent(u));
+    if (srv) builders.unshift((u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
     const racers = builders.map((build) => {
       const ctrl = new AbortController();
       const p = new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           ctrl.abort();
           reject(new Error('Relay timed out'));
-        }, 6500);
+        }, cbModeOn() ? 4000 : 5500);
         fetch(build(url), { signal: ctrl.signal, cache: 'no-store' })
           .then((res) => {
             if (!res.ok) throw new Error('Relay returned HTTP ' + res.status);
@@ -1392,6 +1406,8 @@
         try { r.ctrl.abort(); } catch (e) {}
       }
     });
+    fastCache.set(url, { html: winner.text, t: Date.now() });
+    if (fastCache.size > 40) fastCache.delete(fastCache.keys().next().value);
     return winner.text;
   }
 
@@ -2362,7 +2378,7 @@
   }
 
   function aiMaintOn() {
-    return storageGet('xies_ai_maintenance') === '1';
+    return storageGet('xies_ai_maintenance') !== '0';
   }
   function aiMaintBlocked() {
     return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
@@ -3712,6 +3728,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v36', n: 'Chromebook mode is added in Settings: it hides Lightspeed, GoGuardian, Blocksi, Linewize, Securly, Hapara and other blocker pop-ups, cloaks app API requests as relay requests, and loads pages faster with a shorter wait and page caching. The AI is back on maintenance.' },
     { v: 'v35', n: 'The AI is out of maintenance and available again. AI API keys now list more models for OpenAI, Anthropic, Gemini and OpenRouter.' },
     { v: 'v34', n: 'Xies now registers a service worker that keeps its own page and script cached, so if the school Wi-Fi drops or GitHub Pages does not answer, Xies still opens instead of the Chrome offline dinosaur. Reconnect Wi-Fi to load sites again.' },
     { v: 'v33', n: 'Pressing YouTube, TikTok, Twitch, Kick, Roblox, Fortnite, Minecraft, FNAF, FNF and the other app tiles now opens the real website through Xies instead of a custom search or hub page. Games load their real page too, and the AI stays on maintenance.' },
@@ -5260,6 +5277,69 @@
     syncChrome();
     akInit();
   }
+
+  // ===== Chromebook mode: defenses + fast loading =====
+  var setCbMode = document.getElementById('setCbMode');
+  var fastCache = new Map();
+  function cbModeOn() {
+    try { return storageGet('xies_cb_mode') === '1'; } catch (e) { return false; }
+  }
+  function cbModeB64(s) {
+    try {
+      return btoa(unescape(encodeURIComponent(String(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (e) { return ''; }
+  }
+  function cbDefenseCss() {
+    const words = ['lightspeed', 'light-speed', 'linewize', 'linewise', 'goguardian', 'go-guardian', 'blocksi',
+      'securly', 'hapara', 'impero', 'contentkeeper', 'classroom-relay', 'classroomrelay', 'gaggle', 'lanschool', 'netop', 'dyknow'];
+    let css = '';
+    words.forEach((w) => {
+      css += '[id*="' + w + '" i],[class*="' + w + '" i],iframe[src*="' + w + '" i]{display:none!important}';
+    });
+    return css;
+  }
+  function cbPlayAnim() {
+    try {
+      const old = document.querySelector('.cb-anim');
+      if (old) old.remove();
+      const el = document.createElement('div');
+      el.className = 'cb-anim';
+      const label = document.createElement('div');
+      label.className = 'cb-label';
+      label.textContent = 'Chromebook mode on';
+      const sub = document.createElement('small');
+      sub.textContent = 'Lightspeed \u00b7 GoGuardian \u00b7 Blocksi \u00b7 Linewize \u00b7 Securly';
+      label.appendChild(sub);
+      el.appendChild(label);
+      document.body.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 1900);
+    } catch (e) {}
+  }
+  function cbApplyMode() {
+    let st = document.getElementById('cb-defense');
+    if (cbModeOn()) {
+      if (!st) { st = document.createElement('style'); st.id = 'cb-defense'; document.head.appendChild(st); }
+      st.textContent = cbDefenseCss();
+    } else if (st) {
+      st.remove();
+    }
+    if (setCbMode) setCbMode.setAttribute('aria-checked', cbModeOn() ? 'true' : 'false');
+  }
+  function cbSetMode(on) {
+    storageSet('xies_cb_mode', on ? '1' : '0');
+    if (on) cbPlayAnim();
+    cbApplyMode();
+    if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+  }
+  try {
+    if (storageGet('xies_ai_maint_ver') !== '36') {
+      storageSet('xies_ai_maintenance', '1');
+      storageSet('xies_ai_maint_ver', '36');
+    }
+  } catch (e) {}
+  if (setCbMode) setCbMode.addEventListener('click', () => cbSetMode(!cbModeOn()));
+  cbApplyMode();
+  if (typeof setAiMode === 'function') setAiMode(fmMode);
 
   if ('serviceWorker' in navigator) {
     try { navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) {}

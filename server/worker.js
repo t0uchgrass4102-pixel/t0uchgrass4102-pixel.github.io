@@ -38,6 +38,16 @@ function json(data, status) {
 function targetFrom(request) {
   const here = new URL(request.url);
   let raw = String(here.searchParams.get('url') || '').trim();
+  if (!raw) {
+    const e = here.searchParams.get('e') || '';
+    if (e) {
+      try {
+        let s = e.replace(/-/g, '+').replace(/_/g, '/');
+        while (s.length % 4) s += '=';
+        raw = decodeURIComponent(escape(atob(s)));
+      } catch (err) { raw = ''; }
+    }
+  }
   if (!raw) return null;
   if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
   try {
