@@ -3712,6 +3712,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v34', n: 'Xies now registers a service worker that keeps its own page and script cached, so if the school Wi-Fi drops or GitHub Pages does not answer, Xies still opens instead of the Chrome offline dinosaur. Reconnect Wi-Fi to load sites again.' },
     { v: 'v33', n: 'Pressing YouTube, TikTok, Twitch, Kick, Roblox, Fortnite, Minecraft, FNAF, FNF and the other app tiles now opens the real website through Xies instead of a custom search or hub page. Games load their real page too, and the AI stays on maintenance.' },
     { v: 'v32', n: 'Xies AI and FreeMilk AI are now on full maintenance, so the AI is unavailable to everyone. Developer tools have an AI maintenance on/off button so the owner can turn it back on.' },
     { v: 'v31', n: 'Fix Xies now checks all Xies websites and passes the report to Xies AI so it can help fix them. Joining with a developer email plays the FBI split-and-rebuild animation, which can also be downloaded from Developer tools. Owner emails still skip the code.' },
@@ -5257,6 +5258,10 @@
     applyDocumentChrome();
     syncChrome();
     akInit();
+  }
+
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) {}
   }
 
   // Boot

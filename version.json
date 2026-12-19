@@ -1,1 +1,1 @@
-{"version":"2026-12-19.33","notes":"App tiles (YouTube, TikTok, Twitch, Kick, games and more) now open the real websites through Xies instead of custom search pages"}
+{"version":"2026-12-19.34","notes":"Xies now caches itself with a service worker so it opens even when Wi-Fi or GitHub Pages is unreachable, instead of showing the Chrome offline page"}
