@@ -7,9 +7,14 @@
 //
 // Deploy: Cloudflare dashboard -> Workers & Pages -> Create -> Worker -> paste this file ->
 // Deploy -> copy https://<your-worker>.<your-name>.workers.dev -> Xies Settings -> Xies Server.
+//
+// Game pages use the server's cache as a sacrifice for loading speed: /page (and /game) are
+// cached for a day in Cloudflare's cache, so the same game opens fast again even if the
+// original site is slow.
 
 const ALLOW_METHODS = 'GET, HEAD, POST, OPTIONS';
 const FETCH_TIMEOUT_MS = 15000;
+const PAGE_CACHE_SECONDS = 86400;
 
 function cors(extra) {
   return Object.assign({
@@ -96,7 +101,7 @@ export default {
       return json({
         ok: true,
         name: 'Xies Server',
-        endpoints: ['/fetch?url=', '/api?url=', '/page?url=', '/people', '/accounts']
+        endpoints: ['/fetch?url=', '/api?url=', '/page?url=', '/game?url=', '/people', '/accounts']
       });
     }
 
@@ -209,19 +214,37 @@ export default {
 
     let mode = '';
     if (here.pathname === '/fetch' || here.pathname === '/api' || here.pathname === '/json') mode = 'fetch';
-    else if (here.pathname === '/page') mode = 'page';
+    else if (here.pathname === '/page' || here.pathname === '/game') mode = 'page';
     else return json({ error: 'Unknown endpoint. Try /fetch?url= or /page?url=.' }, 404);
 
     const target = targetFrom(request);
     if (!target) return json({ error: 'Missing or bad ?url=' }, 400);
+
+    const cache = caches.default;
+    const rangeHeader = request.headers.get('Range');
+    const cacheKey = (mode === 'page' && request.method === 'GET' && !rangeHeader)
+      ? new Request(here.origin + '/__game?url=' + encodeURIComponent(target.href))
+      : null;
+
+    // Sacrificial game cache: serve the stored copy first so games open instantly.
+    if (cacheKey) {
+      try {
+        const hit = await cache.match(cacheKey);
+        if (hit) {
+          const hitHeaders = new Headers(hit.headers);
+          hitHeaders.set('Access-Control-Allow-Origin', '*');
+          hitHeaders.set('X-Xies-Cache', 'hit');
+          return new Response(hit.body, { status: hit.status, headers: hitHeaders });
+        }
+      } catch (e) {}
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const headers = new Headers();
     headers.set('User-Agent', request.headers.get('User-Agent') || 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36');
     headers.set('Accept', request.headers.get('Accept') || '*/*');
-    const range = request.headers.get('Range');
-    if (range) headers.set('Range', range);
+    if (rangeHeader) headers.set('Range', rangeHeader);
 
     let upstream;
     try {
@@ -250,6 +273,19 @@ export default {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'public, max-age=30'
       }));
+      if (cacheKey && upstream.ok) {
+        try {
+          const stored = new Response(html, {
+            status: 200,
+            headers: cors({
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'public, max-age=' + PAGE_CACHE_SECONDS
+            })
+          });
+          await cache.put(cacheKey, stored);
+          out.set('X-Xies-Cache', 'stored');
+        } catch (e) {}
+      }
       return new Response(request.method === 'HEAD' ? null : html, {
         status: upstream.status,
         headers: out

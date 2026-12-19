@@ -33,8 +33,29 @@
     'roblox.com': 'Roblox',
     'scottgames.com': 'FNAF',
     'minecraft.net': 'Minecraft',
-    'newgrounds.com': 'Newgrounds'
+    'newgrounds.com': 'Newgrounds',
+    'poki.com': 'Poki',
+    'crazygames.com': 'CrazyGames',
+    'coolmathgames.com': 'Coolmath Games',
+    'friv.com': 'Friv',
+    'y8.com': 'Y8 Games',
+    'miniclip.com': 'Miniclip',
+    'silvergames.com': 'Silvergames',
+    'blooket.com': 'Blooket',
+    'gimkit.com': 'Gimkit',
+    'kahoot.it': 'Kahoot',
+    'chess.com': 'Chess.com',
+    'krunker.io': 'Krunker',
+    '1v1.lol': '1v1.LOL',
+    'shellshock.io': 'Shell Shockers',
+    'slither.io': 'Slither.io',
+    'agar.io': 'Agar.io'
   };
+
+  const GAME_HOSTS = ['fortnite.com', 'roblox.com', 'scottgames.com', 'minecraft.net', 'newgrounds.com',
+    'poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com', 'y8.com', 'miniclip.com', 'silvergames.com',
+    'blooket.com', 'gimkit.com', 'kahoot.it', 'chess.com', 'krunker.io', '1v1.lol', 'shellshock.io',
+    'slither.io', 'agar.io'];
 
   const QUICK_LINKS = [
     { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
@@ -1256,8 +1277,7 @@
   function appHostOf(url) {
     try {
       const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
-      const apps = ['fortnite.com', 'roblox.com', 'scottgames.com', 'minecraft.net', 'newgrounds.com'];
-      for (const d of apps) if (host === d || host.endsWith('.' + d)) return host;
+      for (const d of GAME_HOSTS) if (host === d || host.endsWith('.' + d)) return host;
     } catch (e) {}
     return '';
   }
@@ -1288,6 +1308,7 @@
       '<form id="f"><input id="q" type="search" placeholder="Search ' + title + '..." autocomplete="off" autocapitalize="off" spellcheck="false"><button type="submit">Search</button></form>' +
       (text ? '<p>Page text: ' + text + '</p>' : '') +
       '<button class="retry" type="button" onclick="parent.postMessage({source:\'xies\',type:\'reload\'},\'*\')">Try loading the app again</button>' +
+      '<button class="retry" type="button" onclick="parent.postMessage({source:\'xies\',type:\'game-relay\'},\'*\')">Try a free game server</button>' +
       '</main><script>(function(){var base=' + siteQuery + ';var f=document.getElementById("f");var q=document.getElementById("q");f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;parent.postMessage({source:"xies",type:"navigate",url:"https://www.bing.com/search?q="+encodeURIComponent(base+v)},"*");});})();<\/script></body></html>';
   }
 
@@ -1906,6 +1927,17 @@
       if (u) navigateTab(tab, u);
     } else if (data.type === 'reload') {
       if (currentUrl(tab)) loadUrl(tab, currentUrl(tab));
+    } else if (data.type === 'game-relay') {
+      const u = currentUrl(tab);
+      const gh = u ? appHostOf(u) : '';
+      if (u && gh) {
+        tab.title = APP_NAMES[gh] || gh;
+        tab.loading = false;
+        tab.rawHtml = null;
+        loadEmbed(tab, 'https://proxy.cors.dev/' + u);
+        renderTabs();
+        syncChrome();
+      }
     } else if (data.type === 'popup') {
       showSlash();
     }
