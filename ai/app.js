@@ -1761,6 +1761,14 @@
         openFix(true);
         return;
       }
+      if (btn.id === 'exploreRecloak') {
+        openRecloak(true);
+        return;
+      }
+      if (btn.id === 'exploreLooper') {
+        openLooperPanel(true);
+        return;
+      }
       const tab = activeTab();
       if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
     });
@@ -4352,8 +4360,6 @@
   if (rcRecloakBtn) rcRecloakBtn.addEventListener('click', () => openRecloak(true));
   if (rcLooperBtn) rcLooperBtn.addEventListener('click', () => openLooperPanel(true));
   if (rcDevToolsBtn) rcDevToolsBtn.addEventListener('click', () => openDevTools(true));
-  if (rcExploreRecloak) rcExploreRecloak.addEventListener('click', () => openRecloak(true));
-  if (rcExploreLooper) rcExploreLooper.addEventListener('click', () => openLooperPanel(true));
   if (rcRecloakClose) rcRecloakClose.addEventListener('click', () => openRecloak(false));
   if (rcLooperClose) rcLooperClose.addEventListener('click', () => openLooperPanel(false));
   if (rcDevClose) rcDevClose.addEventListener('click', () => openDevTools(false));
