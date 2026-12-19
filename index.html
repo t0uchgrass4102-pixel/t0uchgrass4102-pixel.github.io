@@ -2267,6 +2267,7 @@
       'header{display:flex;align-items:center;justify-content:space-between;gap:10px;' +
       'padding:10px 14px;border-bottom:1px solid #1c2230;font-size:.85rem;font-weight:600}' +
       'header a{color:#93c5fd;text-decoration:none;font-weight:600}' +
+      '.ypbtn{appearance:none;border:1px solid #2a3650;border-radius:999px;background:#172131;color:#bfdbfe;padding:5px 9px;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer}' +
       '.player{flex:1;display:grid;place-items:center;padding:12px}' +
       '.wrap{position:relative;width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:14px;' +
       'overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}' +
@@ -2274,14 +2275,15 @@
       'iframe{width:100%;height:100%;border:0;display:block}' +
       '.note{margin:0;padding:0 14px 16px;text-align:center;color:#6b7a93;font-size:.72rem;line-height:1.5}' +
       '</style></head><body>' +
-      '<header><span>YouTube inside Xies</span><span>In-page player</span></header>' +
+      '<header><span>YouTube inside Xies</span><button class="ypbtn" id="bypass" type="button">Bypass age gate</button></header>' +
       '<div class="player"><div class="wrap">' +
-      '<iframe src="' + escapeHtml(src) + '" title="YouTube video player" ' +
+      '<iframe id="ytframe" src="' + escapeHtml(src) + '" title="YouTube video player" ' +
       'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" ' +
       'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
       '<div class="topshield"></div>' +
       '</div></div>' +
-      '<p class="note">Plays inside Xies. The top of the player is shielded so tapping the video never sends you out to YouTube.</p>' +
+      '<p class="note">Plays inside Xies. If YouTube age-restricts the embed, tap Bypass to switch this player to the Piped copy.</p>' +
+      '<script>(function(){var b=document.getElementById("bypass");var f=document.getElementById("ytframe");var id=' + JSON.stringify(yt.id || '').replace(/</g, '\\u003c') + ';if(!id){b.style.display="none";return;}b.addEventListener("click",function(){var p="https://piped.video/embed/"+encodeURIComponent(id)+"?autoplay=1";f.src=p;b.textContent="Piped player";});})();<\/script>' +
       '</body></html>';
   }
 
@@ -4172,7 +4174,8 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v22', n: 'YouTube tile now opens an in-Xies search page with many video results instead of one sample video.' },
+    { v: 'v23', n: 'YouTube player now has a Bypass age gate button that switches the in-Xies player to a Piped copy.' },
+    { v: 'v22', n: 'YouTube tile opens an in-Xies search page with many video results instead of one sample video.' },
     { v: 'v21', n: 'YouTube plays inside Xies; its top bar is shielded so tapping never sends you out to YouTube.' },
     { v: 'v20', n: 'Fortnite, Roblox, Scott Games, Minecraft and Newgrounds show a clean in-Xies search page instead of a black screen.' },
     { v: 'v19', n: 'Removed the Open Direct button; heavy app pages show a search page instead of a black screen.' },
