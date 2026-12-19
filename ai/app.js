@@ -1786,6 +1786,10 @@
         openLooperPanel(true);
         return;
       }
+      if (btn.id === 'exploreCbMode') {
+        cbSetMode(!cbModeOn());
+        return;
+      }
       const tab = activeTab();
       if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
     });
@@ -3728,6 +3732,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v37', n: 'Chromebook mode is now public for everyone: there is a CB button in the top bar and a Chromebook mode pill on the start page, so anyone can turn it on or off with one tap. The Settings switch stays too.' },
     { v: 'v36', n: 'Chromebook mode is added in Settings: it hides Lightspeed, GoGuardian, Blocksi, Linewize, Securly, Hapara and other blocker pop-ups, cloaks app API requests as relay requests, and loads pages faster with a shorter wait and page caching. The AI is back on maintenance.' },
     { v: 'v35', n: 'The AI is out of maintenance and available again. AI API keys now list more models for OpenAI, Anthropic, Gemini and OpenRouter.' },
     { v: 'v34', n: 'Xies now registers a service worker that keeps its own page and script cached, so if the school Wi-Fi drops or GitHub Pages does not answer, Xies still opens instead of the Chrome offline dinosaur. Reconnect Wi-Fi to load sites again.' },
@@ -5280,6 +5285,8 @@
 
   // ===== Chromebook mode: defenses + fast loading =====
   var setCbMode = document.getElementById('setCbMode');
+  var cbBtn = document.getElementById('cbBtn');
+  var exploreCbMode = document.getElementById('exploreCbMode');
   var fastCache = new Map();
   function cbModeOn() {
     try { return storageGet('xies_cb_mode') === '1'; } catch (e) { return false; }
@@ -5324,11 +5331,22 @@
       st.remove();
     }
     if (setCbMode) setCbMode.setAttribute('aria-checked', cbModeOn() ? 'true' : 'false');
+    if (cbBtn) {
+      cbBtn.setAttribute('aria-pressed', cbModeOn() ? 'true' : 'false');
+      cbBtn.textContent = cbModeOn() ? 'CB on' : 'CB';
+    }
+    if (exploreCbMode) exploreCbMode.textContent = cbModeOn() ? 'Chromebook mode: on' : 'Chromebook mode';
   }
   function cbSetMode(on) {
     storageSet('xies_cb_mode', on ? '1' : '0');
     if (on) cbPlayAnim();
     cbApplyMode();
+    tabs.forEach((t) => {
+      if (t.rawHtml && t.pageUrl && !t.loading) {
+        ensureSandboxFrame(t);
+        t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds, blockPopups);
+      }
+    });
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
   }
   try {
@@ -5338,6 +5356,7 @@
     }
   } catch (e) {}
   if (setCbMode) setCbMode.addEventListener('click', () => cbSetMode(!cbModeOn()));
+  if (cbBtn) cbBtn.addEventListener('click', () => cbSetMode(!cbModeOn()));
   cbApplyMode();
   if (typeof setAiMode === 'function') setAiMode(fmMode);
 
