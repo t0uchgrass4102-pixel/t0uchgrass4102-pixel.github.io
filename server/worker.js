@@ -101,7 +101,7 @@ export default {
       return json({
         ok: true,
         name: 'Xies Server',
-        endpoints: ['/fetch?url=', '/api?url=', '/page?url=', '/game?url=', '/people', '/accounts']
+        endpoints: ['/fetch?url=', '/api?url=', '/page?url=', '/game?url=', '/people', '/accounts', '/blacklist', '/rejoin']
       });
     }
 
@@ -204,6 +204,91 @@ export default {
         });
         try { await cache.put(key, stored.clone()); } catch (e) {}
         return json({ ok: true, accounts: merged });
+      }
+      return json({ error: 'Use GET or POST.' }, 405);
+    }
+
+    // Blacklisted emails: nobody on this list can join until the owner unblacklists them.
+    if (here.pathname === '/blacklist') {
+      const cache = caches.default;
+      const key = new Request(here.origin + '/__blacklist');
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const hit = await cache.match(key);
+        if (hit) {
+          return new Response(request.method === 'HEAD' ? null : hit.body, {
+            status: 200,
+            headers: cors({
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store'
+            })
+          });
+        }
+        return json({ emails: [] });
+      }
+      if (request.method === 'POST' || request.method === 'PUT') {
+        let body = null;
+        try { body = await request.json(); } catch (e) {
+          return json({ error: 'Send JSON like {"emails":[...]}' }, 400);
+        }
+        const emails = Array.isArray(body && body.emails)
+          ? body.emails
+              .map((e) => String(e || '').trim().toLowerCase())
+              .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+              .slice(0, 400)
+          : [];
+        const stored = new Response(JSON.stringify({ emails: emails }), {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=31536000'
+          }
+        });
+        try { await cache.put(key, stored.clone()); } catch (e) {}
+        return json({ ok: true, emails: emails });
+      }
+      return json({ error: 'Use GET or POST.' }, 405);
+    }
+
+    // One-time re-entry codes for unblacklisted emails.
+    if (here.pathname === '/rejoin') {
+      const cache = caches.default;
+      const key = new Request(here.origin + '/__rejoin');
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const hit = await cache.match(key);
+        if (hit) {
+          return new Response(request.method === 'HEAD' ? null : hit.body, {
+            status: 200,
+            headers: cors({
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store'
+            })
+          });
+        }
+        return json({ entries: [] });
+      }
+      if (request.method === 'POST' || request.method === 'PUT') {
+        let body = null;
+        try { body = await request.json(); } catch (e) {
+          return json({ error: 'Send JSON like {"entries":[...]}' }, 400);
+        }
+        const entries = Array.isArray(body && body.entries)
+          ? body.entries
+              .filter((x) => x && typeof x.email === 'string' && typeof x.code === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.email))
+              .slice(0, 200)
+              .map((x) => ({
+                email: String(x.email).toLowerCase().slice(0, 120),
+                code: String(x.code).toUpperCase().slice(0, 24),
+                tier: ['A', 'B', 'C', 'D'].indexOf(x.tier) >= 0 ? x.tier : 'A',
+                at: Number(x.at) || Date.now()
+              }))
+          : [];
+        const stored = new Response(JSON.stringify({ entries: entries }), {
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=31536000'
+          }
+        });
+        try { await cache.put(key, stored.clone()); } catch (e) {}
+        return json({ ok: true, entries: entries });
       }
       return json({ error: 'Use GET or POST.' }, 405);
     }

@@ -28,6 +28,8 @@ npx wrangler deploy
 - `/game?url=...` — same as `/page`, kept for game links. Game pages are stored in Cloudflare's cache for a day so the same game opens instantly again; using the cache this way is the "sacrificial" part — it fills the server cache to make every game faster.
 - `/people` — stores the email access list from Developer tools so joined devices can share it when a server is set.
 - `/accounts` — stores the emails of people who accepted cookies, marked as Developer or Normal, so Developer tools can show them.
+- `/blacklist` — stores blacklisted emails so a blocked email cannot join on any device until the owner unblacklists it.
+- `/rejoin` — stores one-time re-entry codes created when an email is unblacklisted; the email needs its new code to join again.
 
 Without a server, Xies still works with free public relays and the free video search APIs. With the server, pages, search, games and movies load faster and games run as real pages instead of a search fallback.
 

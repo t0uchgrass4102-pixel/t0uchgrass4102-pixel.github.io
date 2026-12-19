@@ -3540,6 +3540,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v30', n: 'Developer tools add a blacklist with one-time re-entry codes, daily codes give non-owner emails 1 day of access (owner emails stay unlimited), and FreeMilk AI stays on maintenance for everyone except owner emails. AI API keys in Settings can use any provider or model.' },
     { v: 'v29', n: 'FreeMilk AI is now on maintenance for everyone except the owner emails. AI API keys can be added in Settings with a big model list and a custom model ID, so any provider or model can be used.' },
     { v: 'v28', n: 'ReCloak is now built into Xies: change the displayed URL, tab name and logo, play a Looper cover clip, join with your email and a daily code (A/B/C/D access), and owner emails open hidden Developer tools.' },
     { v: 'v27', n: 'AI thinking strength (Fast, Balanced, Deep) and a time limit can now be chosen in Settings and the AI panel, shown in the AI footer, and used by both Xies AI and FreeMilk AI.' },
@@ -3695,10 +3696,10 @@
     custom: null
   };
   const RC_TIERS = {
-    A: { label: 'Everything · until stopped', days: 0, all: true },
-    B: { label: 'Everything · 7 days', days: 7, all: true },
-    C: { label: 'Everything · 24 hours', days: 1, all: true },
-    D: { label: 'AI only · until stopped', days: 0, all: false }
+    A: { label: 'Everything \u00b7 1 day (owner emails unlimited)', days: 0, all: true },
+    B: { label: 'Everything \u00b7 1 day', days: 7, all: true },
+    C: { label: 'Everything \u00b7 1 day', days: 1, all: true },
+    D: { label: 'AI only \u00b7 1 day', days: 0, all: false }
   };
   const RC_DAY_MS = 86400000;
   const RC_KEYS = {
@@ -3707,7 +3708,9 @@
     email: 'xies_rc_email',
     people: 'xies_rc_people',
     dev: 'xies_rc_dev',
-    accounts: 'xies_rc_accounts'
+    accounts: 'xies_rc_accounts',
+    blacklist: 'xies_rc_blacklist',
+    rejoin: 'xies_rc_rejoin'
   };
   const rc = {
     cloak: { on: true, title: RC_PRESETS.classlink.title, url: RC_PRESETS.classlink.url, logo: RC_PRESETS.classlink.logo, color: RC_PRESETS.classlink.color, all: true },
@@ -3791,6 +3794,11 @@
   const rcDevPersonAdd = rcEl('devPersonAdd');
   const rcDevPeople = rcEl('devPeople');
   const rcDevAccounts = rcEl('devAccounts');
+  const rcDevBlacklistEmail = rcEl('devBlacklistEmail');
+  const rcDevBlacklistTier = rcEl('devBlacklistTier');
+  const rcDevBlacklistAdd = rcEl('devBlacklistAdd');
+  const rcDevBlacklist = rcEl('devBlacklist');
+  const rcDevRejoin = rcEl('devRejoin');
   const rcDevLock = rcEl('devLock');
   const rcDevNote = rcEl('devNote');
   const rcDevGate = rcEl('devGate');
@@ -3846,6 +3854,11 @@
     const t = RC_TIERS[tier] ? tier : 'D';
     let exp = expiresAt || 0;
     if (!exp && RC_TIERS[t].days) exp = Date.now() + RC_TIERS[t].days * RC_DAY_MS;
+    const ownerMail = typeof rcIsOwnerEmail === 'function' && rcIsOwnerEmail(rcEmail());
+    if (!ownerMail) {
+      const cap = Date.now() + RC_DAY_MS;
+      if (!exp || exp > cap) exp = cap;
+    }
     rc.access = { tier: t, source: source, label: label || '', at: Date.now(), expiresAt: exp };
     storageSet(RC_KEYS.access, JSON.stringify(rc.access));
     rcApplyAccess();
@@ -3976,6 +3989,162 @@
       row.appendChild(info);
       rcDevAccounts.appendChild(row);
     });
+  }
+  function rcReadBlacklist() {
+    let list = [];
+    try { list = JSON.parse(storageGet(RC_KEYS.blacklist) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+  }
+  function rcSaveBlacklist(list) {
+    storageSet(RC_KEYS.blacklist, JSON.stringify((list || []).slice(0, 400)));
+  }
+  function rcReadRejoin() {
+    let list = [];
+    try { list = JSON.parse(storageGet(RC_KEYS.rejoin) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.filter((x) => x && x.email && x.code);
+  }
+  function rcSaveRejoin(list) {
+    storageSet(RC_KEYS.rejoin, JSON.stringify((list || []).slice(0, 200)));
+  }
+  function rcNewRejoinCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let s = '';
+    for (let i = 0; i < 6; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+    return 'R-' + s;
+  }
+  async function rcServerBlacklistGet() {
+    const srv = serverBase();
+    if (!srv) return null;
+    try {
+      const res = await fetch(srv + '/blacklist', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.emails)) return null;
+      return data.emails.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+    } catch (e) { return null; }
+  }
+  async function rcServerBlacklistPush() {
+    const srv = serverBase();
+    if (!srv) return;
+    try {
+      await fetch(srv + '/blacklist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emails: rcReadBlacklist() })
+      });
+    } catch (e) {}
+  }
+  async function rcServerRejoinGet() {
+    const srv = serverBase();
+    if (!srv) return null;
+    try {
+      const res = await fetch(srv + '/rejoin', { cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (!data || !Array.isArray(data.entries)) return null;
+      return data.entries.filter((x) => x && x.email && x.code);
+    } catch (e) { return null; }
+  }
+  async function rcServerRejoinPush() {
+    const srv = serverBase();
+    if (!srv) return;
+    try {
+      await fetch(srv + '/rejoin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entries: rcReadRejoin() })
+      });
+    } catch (e) {}
+  }
+  function rcRenderBlacklist() {
+    if (!rcDevBlacklist) return;
+    rcDevBlacklist.textContent = '';
+    const list = rcReadBlacklist();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'review-note';
+      empty.textContent = 'No one is blacklisted.';
+      rcDevBlacklist.appendChild(empty);
+      return;
+    }
+    list.forEach((email) => {
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      const name = document.createElement('span');
+      name.textContent = email;
+      const un = document.createElement('button');
+      un.type = 'button';
+      un.className = 'rc-tiny';
+      un.textContent = 'Unblacklist';
+      un.addEventListener('click', () => {
+        rcSaveBlacklist(rcReadBlacklist().filter((e) => e !== email));
+        rcServerBlacklistPush();
+        const code = rcNewRejoinCode();
+        const tier = RC_TIERS[rcDevBlacklistTier && rcDevBlacklistTier.value] ? rcDevBlacklistTier.value : 'A';
+        const entries = rcReadRejoin().filter((x) => String(x.email).toLowerCase() !== email);
+        entries.unshift({ email: email, code: code, tier: tier, at: Date.now() });
+        rcSaveRejoin(entries);
+        rcServerRejoinPush();
+        rcRenderBlacklist();
+        rcRenderRejoin();
+        if (rcDevNote) rcDevNote.textContent = 'Unblacklisted ' + email + '. New re-entry code: ' + code + ' (' + tier + ' access, works once with their email).';
+      });
+      row.appendChild(name);
+      row.appendChild(un);
+      rcDevBlacklist.appendChild(row);
+    });
+  }
+  function rcRenderRejoin() {
+    if (!rcDevRejoin) return;
+    rcDevRejoin.textContent = '';
+    const list = rcReadRejoin();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'review-note';
+      empty.textContent = 'No re-entry codes waiting.';
+      rcDevRejoin.appendChild(empty);
+      return;
+    }
+    list.forEach((x) => {
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      const name = document.createElement('span');
+      name.textContent = x.email + ' \u00b7 ' + x.code + ' \u00b7 ' + (x.tier || 'A');
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'rc-tiny';
+      copy.textContent = 'Copy code';
+      copy.addEventListener('click', () => rcCopy(x.code, rcDevNote));
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'rc-tiny';
+      remove.textContent = 'Cancel';
+      remove.addEventListener('click', () => {
+        rcSaveRejoin(rcReadRejoin().filter((y) => String(y.email).toLowerCase() !== String(x.email).toLowerCase()));
+        rcServerRejoinPush();
+        rcRenderRejoin();
+      });
+      row.appendChild(name);
+      row.appendChild(copy);
+      row.appendChild(remove);
+      rcDevRejoin.appendChild(row);
+    });
+  }
+  async function rcCheckBlacklistNow() {
+    const email = rcEmail();
+    if (!email) return;
+    let list = rcReadBlacklist();
+    const remote = await rcServerBlacklistGet();
+    if (remote !== null) list = remote;
+    if (list.indexOf(email) !== -1) {
+      storageSet(RC_KEYS.access, '');
+      rc.devUnlocked = false;
+      try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+      rcApplyAccess();
+      if (rcJoinMsg) rcJoinMsg.textContent = 'This email is blacklisted. Xies cannot be unlocked for it.';
+    }
   }
   function rcFeaturesAllowed() {
     const a = rcGetAccess();
@@ -4169,6 +4338,8 @@
     }
     rcRenderPeople();
     rcRenderAccounts();
+    rcRenderBlacklist();
+    rcRenderRejoin();
     if (rcDevNote) rcDevNote.textContent = serverBase()
       ? 'Xies Server is on: email access and cookie accounts are shared through your server.'
       : 'No Xies Server set: email access and cookie accounts stay on this device.';
@@ -4222,6 +4393,22 @@
           rcRenderAccounts();
         }
       });
+      rcServerBlacklistGet().then((list) => {
+        if (list && list.length) {
+          rcSaveBlacklist(list);
+          rcRenderBlacklist();
+        } else if (rcReadBlacklist().length) {
+          rcServerBlacklistPush();
+        }
+      });
+      rcServerRejoinGet().then((list) => {
+        if (list && list.length) {
+          rcSaveRejoin(list);
+          rcRenderRejoin();
+        } else if (rcReadRejoin().length) {
+          rcServerRejoinPush();
+        }
+      });
     }
   }
   function rcOpenOwner(email, label) {
@@ -4240,6 +4427,30 @@
       return;
     }
     rcSaveEmail(email);
+    const blRemote = await rcServerBlacklistGet();
+    const blacklist = blRemote !== null ? blRemote : rcReadBlacklist();
+    if (blacklist.indexOf(email) !== -1) {
+      rcJoinMsg.textContent = 'This email is blacklisted. Xies cannot be unlocked for it.';
+      return;
+    }
+    if (!rcIsOwnerEmail(email)) {
+      const rjRemote = await rcServerRejoinGet();
+      const rejoin = rjRemote !== null ? rjRemote : rcReadRejoin();
+      const pending = rejoin.find((x) => String(x.email).toLowerCase() === email);
+      if (pending) {
+        if (String(codeText || '').trim().toUpperCase() === String(pending.code || '').trim().toUpperCase()) {
+          const next = rejoin.filter((x) => String(x.email).toLowerCase() !== email);
+          rcSaveRejoin(next);
+          rcServerRejoinPush();
+          rcJoinCodeInput.value = '';
+          rcGrantAccess(RC_TIERS[pending.tier] ? pending.tier : 'A', 'code', 'Rejoin code', 0);
+          return;
+        }
+        rcJoinMsg.textContent = 'This email needs the new re-entry code from the owner.';
+        rcJoinCodeInput.focus();
+        return;
+      }
+    }
     if (rcIsOwnerEmail(email)) {
       rcOpenOwner(email, '');
       return;
@@ -4497,6 +4708,18 @@
     rcLoopDbDel();
     rcLoopRefresh();
     if (rcLoopNote) rcLoopNote.textContent = 'Saved clip cleared.';
+  });
+  if (rcDevBlacklistAdd) rcDevBlacklistAdd.addEventListener('click', () => {
+    const email = String(rcDevBlacklistEmail && rcDevBlacklistEmail.value ? rcDevBlacklistEmail.value : '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { if (rcDevNote) rcDevNote.textContent = 'Type a full email address first.'; return; }
+    if (rcIsOwnerEmail(email)) { if (rcDevNote) rcDevNote.textContent = 'Owner emails cannot be blacklisted.'; return; }
+    const list = rcReadBlacklist();
+    if (list.indexOf(email) === -1) list.unshift(email);
+    rcSaveBlacklist(list);
+    rcServerBlacklistPush();
+    if (rcDevBlacklistEmail) rcDevBlacklistEmail.value = '';
+    rcRenderBlacklist();
+    if (rcDevNote) rcDevNote.textContent = 'Blacklisted ' + email + '. They can never join again unless you unblacklist and give them the new code.';
   });
   if (rcDevPersonAdd) rcDevPersonAdd.addEventListener('click', () => {
     const email = String(rcDevPersonEmail.value || '').trim().toLowerCase();
@@ -4853,6 +5076,7 @@
     rcUpdateChrome();
     rcLoopDbGet().then((blob) => { if (blob) rc.loopBlob = blob; rcLoopRefresh(); }).catch(() => rcLoopRefresh());
     rcApplyAccess();
+    rcCheckBlacklistNow();
     applyDocumentChrome();
     syncChrome();
     akInit();
