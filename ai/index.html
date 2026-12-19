@@ -961,6 +961,8 @@
     font-size: .68rem;
     line-height: 1.4;
   }
+  body.has-bg { animation: bgDrift 18s ease-in-out infinite alternate; }
+  @keyframes bgDrift { from { background-position: 45% 45%; } to { background-position: 55% 55%; } }
   body.has-bg .start { background: rgba(8, 12, 20, .52); }
   body.has-bg .viewport { background: transparent; }
   body.has-bg .topbar,
@@ -1303,7 +1305,7 @@
         <div class="explore" aria-label="Explore">
           <button class="explore-btn" type="button" data-q="free online games">Games</button>
           <button class="explore-btn" type="button" data-q="game cheats">Cheats</button>
-          <button class="explore-btn" type="button" data-q="free movies">Movies</button>
+          <button class="explore-btn" id="exploreMovies" type="button">Movies</button>
           <button class="explore-btn" id="exploreSound" type="button">Soundboard</button>
           <button class="explore-btn" id="exploreEffects" type="button">Effects</button>
           <button class="explore-btn" id="exploreReviews" type="button">Reviews</button>
@@ -1403,6 +1405,35 @@
     </div>
   </section>
 
+  <div class="settings" id="updatesPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Update log">
+      <header class="settings-head">
+        <div><h2>Update log</h2><span class="settings-sub">What changed in Xies</span></div>
+        <button class="ai-icon" id="updatesClose" type="button" aria-label="Close update log">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="review-list" id="updatesList"></div>
+        <div class="settings-actions">
+          <button class="settings-btn" id="updatesReload" type="button">Reload Xies</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings" id="moviesPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Movies">
+      <header class="settings-head">
+        <div><h2>Movies</h2><span class="settings-sub">Public-domain films inside Xies</span></div>
+        <button class="ai-icon" id="moviesClose" type="button" aria-label="Close movies">×</button>
+      </header>
+      <div class="settings-body">
+        <button class="ai-chip" type="button" data-movie="https://archive.org/details/his_girl_friday">His Girl Friday (1940)</button>
+        <button class="ai-chip" type="button" data-movie="https://archive.org/details/moviesandfilms">Browse Archive movies</button>
+        <p class="setting-desc" style="margin-top:10px">Archive films play in the built-in Xies viewer. Other movie sites may still need the direct ↗ button.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="settings" id="accessPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="Xies Access">
       <header class="settings-head">
@@ -1498,6 +1529,10 @@
           <span class="settings-badge">On</span>
         </div>
         <div class="setting-row">
+          <div><strong>Update log</strong><span class="setting-desc">See what changed in every Xies update.</span></div>
+          <button class="settings-btn" id="updatesBtn" type="button">Open</button>
+        </div>
+        <div class="setting-row">
           <div>
             <strong>Xies Access</strong>
             <span class="setting-desc">One Xies account; each website keeps its own separate login.</span>
@@ -1576,6 +1611,8 @@
     { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
     { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
     { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
+    { name: 'FNAF', url: 'https://www.scottgames.com/', color: '#7c3aed', letter: 'F' },
+    { name: 'FNF', url: 'https://www.newgrounds.com/portal/view/770371', color: '#facc15', letter: 'F' },
     { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
   ];
 
@@ -1715,6 +1752,13 @@
   const soundGrid = document.getElementById('soundGrid');
   const soundFile = document.getElementById('soundFile');
   const soundNote = document.getElementById('soundNote');
+  const updatesBtn = document.getElementById('updatesBtn');
+  const updatesPanel = document.getElementById('updatesPanel');
+  const updatesClose = document.getElementById('updatesClose');
+  const updatesList = document.getElementById('updatesList');
+  const updatesReload = document.getElementById('updatesReload');
+  const moviesPanel = document.getElementById('moviesPanel');
+  const moviesClose = document.getElementById('moviesClose');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
 
@@ -2648,6 +2692,11 @@
         openSound(true);
         return;
       }
+      if (btn.id === 'exploreMovies') {
+        moviesPanel.classList.add('show');
+        moviesPanel.setAttribute('aria-hidden', 'false');
+        return;
+      }
       const tab = activeTab();
       if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
     });
@@ -3514,6 +3563,7 @@
           updateText.textContent = 'Xies update ready' + (data.notes ? ': ' + data.notes : '');
           updateToast.classList.add('show');
           updateToast.setAttribute('aria-hidden', 'false');
+          openUpdates(true);
         }
       })
       .catch(() => {});
@@ -3835,8 +3885,10 @@
 
   const SOUND_BUILTIN = [
     { id: 'memes', name: 'Memes', builtin: true, sounds: [
-      { id: 'vine', name: 'Vine Boom' }, { id: 'airhorn', name: 'Airhorn' }, { id: 'bruh', name: 'Bruh' },
-      { id: 'sad', name: 'Sad Trombone' }, { id: 'rimshot', name: 'Rimshot' }, { id: 'oof', name: 'Oof' },
+      { id: 'vine', name: 'Vine Boom', src: 'https://www.myinstants.com/media/sounds/vine-boom.mp3' },
+      { id: 'airhorn', name: 'Airhorn', src: 'https://www.myinstants.com/media/sounds/air-horn.mp3' },
+      { id: 'bruh', name: 'Bruh' },
+      { id: 'sad', name: 'Sad Trombone', src: 'https://www.myinstants.com/media/sounds/sad-trombone.mp3' }, { id: 'rimshot', name: 'Rimshot' }, { id: 'oof', name: 'Oof' },
       { id: 'bonk', name: 'Bonk' }, { id: 'fail', name: 'Fail' }, { id: 'nope', name: 'Nope' },
       { id: 'pop', name: 'Pop' }, { id: 'whoosh', name: 'Whoosh' }, { id: 'drumroll', name: 'Drumroll' }
     ] },
@@ -3960,7 +4012,7 @@
       btn.addEventListener('click', () => {
         if (s.src) {
           const a = new Audio(s.src);
-          a.play().catch(() => { soundNote.textContent = 'That sound could not play.'; });
+          a.play().catch(() => { playBuiltin(s.id); soundNote.textContent = 'Real sound blocked, playing built-in version.'; });
         } else playBuiltin(s.id);
       });
       soundGrid.appendChild(btn);
@@ -4022,6 +4074,56 @@
       e.preventDefault();
       openSound(false);
     }
+  });
+
+  const UPDATE_LOG = [
+    { v: 'v10', n: 'Movies panel, real meme sounds with synth fallback, FNAF and FNF tiles, update log, animated background.' },
+    { v: 'v9', n: 'Working meme soundboard, unlimited custom boards and audio uploads, Roblox tile and Games.' },
+    { v: 'v8', n: 'Guest sign-in popups blocked, Xies Access local vault, Reviews moved to Explore.' },
+    { v: 'v6', n: 'Custom backgrounds, monthly default, screenshot AI fallback, blocked demon door, pop-up slash, Explore links.' },
+    { v: 'v5', n: 'Apps stay inside Xies, TikTok search page, AI screen sharing, SVG CDN wrapper.' }
+  ];
+
+  function renderUpdates() {
+    updatesList.textContent = '';
+    UPDATE_LOG.forEach((u) => {
+      const item = document.createElement('div');
+      item.className = 'review-item';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Xies ' + u.v;
+      const body = document.createElement('div');
+      body.textContent = u.n;
+      item.appendChild(strong); item.appendChild(body);
+      updatesList.appendChild(item);
+    });
+  }
+
+  function openUpdates(open) {
+    updatesPanel.classList.toggle('show', open);
+    updatesPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      if (settingsOpen) openSettings(false);
+      if (bgOpen) openBGPanel(false);
+      if (soundOpen) openSound(false);
+      if (aiOpen) aiSetOpen(false);
+      if (reviewOpen) openReview(false);
+      if (accessOpen) openAccess(false);
+      renderUpdates();
+    }
+  }
+
+  updatesBtn.addEventListener('click', () => openUpdates(true));
+  updatesClose.addEventListener('click', () => openUpdates(false));
+  updatesReload.addEventListener('click', () => window.location.reload());
+  updatesPanel.addEventListener('click', (e) => { if (e.target === updatesPanel) openUpdates(false); });
+  moviesClose.addEventListener('click', () => moviesPanel.classList.remove('show'));
+  moviesPanel.addEventListener('click', (e) => { if (e.target === moviesPanel) moviesPanel.classList.remove('show'); });
+  document.querySelectorAll('[data-movie]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      moviesPanel.classList.remove('show');
+      const tab = activeTab();
+      if (tab) navigateTab(tab, btn.getAttribute('data-movie'));
+    });
   });
 
   buildBgSwatches();
