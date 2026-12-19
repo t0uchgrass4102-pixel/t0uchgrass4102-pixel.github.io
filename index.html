@@ -1292,69 +1292,9 @@
   .ai-tune label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .ai-tune select { appearance: none; height: 28px; padding: 0 22px 0 8px; border-radius: 9px; border: 1px solid #2a3650; background-color: #0c121d; background-image: linear-gradient(45deg, transparent 50%, #7c8aa5 50%), linear-gradient(135deg, #7c8aa5 50%, transparent 50%); background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: #dbe3f2; font: inherit; font-size: .72rem; font-weight: 600; }
   .ai-tune-note { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #6b7a93; font-size: .66rem; white-space: nowrap; }
-  /* ReCloak, Looper, access and Developer tools */
-  .joinlock { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 20px; background: radial-gradient(700px 420px at 50% 0%, #1c2740, #0b0e14 70%); overflow: auto; }
-  .joincard { width: min(100%, 400px); padding: 24px 20px; border-radius: 22px; border: 1px solid #2a3650; background: #121925; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); text-align: center; }
-  .joinlogo { width: 46px; height: 46px; margin: 0 auto 10px; display: grid; place-items: center; border-radius: 14px; background: linear-gradient(135deg, #60a5fa, #a78bfa); color: #fff; font-weight: 800; font-size: 1.2rem; }
-  .joincard h1 { margin: 0 0 4px; font-size: 1.3rem; }
-  .joincard > p { margin: 0 0 14px; color: #8b99b0; font-size: .8rem; line-height: 1.45; }
-  .joinform { display: flex; flex-direction: column; gap: 10px; text-align: left; }
-  .joinform button { appearance: none; border: 0; border-radius: 12px; width: 100%; height: 42px; padding: 0 14px; background: #2563eb; color: #fff; font-weight: 700; font-size: .84rem; cursor: pointer; }
-  .rc-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; text-align: left; }
-  .rc-field label { font-size: .68rem; font-weight: 650; color: #8b99b0; }
-  .rc-field input, .rc-field select { width: 100%; height: 40px; border-radius: 10px; border: 1px solid #2a3650; background: #0c121d; color: #e6eaf2; padding: 0 10px; font-size: .84rem; font-family: inherit; outline: none; }
-  .rc-field input:focus, .rc-field select:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, .18); }
-  .rc-field input[type="color"] { padding: 3px; }
-  .rc-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-  .rc-preset { appearance: none; border: 1px solid #2b3750; border-radius: 999px; background: #172131; color: #b9c6dc; padding: 6px 10px; font-size: .72rem; font-weight: 650; cursor: pointer; }
-  .rc-preset.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-  .rc-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .rc-row > .settings-btn, .rc-row > .ai-send { flex: 1 1 auto; }
-  .rc-check { display: flex; align-items: center; gap: 6px; font-size: .76rem; color: #cbd5e1; flex: 1 1 150px; }
-  .rc-check input { width: 16px; height: 16px; accent-color: #2563eb; }
-  .settings-btn:disabled, .explore-btn:disabled { opacity: .45; cursor: default; }
-  .loopercover { position: fixed; inset: 0; z-index: 130; background: #000; overflow: hidden; }
-  .loopbar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; background: #dfe3ea; color: #202124; box-shadow: 0 2px 10px rgba(0, 0, 0, .3); }
-  .loopbar-row { display: flex; align-items: center; gap: 6px; padding: 8px 10px 0; }
-  .looptab { display: flex; align-items: center; gap: 8px; max-width: 60%; padding: 8px 12px; border-radius: 10px 10px 0 0; background: #fff; font-size: .78rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .loopbadge { display: inline-grid; place-items: center; flex: 0 0 auto; width: 18px; height: 18px; border-radius: 5px; background: #2563eb; color: #fff; font-size: .6rem; font-weight: 800; overflow: hidden; }
-  .loopbar-addr { display: flex; align-items: center; gap: 6px; padding: 7px 10px; background: #fff; border-bottom: 1px solid #e4e7ec; }
-  .loopbar-url { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: #f1f3f4; font-size: .8rem; overflow: hidden; }
-  .loopbar-url span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .loopbar-pill { flex: 0 0 auto; font-size: .62rem; font-weight: 700; color: #166534; background: #dcfce7; border-radius: 999px; padding: 4px 8px; }
-  .loopmedia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; z-index: 1; }
-  .loopexit { position: absolute; right: 14px; bottom: 14px; z-index: 4; appearance: none; border: 1px solid rgba(255, 255, 255, .28); border-radius: 999px; background: rgba(10, 14, 22, .55); color: #fff; padding: 7px 11px; font-size: .72rem; font-weight: 600; opacity: .35; cursor: pointer; }
-  .loopexit:hover, .loopexit:focus { opacity: 1; }
-  .rc-devgate { position: fixed; inset: 0; z-index: 125; display: grid; place-items: center; padding: 18px; background: rgba(5, 8, 14, .74); }
-  .rc-devcode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1.6rem; letter-spacing: .14em; font-weight: 700; color: #bfdbfe; padding: 10px 12px; border-radius: 12px; background: #0c121d; border: 1px solid #223048; text-align: center; margin: 4px 0; }
-  .rc-coderow, .rc-personrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid #1a2434; font-size: .76rem; }
-  .rc-coderow code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86rem; color: #e6eaf2; letter-spacing: .08em; }
-  .rc-coderow span, .rc-personrow span { color: #93a0b8; flex: 1; min-width: 120px; }
-  .rc-tiny { appearance: none; border: 1px solid #2a3650; border-radius: 999px; background: #172131; color: #bfdbfe; padding: 5px 9px; font-size: .68rem; font-weight: 650; cursor: pointer; }
-  .rc-hidden { display: none !important; }
 </style>
 </head>
 <body>
-<div class="joinlock" id="joinLock" role="dialog" aria-modal="true" aria-label="Join Xies">
-  <div class="joincard">
-    <div class="joinlogo">X</div>
-    <h1>Xies</h1>
-    <p>Join with your email. Owner emails get everything and Developer tools.</p>
-    <form class="joinform" id="joinForm">
-      <div class="rc-field">
-        <label for="joinEmail">Your email</label>
-        <input id="joinEmail" type="email" placeholder="name@school.org" autocomplete="email" autocapitalize="off" spellcheck="false">
-      </div>
-      <div class="rc-field">
-        <label for="joinCode">Activation code (owner emails can skip this)</label>
-        <input id="joinCode" type="text" placeholder="Today's code, if the owner gave you one" autocomplete="off" autocapitalize="off" spellcheck="false">
-      </div>
-      <button type="submit">Join Xies</button>
-    </form>
-    <p class="review-note" id="joinMsg">Enter your email to join. Codes change every day at midnight.</p>
-    <p class="review-note">The owner's secret number also opens Developer tools.</p>
-  </div>
-</div>
 <div class="app">
   <header class="topbar">
     <div class="brand"><span class="dot"></span>Xies</div>
@@ -1396,8 +1336,6 @@
           <button class="explore-btn" id="exploreReviews" type="button">Reviews</button>
           <button class="explore-btn fm-btn" id="exploreFreeMilk" type="button">FreeMilk AI</button>
           <button class="explore-btn" id="exploreFix" type="button">Fix Xies</button>
-          <button class="explore-btn" id="exploreRecloak" type="button">Re-cloak</button>
-          <button class="explore-btn" id="exploreLooper" type="button">Looper</button>
         </div>
         <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
       </div>
@@ -1680,18 +1618,6 @@
           </div>
           <span class="settings-badge">On</span>
         </div>
-        <div class="setting-row" id="recloakRow">
-          <div><strong>Re-cloak</strong><span class="setting-desc">Change the displayed URL, tab name and logo without changing the app.</span></div>
-          <button class="settings-btn" id="recloakBtn" type="button">Open</button>
-        </div>
-        <div class="setting-row" id="looperRow">
-          <div><strong>Looper cover</strong><span class="setting-desc">Loop a recording or picture behind the cloaked browser bar.</span></div>
-          <button class="settings-btn" id="looperBtn" type="button">Open</button>
-        </div>
-        <div class="setting-row rc-hidden" id="devRow">
-          <div><strong>Developer tools</strong><span class="setting-desc">Today's secret number, A/B/C/D codes and email access.</span></div>
-          <button class="settings-btn" id="devToolsBtn" type="button">Open</button>
-        </div>
         <div class="setting-row">
           <div><strong>Fix Xies</strong><span class="setting-desc">Fix the website yourself, or save a website fix.</span></div>
           <button class="settings-btn" id="fixBtn" type="button">Open</button>
@@ -1734,7 +1660,6 @@
         </div>
         <div class="settings-actions">
           <button class="settings-btn" id="settingsHome" type="button">Start page</button>
-          <button class="settings-btn" id="lockNowBtn" type="button">Lock device</button>
           <button class="settings-btn danger" id="settingsClear" type="button">Clear guest data</button>
         </div>
         <p class="settings-note">Search with Bing, DuckDuckGo, Google or Brave. Clearing guest data removes tabs, AI chat and preferences from this device.</p>
@@ -1780,124 +1705,6 @@
 
   <div class="fm-splash" id="fmSplash" aria-hidden="true"></div>
 
-  <div class="settings" id="recloakPanel" aria-hidden="true">
-    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Re-cloak">
-      <header class="settings-head">
-        <div><h2>Re-cloak</h2><span class="settings-sub">Change the URL, tab name and logo only</span></div>
-        <button class="ai-icon" id="recloakClose" type="button" aria-label="Close Re-cloak">×</button>
-      </header>
-      <div class="settings-body">
-        <div class="rc-presets" id="rcPresets">
-          <button class="rc-preset active" type="button" data-rc-preset="classlink">ClassLink</button>
-          <button class="rc-preset" type="button" data-rc-preset="forms">Google Forms</button>
-          <button class="rc-preset" type="button" data-rc-preset="ixl">IXL</button>
-          <button class="rc-preset" type="button" data-rc-preset="edpuzzle">Edpuzzle</button>
-          <button class="rc-preset" type="button" data-rc-preset="blooket">Blooket</button>
-          <button class="rc-preset" type="button" data-rc-preset="gimkit">Gimkit</button>
-          <button class="rc-preset" type="button" data-rc-preset="kahoot">Kahoot</button>
-          <button class="rc-preset" type="button" data-rc-preset="classroom">Classroom</button>
-          <button class="rc-preset" type="button" data-rc-preset="custom">Custom</button>
-        </div>
-        <div class="rc-field"><label for="rcUrl">Displayed URL</label><input id="rcUrl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-        <div class="rc-field" style="margin-top:8px"><label for="rcTitle">Tab name</label><input id="rcTitle" type="text" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-        <div class="rc-row" style="margin-top:8px">
-          <div class="rc-field"><label for="rcLogo">Logo text</label><input id="rcLogo" type="text" maxlength="3" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-          <div class="rc-field"><label for="rcColor">Logo colour</label><input id="rcColor" type="color"></div>
-        </div>
-        <label class="rc-check" style="margin-top:10px"><input id="rcAll" type="checkbox" checked> Cloak every site I open</label>
-        <div class="rc-row" style="margin-top:10px">
-          <label class="rc-check"><input id="rcOn" type="checkbox" checked> Turn Re-cloak on</label>
-          <button class="ai-send" id="rcApply" type="button">Apply cloak</button>
-        </div>
-        <p class="review-note">Changes only the displayed address bar, browser tab name and icon. The page and tabs you are actually on stay the same. Saved on this device.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="settings" id="looperPanel" aria-hidden="true">
-    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Looper cover">
-      <header class="settings-head">
-        <div><h2>Looper cover</h2><span class="settings-sub">Record or upload the work you should be doing</span></div>
-        <button class="ai-icon" id="looperClose" type="button" aria-label="Close Looper">×</button>
-      </header>
-      <div class="settings-body">
-        <div class="rc-row">
-          <button class="settings-btn" id="loopRec" type="button">Record 30s</button>
-          <button class="settings-btn" id="loopUpload" type="button">Upload video or picture</button>
-          <input type="file" id="loopFile" accept="video/*,image/*" hidden>
-        </div>
-        <p class="review-note" id="loopNote">No clip saved yet. Record your screen for up to 30 seconds, or upload a clip or picture.</p>
-        <div class="rc-row" style="margin-top:10px">
-          <button class="settings-btn" id="loopStart" type="button">Start looper</button>
-          <button class="settings-btn" id="loopClear" type="button">Clear saved clip</button>
-        </div>
-        <p class="review-note">The looper plays your clip in a full-screen loop behind the cloaked browser bar. Press Esc or double-tap to come back. A D access code locks Re-cloak and Looper.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="settings" id="devPanel" aria-hidden="true">
-    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Developer tools">
-      <header class="settings-head">
-        <div><h2>Developer tools</h2><span class="settings-sub">Owner only · secret number resets daily</span></div>
-        <button class="ai-icon" id="devClose" type="button" aria-label="Close Developer tools">×</button>
-      </header>
-      <div class="settings-body">
-        <div class="rc-devcode" id="devToday">------</div>
-        <p class="review-note" id="devDate"></p>
-        <p class="review-note" id="devOwner"></p>
-        <div id="devCodes"></div>
-        <p class="review-note" style="margin-top:12px">Email access (shared through Xies Server when it is set, else on this device):</p>
-        <div class="rc-row">
-          <div class="rc-field"><label for="devPersonEmail">Email</label><input id="devPersonEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-        </div>
-        <div class="rc-row" style="margin-top:8px">
-          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="A">A · Everything, until stopped</option><option value="B">B · Everything, 7 days</option><option value="C">C · Everything, 24 hours</option><option value="D">D · AI only, until stopped</option></select></div>
-          <div class="rc-field"><label for="devPersonDays">Extra days (0 = use tier)</label><input id="devPersonDays" type="number" min="0" max="365" value="0"></div>
-        </div>
-        <div class="rc-row" style="margin-top:10px">
-          <button class="settings-btn" id="devPersonAdd" type="button">Add person</button>
-          <button class="settings-btn" id="devLock" type="button">Lock Developer tools</button>
-        </div>
-        <div id="devPeople"></div>
-        <p class="review-note" style="margin-top:12px">Accounts that accepted cookies (Developer = owner or dev account, Normal = regular account):</p>
-        <div id="devAccounts"></div>
-        <p class="review-note" id="devNote">Only the owner emails listed above open Developer tools automatically. Non-owner emails need a daily code or to be added here.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="loopercover rc-hidden" id="looperCover" aria-hidden="true">
-    <div class="loopbar">
-      <div class="loopbar-row">
-        <div class="looptab"><span class="loopbadge" id="loopBadge">C</span><span id="loopTitle">ClassLink</span></div>
-      </div>
-      <div class="loopbar-addr">
-        <div class="loopbar-url"><span>🔒</span><span id="loopUrl">https://launchpad.classlink.com/</span></div>
-        <span class="loopbar-pill" id="loopPill">Every site cloaked</span>
-      </div>
-    </div>
-    <video class="loopmedia rc-hidden" id="loopVideo" muted loop playsinline></video>
-    <img class="loopmedia rc-hidden" id="loopImg" alt="">
-    <button class="loopexit" id="loopExit" type="button">Exit cover (Esc)</button>
-  </div>
-
-  <div class="rc-devgate rc-hidden" id="devGate" aria-hidden="true">
-    <div class="joincard" style="text-align:left">
-      <div class="joinlogo" style="margin-left:0">D</div>
-      <h1 style="font-size:1rem">Developer tools</h1>
-      <p style="text-align:left">Enter an owner email to open Developer tools.</p>
-      <form id="devGateForm">
-        <div class="rc-field"><label for="devGateInput">Owner email (or owner secret number)</label><input id="devGateInput" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-        <div class="rc-row" style="margin-top:10px">
-          <button class="ai-send" type="submit">Open</button>
-          <button class="ai-send" id="devGateCancel" type="button" style="background:#172131;border:1px solid #2a3650;color:#dbe3f2">Cancel</button>
-        </div>
-      </form>
-      <p class="review-note" id="devGateMsg"></p>
-    </div>
-  </div>
-
   <div class="decoy" id="decoy" aria-hidden="true">
     <div class="d-top">
       <div class="d-brand"><span class="d-icon"></span>Docs</div>
@@ -1916,6 +1723,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=28b"></script>
+<script src="/ai/app.js?v=27"></script>
 </body>
 </html>
