@@ -2010,7 +2010,6 @@
 
   function navigateTab(tab, url, replace) {
     if (!url) return;
-    if (tryOpenDirectApp(url)) return;
     if (replace && tab.index >= 0) {
       tab.history[tab.index] = url;
     } else {
