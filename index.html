@@ -658,7 +658,7 @@
         <div class="start-logo">Xies</div>
         <p class="start-sub">A free web proxy that runs in this page. Type an address above or tap a shortcut.</p>
         <div class="tiles" id="tiles"></div>
-        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab. Tap AI for homework help; it's a free, slow study helper.</p>
+        <p class="start-note">Ads and trackers are filtered out by default. YouTube video links play in an embed, and ↗ opens any site directly in a new tab. Tap AI for homework help; it's a free study helper.</p>
       </div>
     </div>
   </div>
@@ -1486,8 +1486,15 @@
     }
   });
 
-  const AI_ENDPOINT = 'https://text.pollinations.ai/';
-  const AI_COOLDOWN = 45;
+  const AI_ENDPOINT = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+  const AI_MODELS = [
+    'Mistral-Small-3.2-24B-Instruct-2506',
+    'Meta-Llama-3_3-70B-Instruct',
+    'gpt-oss-20b',
+    'Qwen3.5-9B'
+  ];
+  const AI_COOLDOWN = 20;
+  let aiModelIndex = 0;
 
   function aiTabContext() {
     const tab = activeTab();
@@ -1530,7 +1537,7 @@
       strong.textContent = 'Hi, I\u2019m Xies AI.';
       welcome.appendChild(strong);
       welcome.appendChild(document.createTextNode(
-        'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free, slow helper: one reply every 45 seconds, and I can only read page text when the page was loaded through the proxy.'
+        'I can explain ideas, check your work, give practice questions, or help you get started. I\u2019m a free helper, so I can be a little slow or busy sometimes, and I can only read page text when the page was loaded through the proxy.'
       ));
       aiLog.appendChild(welcome);
     } else {
@@ -1556,7 +1563,7 @@
       aiSend.disabled = aiBusy;
       return;
     }
-    aiFoot.textContent = 'Free AI \u00b7 ready in ' + left + 's';
+    aiFoot.textContent = 'Free AI \u00b7 busy, retry in ' + left + 's';
     aiSend.disabled = true;
   }
 
@@ -1567,36 +1574,67 @@
     updateAiCooldown();
   }
 
-  function aiBuildPrompt(apiMessages) {
-    return apiMessages.map((m) => {
-      if (m.role === 'system') return 'Instructions: ' + m.content;
-      if (m.role === 'assistant') return 'Assistant: ' + m.content;
-      return 'User: ' + m.content;
-    }).join('\n\n') + '\n\nAssistant:';
-  }
-
   async function aiRequest(apiMessages) {
-    try {
-      const res = await fetch(AI_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'openai', messages: apiMessages })
-      });
-      const raw = await res.text();
-      return { res: res, raw: raw };
-    } catch (postErr) {
-      const prompt = aiBuildPrompt(apiMessages).slice(0, 9000);
+    let lastRes = null;
+    let lastRaw = '';
+    let lastError = null;
+    const startIndex = aiModelIndex;
+
+    for (let attempt = 0; attempt < AI_MODELS.length; attempt++) {
+      const model = AI_MODELS[(startIndex + attempt) % AI_MODELS.length];
+      let res;
+      let raw;
       try {
-        const res = await fetch(AI_ENDPOINT + encodeURIComponent(prompt) + '?model=openai', { cache: 'no-store' });
-        const raw = await res.text();
-        return { res: res, raw: raw };
-      } catch (getErr) {
-        const wrapped = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(AI_ENDPOINT + encodeURIComponent(prompt) + '?model=openai');
-        const res = await fetch(wrapped, { cache: 'no-store' });
-        const raw = await res.text();
-        return { res: res, raw: raw };
+        res = await fetch(AI_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: model,
+            messages: apiMessages,
+            max_tokens: 700,
+            temperature: 0.5
+          })
+        });
+        raw = await res.text();
+      } catch (err) {
+        lastError = err;
+        continue;
       }
+
+      lastRes = res;
+      lastRaw = raw;
+      aiModelIndex = (startIndex + attempt + 1) % AI_MODELS.length;
+
+      if (res.ok) {
+        try {
+          const data = JSON.parse(raw);
+          const msg = data && data.choices && data.choices[0] && data.choices[0].message;
+          let answer = msg && (msg.content || msg.reasoning_content);
+          if (Array.isArray(answer)) {
+            answer = answer.map((part) => {
+              if (typeof part === 'string') return part;
+              return part && part.text ? part.text : '';
+            }).join('');
+          }
+          if (answer && String(answer).trim()) {
+            return { res: res, raw: raw, answer: String(answer), model: model };
+          }
+        } catch (e) {
+          // The reply was not valid JSON; try another model.
+        }
+        lastError = new Error('The AI sent an empty reply.');
+        continue;
+      }
+
+      if (res.status === 429 || res.status === 503 || res.status === 404 || res.status === 400) {
+        lastError = new Error('Model unavailable or busy.');
+        continue;
+      }
+      break;
     }
+
+    if (lastRes) return { res: lastRes, raw: lastRaw, answer: '', error: lastError };
+    throw lastError || new Error('The AI could not be reached.');
   }
 
   async function aiAsk(text) {
@@ -1608,7 +1646,7 @@
       const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
       aiMessages.push({
         role: 'error',
-        content: 'The free AI is cooling down. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then ask again.'
+        content: 'The free AI is busy. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then ask again.'
       });
       aiRender();
       updateAiCooldown();
@@ -1642,45 +1680,43 @@
     try {
       const result = await aiRequest(apiMessages);
       const res = result.res;
-      const answer = String(result.raw || '').replace(/\r/g, '').trim();
-      const lower = answer.toLowerCase();
-      const isLimit = res.status === 402 || res.status === 429 || lower.indexOf('free limit reached') !== -1;
-      const isRejected = lower.indexOf('this prompt can\u2019t be used') !== -1 || lower.indexOf("this prompt can't be used") !== -1;
 
-      if (isLimit) {
-        let wait = AI_COOLDOWN;
-        const waitMatch = answer.match(/wait\s+(\d+)\s+seconds/i);
-        if (waitMatch) {
-          wait = Math.min(180, Math.max(5, parseInt(waitMatch[1], 10) + 1));
-        } else {
-          const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
-          if (retry && /^\d+$/.test(retry.trim())) {
-            wait = Math.min(180, Math.max(5, parseInt(retry.trim(), 10)));
-          }
+      if (res && res.ok && result.answer) {
+        aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
+        aiCooldownUntil = 0;
+        if (aiCooldownTimer) {
+          clearInterval(aiCooldownTimer);
+          aiCooldownTimer = null;
         }
-        aiMessages.push({ role: 'error', content: 'The free AI is cooling down. Wait ' + wait + ' seconds, then ask again.' });
-        aiRender();
-        startAiCooldown(wait);
-      } else if (isRejected) {
-        aiMessages.push({ role: 'error', content: 'The AI didn\u2019t like that prompt. Try rephrasing it simply.' });
-        aiRender();
-      } else if (!res.ok) {
-        let reason = answer.replace(/\s+/g, ' ').slice(0, 160) || ('HTTP ' + res.status);
-        try {
-          const parsed = JSON.parse(answer);
-          if (parsed && parsed.error && parsed.error.message) reason = parsed.error.message;
-        } catch (e) {
-          // Keep the plain error text.
-        }
-        aiMessages.push({ role: 'error', content: 'AI error: ' + reason });
-        aiRender();
-      } else if (!answer) {
-        aiMessages.push({ role: 'error', content: 'The AI sent an empty reply. Try again.' });
+        aiFoot.textContent = 'Free AI \u00b7 ready';
         aiRender();
       } else {
-        aiMessages.push({ role: 'assistant', content: answer.slice(0, 4000) });
-        aiRender();
-        startAiCooldown(AI_COOLDOWN);
+        const raw = String(result.raw || '').replace(/\r/g, '').trim();
+        let reason = '';
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.error) {
+            reason = parsed.error.message || (typeof parsed.error === 'string' ? parsed.error : '');
+          }
+        } catch (e) {
+          reason = raw.replace(/\s+/g, ' ').slice(0, 160);
+        }
+        if (!reason && res) reason = 'HTTP ' + res.status;
+
+        const busy = res && (res.status === 429 || res.status === 503);
+        if (busy) {
+          let wait = AI_COOLDOWN;
+          const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
+          if (retry && /^\d+$/.test(retry.trim())) {
+            wait = Math.min(60, Math.max(5, parseInt(retry.trim(), 10)));
+          }
+          aiMessages.push({ role: 'error', content: 'The free AI is busy right now. Wait ' + wait + ' seconds, then ask again.' });
+          aiRender();
+          startAiCooldown(wait);
+        } else {
+          aiMessages.push({ role: 'error', content: 'AI error: ' + (reason || 'try again') });
+          aiRender();
+        }
       }
     } catch (err) {
       aiMessages.push({ role: 'error', content: 'The AI could not be reached. Check your connection and try again.' });
