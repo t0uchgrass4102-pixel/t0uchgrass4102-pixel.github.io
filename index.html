@@ -722,6 +722,169 @@
     font-size: .7rem;
     line-height: 1.45;
   }
+  .review-btn {
+    position: fixed;
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 44;
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 999px;
+    background: #171d2a;
+    color: #dbe3f2;
+    padding: 9px 12px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+  }
+  .review-btn:active { transform: scale(.97); }
+  .review {
+    position: fixed;
+    right: 12px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    z-index: 46;
+    display: none;
+    flex-direction: column;
+    width: min(360px, calc(100vw - 24px));
+    max-height: min(70vh, 520px);
+    border-radius: 20px;
+    background: #121925;
+    border: 1px solid #2a3650;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .review.show { display: flex; }
+  .review-body {
+    padding: 12px 14px 14px;
+    overflow-y: auto;
+  }
+  .review-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .review-choice {
+    flex: 1;
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 999px;
+    background: #172131;
+    color: #b9c6dc;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: .78rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .review-choice[aria-pressed="true"] {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #fff;
+  }
+  .review-choice.good[aria-pressed="true"] {
+    background: #15803d;
+    border-color: #15803d;
+  }
+  .review-choice.bad[aria-pressed="true"] {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+  #reviewText {
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    border-radius: 12px;
+    border: 1px solid #2a3650;
+    background: #0c121d;
+    color: #e6eaf2;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: .84rem;
+    line-height: 1.4;
+    outline: none;
+  }
+  #reviewText:focus {
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, .18);
+  }
+  .review-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .review-actions .ai-send { flex: 1; }
+  .review-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .review-item {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #172131;
+    border: 1px solid #243044;
+    font-size: .78rem;
+    line-height: 1.4;
+    color: #cbd5e1;
+  }
+  .review-item.good { border-color: rgba(34, 197, 94, .35); }
+  .review-item.bad { border-color: rgba(248, 113, 113, .35); }
+  .review-item strong {
+    display: block;
+    margin-bottom: 3px;
+    font-size: .68rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #93a0b8;
+  }
+  .review-note {
+    margin: 10px 2px 0;
+    color: #6b7a93;
+    font-size: .68rem;
+    line-height: 1.4;
+  }
+  .update {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    z-index: 47;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    width: min(420px, calc(100vw - 24px));
+    padding: 9px 10px 9px 14px;
+    border-radius: 14px;
+    background: #162132;
+    border: 1px solid #2f4160;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+    transform: translateX(-50%);
+    font-size: .78rem;
+    color: #dbe3f2;
+  }
+  .update.show { display: flex; }
+  .update span { flex: 1; min-width: 0; }
+  .update button {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 999px;
+    padding: 7px 10px;
+    background: #2563eb;
+    color: #fff;
+    font: inherit;
+    font-size: .75rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .update .update-close {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    background: #233046;
+    color: #cbd5e1;
+    font-size: 1rem;
+  }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .01ms !important;
@@ -891,6 +1054,38 @@
     <div class="ai-foot" id="aiFoot">Free AI · ready</div>
   </section>
 
+  <div class="update" id="updateToast" role="status" aria-live="polite" aria-hidden="true">
+    <span id="updateText">Xies update ready</span>
+    <button id="updateReload" type="button">Reload</button>
+    <button class="update-close" id="updateClose" type="button" aria-label="Dismiss update">×</button>
+  </div>
+
+  <button class="review-btn" id="reviewBtn" type="button" aria-pressed="false" aria-label="App reviews">Reviews</button>
+  <section class="review" id="reviewPanel" aria-label="App reviews" aria-hidden="true">
+    <header class="ai-head">
+      <div>
+        <h2 class="ai-title">App reviews</h2>
+        <span class="ai-context" id="reviewContext">Help improve Xies</span>
+      </div>
+      <div class="ai-head-actions">
+        <button class="ai-icon" id="reviewClose" type="button" aria-label="Close reviews">×</button>
+      </div>
+    </header>
+    <div class="review-body">
+      <div class="review-row">
+        <button class="review-choice good" id="reviewGood" type="button" aria-pressed="false">Good</button>
+        <button class="review-choice bad" id="reviewBad" type="button" aria-pressed="false">Bad</button>
+      </div>
+      <textarea id="reviewText" rows="3" placeholder="What's good or bad? What should we fix?"></textarea>
+      <div class="review-actions">
+        <button class="ai-send" id="reviewSend" type="button">Save review</button>
+        <button class="ai-icon" id="reviewClear" type="button" title="Clear saved reviews" aria-label="Clear saved reviews">↺</button>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+      <p class="review-note">Saved on this device. Good reviews tell us what to keep; bad reviews tell us what to fix.</p>
+    </div>
+  </section>
+
   <div class="settings" id="settingsPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="Settings">
       <header class="settings-head">
@@ -987,6 +1182,9 @@
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
     { name: 'YouTube', url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', color: '#ef4444', letter: 'Y' },
+    { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
+    { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
+    { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
     { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
   ];
 
@@ -1074,6 +1272,20 @@
   const settingsClear = document.getElementById('settingsClear');
   const settingsSub = document.getElementById('settingsSub');
   const aboutBlankBtn = document.getElementById('aboutBlankBtn');
+  const reviewBtn = document.getElementById('reviewBtn');
+  const reviewPanel = document.getElementById('reviewPanel');
+  const reviewClose = document.getElementById('reviewClose');
+  const reviewContext = document.getElementById('reviewContext');
+  const reviewGood = document.getElementById('reviewGood');
+  const reviewBad = document.getElementById('reviewBad');
+  const reviewText = document.getElementById('reviewText');
+  const reviewSend = document.getElementById('reviewSend');
+  const reviewClear = document.getElementById('reviewClear');
+  const reviewList = document.getElementById('reviewList');
+  const updateToast = document.getElementById('updateToast');
+  const updateText = document.getElementById('updateText');
+  const updateReload = document.getElementById('updateReload');
+  const updateClose = document.getElementById('updateClose');
 
   const tabs = [];
   let activeId = null;
@@ -1107,6 +1319,16 @@
   let settingsOpen = false;
   let blockPopups = storageGet('xies_block_popups') !== '0';
   const pageCache = new Map();
+  let reviewOpen = false;
+  let reviewType = '';
+  let pendingUpdate = '';
+  let reviews = [];
+  try {
+    reviews = JSON.parse(storageGet('xies_reviews') || '[]');
+    if (!Array.isArray(reviews)) reviews = [];
+  } catch (e) {
+    reviews = [];
+  }
 
   const decoder = document.createElement('textarea');
 
@@ -1255,6 +1477,21 @@
     steam: 'https://store.steampowered.com/',
     epicgames: 'https://store.epicgames.com/'
   };
+
+  const DIRECT_HOSTS = [
+    'tiktok.com', 'kick.com', 'twitch.tv', 'youtube.com', 'youtubekids.com',
+    'instagram.com', 'facebook.com', 'snapchat.com', 'discord.com', 'netflix.com',
+    'hulu.com', 'disneyplus.com', 'max.com', 'primevideo.com', 'peacocktv.com',
+    'paramountplus.com', 'tubitv.com', 'pluto.tv', 'crunchyroll.com', 'spotify.com',
+    'soundcloud.com', 'reddit.com', 'pinterest.com', 'whatsapp.com', 'telegram.org',
+    'roblox.com', 'canva.com', 'khanacademy.org', 'quizlet.com', 'brainly.com',
+    'blooket.com', 'gimkit.com', 'kahoot.it', 'quizizz.com', 'prodigygame.com',
+    'desmos.com', 'wolframalpha.com', 'photopea.com', 'x.com', 'twitter.com',
+    'chatgpt.com', 'gemini.google.com', 'claude.ai', 'character.ai', 'google.com',
+    'duckduckgo.com', 'search.brave.com', 'espn.com', 'imdb.com', 'weather.com',
+    'outlook.live.com', 'office.com', 'teams.microsoft.com', 'zoom.us',
+    'play.google.com', 'apple.com', 'archive.org', 'webtoons.com', 'archiveofourown.org'
+  ];
 
   function searchUrlFor(query) {
     const engine = storageGet('xies_search_engine') || 'bing';
@@ -1740,8 +1977,32 @@
     });
   }
 
+  function shouldOpenDirect(url) {
+    if (!url) return false;
+    if (parseYouTube(url)) return false;
+    try {
+      const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      for (const d of DIRECT_HOSTS) {
+        if (host === d || host.endsWith('.' + d)) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function tryOpenDirectApp(url) {
+    if (!shouldOpenDirect(url)) return false;
+    let w = null;
+    try {
+      w = window.open(url, '_blank');
+    } catch (e) {}
+    if (!w) return false;
+    try { w.opener = null; } catch (e) {}
+    return true;
+  }
+
   function navigateTab(tab, url, replace) {
     if (!url) return;
+    if (tryOpenDirectApp(url)) return;
     if (replace && tab.index >= 0) {
       tab.history[tab.index] = url;
     } else {
@@ -2223,21 +2484,35 @@
   function openAboutBlank() {
     let w = null;
     try {
-      w = window.open('about:blank', '_blank');
+      w = window.open('', '_blank');
     } catch (e) {}
     if (!w) {
       settingsSub.textContent = 'Pop-up blocked. Allow pop-ups and tap Open again.';
       return;
     }
-    try {
-      w.document.open();
-      w.document.write(PAGE_HTML);
-      w.document.close();
-      settingsSub.textContent = 'Opened in a new tab at about:blank.';
-      openSettings(false);
-    } catch (e) {
-      settingsSub.textContent = 'Could not write the about:blank page. Try again.';
+    const writePage = () => {
+      try {
+        w.document.open();
+        w.document.write(PAGE_HTML);
+        w.document.close();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    };
+    if (!writePage()) {
+      setTimeout(() => {
+        if (writePage()) {
+          settingsSub.textContent = 'Opened in a new tab at about:blank.';
+          openSettings(false);
+        } else {
+          settingsSub.textContent = 'Could not write the about:blank page. Try again.';
+        }
+      }, 300);
+      return;
     }
+    settingsSub.textContent = 'Opened in a new tab at about:blank.';
+    openSettings(false);
   }
 
   settingsBtn.addEventListener('click', () => openSettings(!settingsOpen));
@@ -2283,6 +2558,146 @@
     }
   });
 
+  function reviewAppName() {
+    const tab = activeTab();
+    if (!tab || !currentUrl(tab)) return 'Xies start page';
+    return (tab.title || 'this page').slice(0, 48);
+  }
+
+  function syncReviewChoices() {
+    reviewGood.setAttribute('aria-pressed', reviewType === 'good' ? 'true' : 'false');
+    reviewBad.setAttribute('aria-pressed', reviewType === 'bad' ? 'true' : 'false');
+  }
+
+  function renderReviews() {
+    reviewList.textContent = '';
+    if (!reviews.length) {
+      const empty = document.createElement('div');
+      empty.className = 'review-item';
+      empty.textContent = 'No reviews saved yet. Tell us what to keep or fix.';
+      reviewList.appendChild(empty);
+      return;
+    }
+    reviews.slice(0, 8).forEach((r) => {
+      const item = document.createElement('div');
+      item.className = 'review-item ' + (r.type === 'good' ? 'good' : r.type === 'bad' ? 'bad' : '');
+      const strong = document.createElement('strong');
+      const label = r.type === 'good' ? 'Good' : r.type === 'bad' ? 'Bad' : 'Note';
+      let when = '';
+      try {
+        when = new Date(r.at || Date.now()).toLocaleDateString();
+      } catch (e) {
+        when = '';
+      }
+      strong.textContent = label + ' \u00b7 ' + (r.app || 'Xies') + (when ? ' \u00b7 ' + when : '');
+      const body = document.createElement('div');
+      body.textContent = r.text || '';
+      item.appendChild(strong);
+      item.appendChild(body);
+      reviewList.appendChild(item);
+    });
+  }
+
+  function openReview(open) {
+    reviewOpen = open;
+    reviewPanel.classList.toggle('show', open);
+    reviewPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    reviewBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    if (open) {
+      if (aiOpen) aiSetOpen(false);
+      reviewContext.textContent = 'About: ' + reviewAppName();
+      renderReviews();
+      syncReviewChoices();
+      setTimeout(() => {
+        try { reviewText.focus(); } catch (e) {}
+      }, 80);
+    }
+  }
+
+  function saveReview() {
+    const text = reviewText.value.trim();
+    if (!text) {
+      try { reviewText.focus(); } catch (e) {}
+      return;
+    }
+    reviews.unshift({
+      type: reviewType || 'note',
+      text: text.slice(0, 600),
+      at: Date.now(),
+      app: reviewAppName()
+    });
+    if (reviews.length > 20) reviews = reviews.slice(0, 20);
+    storageSet('xies_reviews', JSON.stringify(reviews));
+    reviewText.value = '';
+    reviewType = '';
+    syncReviewChoices();
+    renderReviews();
+    reviewSend.textContent = 'Saved';
+    setTimeout(() => { reviewSend.textContent = 'Save review'; }, 1200);
+  }
+
+  reviewBtn.addEventListener('click', () => openReview(!reviewOpen));
+  reviewClose.addEventListener('click', () => openReview(false));
+  reviewGood.addEventListener('click', () => {
+    reviewType = reviewType === 'good' ? '' : 'good';
+    syncReviewChoices();
+  });
+  reviewBad.addEventListener('click', () => {
+    reviewType = reviewType === 'bad' ? '' : 'bad';
+    syncReviewChoices();
+  });
+  reviewSend.addEventListener('click', saveReview);
+  reviewClear.addEventListener('click', () => {
+    reviews = [];
+    storageSet('xies_reviews', '[]');
+    reviewType = '';
+    syncReviewChoices();
+    renderReviews();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && reviewOpen) {
+      e.preventDefault();
+      openReview(false);
+    }
+  });
+
+  function checkForUpdate() {
+    if (!/^https?:$/.test(window.location.protocol)) return;
+    const today = new Date().toISOString().slice(0, 10);
+    if (storageGet('xies_update_day') === today) return;
+    storageSet('xies_update_day', today);
+    fetch('/version.json?ts=' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data || !data.version) return;
+        const seen = storageGet('xies_seen_version');
+        if (!seen) {
+          storageSet('xies_seen_version', data.version);
+          return;
+        }
+        if (seen !== data.version) {
+          pendingUpdate = String(data.version);
+          updateText.textContent = 'Xies update ready' + (data.notes ? ': ' + data.notes : '');
+          updateToast.classList.add('show');
+          updateToast.setAttribute('aria-hidden', 'false');
+        }
+      })
+      .catch(() => {});
+  }
+
+  updateReload.addEventListener('click', () => {
+    if (pendingUpdate) storageSet('xies_seen_version', pendingUpdate);
+    window.location.reload();
+  });
+  updateClose.addEventListener('click', () => {
+    if (pendingUpdate) storageSet('xies_seen_version', pendingUpdate);
+    updateToast.classList.remove('show');
+    updateToast.setAttribute('aria-hidden', 'true');
+  });
+
+  renderReviews();
+  syncReviewChoices();
+
   aiRender();
 
   cookieAccept.addEventListener('click', () => saveCookieChoice('accepted'));
@@ -2294,6 +2709,7 @@
   renderTabs();
   activateTab(first.id);
   applyDocumentChrome();
+  setTimeout(checkForUpdate, 1500);
 })();
 </script>
 </body>
