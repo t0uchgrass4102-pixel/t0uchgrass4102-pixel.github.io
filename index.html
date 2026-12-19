@@ -2203,6 +2203,7 @@
   function youtubeEmbedUrl(yt) {
     const params = new URLSearchParams();
     params.set('rel', '0');
+    params.set('modestbranding', '1');
     params.set('playsinline', '1');
     if (yt.start) params.set('start', yt.start);
     if (yt.id) {
@@ -2245,6 +2246,7 @@
   function youtubeDoc(yt, originalUrl) {
     const params = new URLSearchParams();
     params.set('rel', '0');
+    params.set('modestbranding', '1');
     params.set('playsinline', '1');
     if (yt.start) params.set('start', yt.start);
     let src;
@@ -2266,18 +2268,20 @@
       'padding:10px 14px;border-bottom:1px solid #1c2230;font-size:.85rem;font-weight:600}' +
       'header a{color:#93c5fd;text-decoration:none;font-weight:600}' +
       '.player{flex:1;display:grid;place-items:center;padding:12px}' +
-      '.wrap{width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:14px;' +
+      '.wrap{position:relative;width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:14px;' +
       'overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45)}' +
+      '.topshield{position:absolute;left:0;right:0;top:0;height:52px;z-index:4;background:transparent}' +
       'iframe{width:100%;height:100%;border:0;display:block}' +
       '.note{margin:0;padding:0 14px 16px;text-align:center;color:#6b7a93;font-size:.72rem;line-height:1.5}' +
       '</style></head><body>' +
-      '<header><span>YouTube</span><a href="' + escapeHtml(originalUrl) + '" target="_blank" rel="noopener">Open on YouTube</a></header>' +
+      '<header><span>YouTube inside Xies</span><span>In-page player</span></header>' +
       '<div class="player"><div class="wrap">' +
       '<iframe src="' + escapeHtml(src) + '" title="YouTube video player" ' +
       'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" ' +
       'allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
+      '<div class="topshield"></div>' +
       '</div></div>' +
-      '<p class="note">This plays from YouTube\u2019s own embed. Open it on YouTube for search, comments and sign-in.</p>' +
+      '<p class="note">Plays inside Xies. The top of the player is shielded so tapping the video never sends you out to YouTube.</p>' +
       '</body></html>';
   }
 
@@ -4168,7 +4172,8 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v20', n: 'Fortnite, Roblox, Scott Games, Minecraft and Newgrounds now always show the clean in-Xies search page instead of a black screen.' },
+    { v: 'v21', n: 'YouTube plays inside Xies; its top bar is shielded so tapping never sends you out to a blocked YouTube page.' },
+    { v: 'v20', n: 'Fortnite, Roblox, Scott Games, Minecraft and Newgrounds show a clean in-Xies search page instead of a black screen.' },
     { v: 'v19', n: 'Removed the Open Direct button; heavy app pages show a search page instead of a black screen.' },
     { v: 'v18', n: 'Name stays Xies. Fresh build to clear cached Xies Hub title.' },
     { v: 'v17', n: 'Tic Tac Toe removed from Xies. Games panel now has FNAF, FNF, Fortnite and Minecraft.' },
