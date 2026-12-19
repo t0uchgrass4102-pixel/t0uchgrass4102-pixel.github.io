@@ -600,16 +600,7 @@
   }
 
   function parseYouTubeHome(rawUrl) {
-    let u;
-    try { u = new URL(rawUrl); } catch (e) { return null; }
-    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
-    if (host !== 'youtube.com' && host !== 'music.youtube.com') return null;
-    if (u.pathname === '/' || u.pathname === '') return { query: '' };
-    if (u.pathname === '/results' || u.pathname === '/search') {
-      return { query: u.searchParams.get('search_query') || u.searchParams.get('query') || '' };
-    }
-    if (u.pathname === '/feed/trending' || u.pathname === '/feed/explore') return { query: '' };
-    return null;
+    return null; // Tiles open the real YouTube page through the proxy instead of a custom hub
   }
 
   function fmtDur(sec) {
@@ -1067,23 +1058,7 @@
   }
 
   function appHomeInfo(rawUrl) {
-    let u;
-    try { u = new URL(rawUrl); } catch (e) { return null; }
-    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
-    const path = u.pathname;
-    if (host === 'youtube.com' && (path === '/' || path === '') && !parseYouTube(rawUrl)) {
-      return { name: 'YouTube', query: 'site:youtube.com inurl:watch ', color: '#ef4444' };
-    }
-    if (host === 'tiktok.com' && (path === '/' || path === '/foryou' || path === '/following' || path === '/explore' || path === '/search')) {
-      return { name: 'TikTok', query: 'site:tiktok.com inurl:video ', color: '#ec4899' };
-    }
-    if (host === 'twitch.tv' && (path === '/' || path === '')) {
-      return { name: 'Twitch', query: 'site:twitch.tv ', color: '#9146ff' };
-    }
-    if (host === 'kick.com' && (path === '/' || path === '')) {
-      return { name: 'Kick', query: 'site:kick.com ', color: '#22c55e' };
-    }
-    return null;
+    return null; // Pressing YouTube, TikTok, Twitch or Kick now opens the real site, not a custom search page
   }
 
   function appSearchDoc(info) {
@@ -1288,7 +1263,7 @@
   }
 
   function isBlackApp(url, html) {
-    return !!appHostOf(url);
+    return false; // Heavy apps load the real site HTML through the proxy or Xies Server, like Opium
   }
 
   function appFallbackDoc(url, html) {
@@ -3737,6 +3712,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v33', n: 'Pressing YouTube, TikTok, Twitch, Kick, Roblox, Fortnite, Minecraft, FNAF, FNF and the other app tiles now opens the real website through Xies instead of a custom search or hub page. Games load their real page too, and the AI stays on maintenance.' },
     { v: 'v32', n: 'Xies AI and FreeMilk AI are now on full maintenance, so the AI is unavailable to everyone. Developer tools have an AI maintenance on/off button so the owner can turn it back on.' },
     { v: 'v31', n: 'Fix Xies now checks all Xies websites and passes the report to Xies AI so it can help fix them. Joining with a developer email plays the FBI split-and-rebuild animation, which can also be downloaded from Developer tools. Owner emails still skip the code.' },
     { v: 'v30', n: 'Developer tools add a blacklist with one-time re-entry codes, daily codes give non-owner emails 1 day of access (owner emails stay unlimited), and FreeMilk AI stays on maintenance for everyone except owner emails. AI API keys in Settings can use any provider or model.' },
