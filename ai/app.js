@@ -1748,6 +1748,14 @@
         gamesPanel.setAttribute('aria-hidden', 'false');
         return;
       }
+      if (btn.id === 'exploreFreeMilk') {
+        openFreeMilkAI();
+        return;
+      }
+      if (btn.id === 'exploreFix') {
+        openFix(true);
+        return;
+      }
       const tab = activeTab();
       if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
     });
@@ -1802,7 +1810,6 @@
     fixPanel.addEventListener('click', (e) => { if (e.target === fixPanel) openFix(false); });
   }
   if (fixBtn) fixBtn.addEventListener('click', () => openFix(true));
-  if (exploreFix) exploreFix.addEventListener('click', () => openFix(true));
   if (fixSave) fixSave.addEventListener('click', () => {
     const text = safeFixText(fixText ? fixText.value : '');
     if (!text) {
@@ -2559,7 +2566,6 @@
   document.querySelectorAll('#aiFmChips .ai-chip').forEach((chip) => {
     chip.addEventListener('click', () => aiAsk(chip.getAttribute('data-prompt') || chip.textContent));
   });
-  if (exploreFreeMilk) exploreFreeMilk.addEventListener('click', openFreeMilkAI);
 
   function syncSettings() {
     searchEngineSel.value = storageGet('xies_search_engine') || 'bing';
