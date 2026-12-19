@@ -1045,6 +1045,7 @@
       <button class="ai-chip" type="button" data-prompt="Explain the page I'm on step by step, in simple terms.">Explain page</button>
       <button class="ai-chip" type="button" data-prompt="Give me 3 practice questions about the page I'm on, then wait for my answers.">Quiz me</button>
       <button class="ai-chip" type="button" data-prompt="Help me get started on my homework. Ask me what I'm working on.">Help with homework</button>
+      <button class="ai-chip" id="aiScreen" type="button">Share screen</button>
     </div>
     <div class="ai-log" id="aiLog" aria-live="polite"></div>
     <form class="ai-form" id="aiForm">
@@ -1268,6 +1269,7 @@
   const aiSend = document.getElementById('aiSend');
   const aiFoot = document.getElementById('aiFoot');
   const aiClear = document.getElementById('aiClear');
+  const aiScreen = document.getElementById('aiScreen');
   const aiClose = document.getElementById('aiClose');
   const aiContextEl = document.getElementById('aiContext');
   const settingsBtn = document.getElementById('settingsBtn');
@@ -2431,14 +2433,15 @@
     updateAiCooldown();
   }
 
-  async function aiRequest(apiMessages) {
+  async function aiRequest(apiMessages, models) {
     let lastRes = null;
     let lastRaw = '';
     let lastError = null;
-    const startIndex = aiModelIndex;
+    const list = Array.isArray(models) && models.length ? models : AI_MODELS;
+    const startIndex = list === AI_MODELS ? aiModelIndex : 0;
 
-    for (let attempt = 0; attempt < AI_MODELS.length; attempt++) {
-      const model = AI_MODELS[(startIndex + attempt) % AI_MODELS.length];
+    for (let attempt = 0; attempt < list.length; attempt++) {
+      const model = list[(startIndex + attempt) % list.length];
       let res;
       let raw;
       try {
@@ -2460,7 +2463,7 @@
 
       lastRes = res;
       lastRaw = raw;
-      aiModelIndex = (startIndex + attempt + 1) % AI_MODELS.length;
+      if (list === AI_MODELS) aiModelIndex = (startIndex + attempt + 1) % list.length;
 
       if (res.ok) {
         try {
@@ -2585,6 +2588,93 @@
     }
   }
 
+  async function aiAskScreen() {
+    if (aiBusy) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      aiMessages.push({ role: 'error', content: 'Screen sharing is not available in this browser. Try Chrome on a Chromebook or computer.' });
+      aiRender();
+      return;
+    }
+    if (aiCooldownUntil > Date.now()) {
+      const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
+      aiMessages.push({ role: 'error', content: 'The free AI is busy. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then share your screen.' });
+      aiRender();
+      updateAiCooldown();
+      return;
+    }
+
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 4 }, audio: false });
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.muted = true;
+      await video.play();
+      await new Promise((r) => setTimeout(r, 450));
+      const maxW = 960;
+      const vw = video.videoWidth || 960;
+      const vh = video.videoHeight || 600;
+      const scale = Math.min(1, maxW / Math.max(1, vw));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(vw * scale));
+      canvas.height = Math.max(1, Math.round(vh * scale));
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const image = canvas.toDataURL('image/jpeg', 0.72);
+      try { video.pause(); } catch (e) {}
+      try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      stream = null;
+
+      aiBusy = true;
+      aiSend.disabled = true;
+      aiSend.textContent = '\u2026';
+      aiMessages.push({ role: 'user', content: 'I shared my screen. Help me with what is on it.' });
+      aiRender();
+
+      const ctx = aiTabContext();
+      const sys = 'You are Xies AI, a calm study helper. The user shared a screenshot of their screen. ' +
+        'Read what is on screen and help with schoolwork, homework, or the app they are using. ' +
+        'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
+        (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '');
+      const apiMessages = [
+        { role: 'system', content: sys.slice(0, 1800) },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Here is a screenshot of my screen. What is on it, and how can you help?' },
+            { type: 'image_url', image_url: { url: image } }
+          ]
+        }
+      ];
+      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b']);
+      const res = result.res;
+      if (res && res.ok && result.answer) {
+        aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
+        aiCooldownUntil = 0;
+        aiFoot.textContent = 'Free AI \u00b7 ready';
+        aiRender();
+      } else {
+        let reason = '';
+        try {
+          const parsed = JSON.parse(String(result.raw || ''));
+          if (parsed && parsed.error) reason = parsed.error.message || '';
+        } catch (e) {}
+        if (!reason && res) reason = 'HTTP ' + res.status;
+        aiMessages.push({ role: 'error', content: 'Screen help failed: ' + (reason || 'try again') });
+        aiRender();
+      }
+    } catch (err) {
+      if (stream) {
+        try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      }
+      aiMessages.push({ role: 'error', content: 'Screen sharing was cancelled or blocked. Allow it and try again.' });
+      aiRender();
+    } finally {
+      aiBusy = false;
+      aiSend.textContent = 'Ask';
+      aiSend.disabled = aiCooldownUntil > Date.now();
+    }
+  }
+
   aiBtn.addEventListener('click', () => aiSetOpen(!aiOpen));
   aiClose.addEventListener('click', () => aiSetOpen(false));
   aiClear.addEventListener('click', () => {
@@ -2609,6 +2699,10 @@
   });
   document.querySelectorAll('.ai-chip').forEach((chip) => {
     chip.addEventListener('click', () => {
+      if (chip.id === 'aiScreen') {
+        aiAskScreen();
+        return;
+      }
       aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
     });
   });
