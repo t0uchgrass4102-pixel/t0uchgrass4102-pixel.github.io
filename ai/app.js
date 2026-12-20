@@ -2580,7 +2580,7 @@
       '.explore{gap:8px;margin-top:34px}' +
       '.explore-btn{background:rgba(88,28,135,.34);border:1px solid rgba(168,85,247,.32);color:#d9c8f7;padding:8px 13px;font-size:.74rem}' +
       '.explore-btn:active{transform:scale(.97);background:rgba(126,34,206,.48)}' +
-      '.start{overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+      '.start{overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:auto!important}' +
       '.start-inner{padding-bottom:8px}' +
       '.tile-bar{position:absolute;left:8px;right:8px;bottom:6px;z-index:3;height:3px;border-radius:999px;background:rgba(10,5,20,.42);overflow:hidden;opacity:0;transition:opacity .25s;pointer-events:none}' +
       '.tile.loading .tile-bar,.tile.done .tile-bar{opacity:1}' +
@@ -7087,6 +7087,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v92', n: 'The home screen now scrolls right away with touch, trackpad, mouse wheel and the keyboard, so the new Recently opened row and all the app tiles are always easy to reach.' },
     { v: 'v91', n: 'Xies now loads pages before you tap them: the home screen app tiles and your recently opened sites each show a short loading bar while their page is preloaded in the background through your Xies Servers, and recently opened sites get their own row of tiles on the home screen. Opening a prefetched page and switching between tabs is instant because every open tab and prefetched page stays loaded, and when a page fails on one Xies Server Xies retries it automatically on the next server and then the free relays before any error shows. The home screen scrolls freely, and the extra second search bar is gone so there is one address bar at the top.' },
     { v: 'v90', n: 'Chromebook mode now says the right thing when it turns on by itself: on a Chromebook the banner says Chromebook mode on, and it only says Linewize detected when Linewize was really found on the page. Chromebook mode was also tested with a ChromeOS browser: it turns itself on, it stays off after you turn it off yourself, its cloaked server requests and its encoded Xies Server fetch work, the Settings switches, the search engine sync between Settings and the second bar, and Alt+S all work on a Chromebook.' },
     { v: 'v89', n: 'The Blocked page now fits a short Chromebook window: the whole page shows from the top and scrolls, so the door, the Blocked title, the address and the Try again button are always visible instead of the top being cut off.' },
