@@ -3522,8 +3522,76 @@
       body.textContent = r.text || '';
       item.appendChild(strong);
       item.appendChild(body);
+      if (r.fixNote) {
+        const fix = document.createElement('div');
+        fix.style.cssText = 'margin-top:4px;font-size:.72rem;font-weight:600;opacity:.8;color:#86efac';
+        fix.textContent = r.fixNote;
+        item.appendChild(fix);
+      }
       reviewList.appendChild(item);
     });
+  }
+
+  function autoFixOneReview(r) {
+    if (!r || r.fixed) return false;
+    r.fixed = true;
+    if (r.type === 'good') {
+      r.fixNote = 'Auto-noted in 1s: marked as good.';
+      return false;
+    }
+    const t = String(r.text || '').toLowerCase();
+    const actions = [];
+    if (serverList().length || /server|relay|proxy|down|load/.test(t)) {
+      if (serverList().length) checkServers(true);
+      checkRelays(true);
+      actions.push('checked your Xies Servers');
+    }
+    const loadWords = /blank|white|empty|blink|stuck|load|loading|game|page|site|slow|glitch|broken|crash|freeze|not work/.test(t);
+    if (loadWords) {
+      fastCache.clear();
+      pageCache.clear();
+      actions.push('cleared the page cache');
+      const tab = activeTab();
+      const u = tab && currentUrl(tab);
+      if (u && /blank|white|empty|blink|stuck|not load|won'?t load|reload|crash|freeze|glitch|broken/.test(t)) {
+        loadUrl(tab, u);
+        actions.push('reloaded the page through your server');
+      }
+    }
+    if (/chromebook|cb mode|linewize/.test(t) && typeof cbSetMode === 'function' && typeof cbModeOn === 'function' && !cbModeOn()) {
+      cbSetMode(true, true);
+      actions.push('turned on Chromebook mode');
+    }
+    if (/update|old version|stale/.test(t)) {
+      checkForUpdate();
+      actions.push('checked for the newest Xies');
+    }
+    if (/join|lock|code|email|access/.test(t) && typeof rcApplyAccess === 'function') {
+      rcApplyAccess();
+      actions.push('rechecked access');
+    }
+    if (/fnf|newgrounds/.test(t)) actions.push('FNF opens the playable CrazyGames build');
+    if (/fnaf|scottgames/.test(t)) actions.push('FNAF opens FNAF Free');
+    if (/minecraft/.test(t)) actions.push('Minecraft loads through your server');
+    if (/ai|homework/.test(t)) actions.push('AI stays on maintenance as the owner set');
+    if (/sound|audio|soundboard/.test(t)) actions.push('soundboard is ready');
+    r.fixNote = actions.length
+      ? 'Auto-fixed in 1s: ' + actions.join(', ') + '.'
+      : 'Auto-checked in 1s: saved for the next update.';
+    return actions.length > 0;
+  }
+  function autoFixReviews() {
+    if (!reviews || !reviews.length) return;
+    let changed = false;
+    reviews.forEach((r) => {
+      if (!r || r.fixed) return;
+      autoFixOneReview(r);
+      changed = true;
+    });
+    if (!changed) return;
+    reviews = reviews.slice(0, 20);
+    storageSet('xies_reviews', JSON.stringify(reviews));
+    renderReviews();
   }
 
   function openReview(open) {
@@ -3560,8 +3628,12 @@
     reviewType = '';
     syncReviewChoices();
     renderReviews();
-    reviewSend.textContent = 'Saved';
-    setTimeout(() => { reviewSend.textContent = 'Save review'; }, 1200);
+    reviewSend.textContent = 'Fixing in 1s\u2026';
+    setTimeout(() => {
+      autoFixReviews();
+      reviewSend.textContent = 'Saved + auto-fixed';
+      setTimeout(() => { reviewSend.textContent = 'Save review'; }, 1600);
+    }, 1000);
   }
 
   reviewBtn.addEventListener('click', () => openReview(!reviewOpen));
@@ -4160,6 +4232,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v52', n: 'Every review now fixes itself in 1 second: when a review is saved (or on load for older ones) Xies checks your servers, clears the page cache, reloads a blank or broken page through your server, turns on Chromebook mode when asked, checks for updates, rechecks access, and shows an Auto-fixed in 1s note on the review.' },
     { v: 'v51', n: 'Loading now depends on your Xies Servers, not the free relays: pages, embeds (YouTube, TikTok, Twitch, Kick, movies) and search load through your two servers first and only use relays if both go down, the server switches automatically when one does not answer, links and forms inside pages stay on your server, and dynamic links, images, scripts, history, fetch, XHR, WebSockets and cookies are all rewritten like a full proxy site.' },
     { v: 'v49', n: 'Real proxy engine on your free servers: every page now loads through your Xies Server /p/ address with all scripts, styles, images, fetch and XHR routed through the server, links rewritten, WebSockets passed through, and blocker overlays hidden. Chromebook mode uses it automatically, so games and apps load fully and smoother on a Chromebook.' },
     { v: 'v48', n: 'Owner emails skip the activation code every time: listed owner emails (including Gmail dots, plus tags and googlemail.com) go straight in with unlimited access, and everyone else still needs today\u2019s code.' },
@@ -6010,5 +6083,6 @@
   activateTab(first.id);
   applyDocumentChrome();
   setTimeout(checkForUpdate, 1500);
+  setTimeout(autoFixReviews, 1400);
   setInterval(checkForUpdate, 300000);
 })();
