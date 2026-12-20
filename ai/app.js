@@ -1243,7 +1243,8 @@
         'var RP=' + JSON.stringify(rawPrefixes).replace(/</g, '\\u003c') + ';' +
         'function host(u){try{return new URL(u,document.baseURI||location.href).hostname.toLowerCase()}catch(e){return""}}' +
         'function isF(u){return FILTER.test(host(u))}' +
-        'function relayUrls(u){try{var x=new URL(u,document.baseURI||location.href);if(!/^https?:$/i.test(x.protocol))return null;if(x.hostname.indexOf("cors.dev")!==-1||x.hostname.indexOf("cors.eu.org")!==-1||x.hostname.indexOf("cors.workers.dev")!==-1||x.hostname.indexOf("herokuapp.com")!==-1)return null;if(x.hostname===location.hostname)return null;var a=[];for(var i=0;i<SP.length;i++)a.push(SP[i]+encodeURIComponent(x.href));for(var j=0;j<RP.length;j++)a.push(RP[j]+x.href);return a}catch(e){return null}}' +
+        'var PH="";try{PH=new URL(document.baseURI||location.href).hostname.toLowerCase()}catch(e){}' +
+        'function relayUrls(u){try{var x=new URL(u,document.baseURI||location.href);if(!/^https?:$/i.test(x.protocol))return null;if(x.hostname.indexOf("cors.dev")!==-1||x.hostname.indexOf("cors.eu.org")!==-1||x.hostname.indexOf("cors.workers.dev")!==-1||x.hostname.indexOf("herokuapp.com")!==-1)return null;if(x.hostname===PH||x.hostname===location.hostname)return null;var a=[];for(var i=0;i<SP.length;i++)a.push(SP[i]+encodeURIComponent(x.href));for(var j=0;j<RP.length;j++)a.push(RP[j]+x.href);return a}catch(e){return null}}' +
         'try{var of=window.fetch;if(of){window.fetch=function(input,init){try{var m=init&&init.method?String(init.method).toUpperCase():"GET";var u=typeof input==="string"?input:(input&&input.url)||"";if(m==="GET"||m==="HEAD"){if(isF(u))return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}));var list=u?relayUrls(u):null;if(list&&list.length){var self=this,i=0;var go=function(){if(i>=list.length)return of.call(self,u,init);var r=list[i++];return new Promise(function(res,rej){var done=false;var tm=setTimeout(function(){if(!done){done=true;rej(new Error("t"))}},4000);of.call(self,r,init).then(function(x){if(done)return;done=true;clearTimeout(tm);if(x&&x.ok)res(x);else rej(new Error("s"))},function(e){if(done)return;done=true;clearTimeout(tm);rej(e)})}).then(function(x){return x},go)};return go()}}}catch(e){}return of.apply(this,arguments)}}}catch(e){}' +
         'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{if(/^get$/i.test(String(m||""))){if(isF(u))u="data:application/json,%7B%7D";else{var l=relayUrls(u);if(l&&l.length)u=l[0]}}}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
         '})();<\/script>';
@@ -1454,6 +1455,16 @@
     });
   }
 
+  function relayPageOk(text) {
+    if (!text || text.length < 40) return false;
+    if (!/<(?:!doctype\s+html|html|head|body|frameset)\b/i.test(text)) return false;
+    const title = ((text.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (/^(just a moment|attention required|too many requests|bad gateway|service unavailable|origin is unreachable|web server is returning|cloudflare|corsproxy|cors\.dev|allorigins|killcors)/.test(title)) return false;
+    const head = text.slice(0, 4000).toLowerCase();
+    if (/cf-browser-verification|challenge-platform|just a moment\.\.\.|checking your browser before|enable javascript and cookies to continue|origin dns error|web server is down|error 10\d\d/.test(head)) return false;
+    return true;
+  }
+
   async function fetchViaProxy(url) {
     const cached = fastCache.get(url);
     if (cached && Date.now() - cached.t < 300000) return cached.html;
@@ -1475,7 +1486,7 @@
           })
           .then((text) => {
             clearTimeout(timer);
-            if (!text || text.length < 20) throw new Error('Relay returned an empty page');
+            if (!relayPageOk(text)) throw new Error('Relay returned a blank or error page');
             resolve({ text: text, ctrl: ctrl });
           })
           .catch((err) => {
@@ -3843,6 +3854,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v43', n: 'Fixed blank pages when pressing a website: Xies now skips relays that answer with a blank or error page and waits for a real page, and Chromebook mode no longer sends a site\u2019s own requests through relays or turns itself on just because another relay test was cancelled.' },
     { v: 'v42', n: 'Chromebook mode is smoother on Chromebooks: it turns on by itself when Linewize appears or any request gets blocked, uses your free servers first and retries another relay automatically when one stalls, hides more blocker overlays, and pauses the drifting background so pages scroll without lag.' },
     { v: 'v41', n: 'Xies Server now takes a list of free servers (Cloudflare Workers, Render, Deno, Oracle): paste one or more addresses, Xies checks each one, uses the fastest healthy server first for every page, search and game, and switches to the next server \u2014 then free relays \u2014 if one goes down. Chromebook mode uses the same servers first for its cloaked requests.' },
     { v: 'v40', n: 'Xies Server is now plugged in for free servers from Cloudflare Workers, Render, Deno or Oracle: paste the free server address and Xies checks it, shows Connected, and sends every page, search and game through it first with free relays as backup. A Node copy (server/node-server.mjs) is included for Render, Oracle and Deno.' },
@@ -5500,19 +5512,26 @@
   function cbAutoCheck() {
     if (cbLinewizeMarkers()) cbAutoEnable('Linewize detected');
   }
+  let cbNetFails = 0;
   try {
     if (window.fetch) {
       const nativeFetch = window.fetch.bind(window);
       window.fetch = function () {
         return nativeFetch.apply(null, arguments).catch((err) => {
           try {
+            if (err && err.name === 'AbortError') throw err;
             const u = arguments && arguments[0];
             const url = typeof u === 'string' ? u : (u && u.url) || '';
             if (cbIsChromebook() && !cbModeOn()) {
               if (/linewize|linewise|qoria/i.test(url)) cbAutoEnable('Linewize blocked a request');
-              else cbAutoEnable('a network request was blocked');
+              else {
+                cbNetFails++;
+                if (cbNetFails >= 2) cbAutoEnable('network requests were blocked');
+              }
             }
-          } catch (e) {}
+          } catch (e) {
+            if (e && e.name === 'AbortError') throw e;
+          }
           throw err;
         });
       };

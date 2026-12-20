@@ -1,1 +1,1 @@
-{"version":"2026-12-19.42","notes":"Chromebook mode is smoother: automatic on Chromebook when Linewize appears or requests are blocked, free servers first, relay retry on stalls, more blocker overlays hidden, drifting background paused"}
+{"version":"2026-12-19.43","notes":"Fixed blank pages: relays with blank or error pages are skipped, Chromebook mode keeps a site's own requests direct and no longer turns on from cancelled relay tests"}
