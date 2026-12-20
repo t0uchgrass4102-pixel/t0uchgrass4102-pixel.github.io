@@ -4044,6 +4044,8 @@
     st.textContent =
       '.ws-panel{position:fixed;inset:0;z-index:2147482999;display:none;flex-direction:column;background:rgba(7,11,19,.97);color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
       '.ws-panel.show{display:flex}' +
+      '.ws-panel.ws-split{right:50%;width:auto;border-right:1px solid #2a3650;box-shadow:8px 0 30px rgba(0,0,0,.5)}' +
+      '@media (max-width:700px){.ws-panel.ws-split{right:0;bottom:50%;width:auto;border-right:0;border-bottom:1px solid #2a3650}}' +
       '.ws-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #1c2536}' +
       '.ws-head strong{font-size:1rem}.ws-head span{display:block;font-size:.7rem;color:#8b99b0;font-weight:500}' +
       '.ws-close{appearance:none;border:1px solid #2a3650;border-radius:10px;background:#171d2a;color:#dbe3f2;font-size:1.1rem;width:36px;height:36px;cursor:pointer}' +
@@ -4413,6 +4415,8 @@
       title: s.title || 'Saved snippet'
     };
     wsRender();
+    if (wsPanel) wsPanel.classList.remove('ws-split');
+    wsAutoRun();
   }
   function wsDeleteSnippet(id) {
     const list = wsReadSnippets().filter((s) => s.id !== id);
@@ -4471,7 +4475,19 @@
       }
     }
   }
-  function wsOpenFromText(text) {
+  function wsPromptWantsCode(prompt, answer) {
+    if (!wsCodeBlocks(answer).length) return false;
+    const p = String(prompt || '');
+    return /(make|made|making|create|build|write|code|coding|program|script|website|webpage|web page|app\b|game|html|css|javascript|python|function|calculator|landing page|todo|to-do|portfolio|dashboard|animation|canvas|clone|form|design|develop|generate)/i.test(p);
+  }
+  function wsAutoRun() {
+    if (!wsState || !wsState.files.length) return;
+    setTimeout(() => {
+      if (!wsPanel || !wsPanel.classList.contains('show')) return;
+      wsRunCode();
+    }, 60);
+  }
+  function wsOpenFromText(text, mode) {
     const blocks = wsCodeBlocks(text);
     if (!blocks.length) return;
     const used = [];
@@ -4483,8 +4499,10 @@
     };
     wsBuild();
     wsRender();
+    wsPanel.classList.toggle('ws-split', !!(mode && mode.split));
     wsPanel.classList.add('show');
     wsPanel.setAttribute('aria-hidden', 'false');
+    wsAutoRun();
   }
   function wsOpenFromFiles(files, snippetId, title) {
     if (!Array.isArray(files) || !files.length) return;
@@ -4496,12 +4514,15 @@
     };
     wsBuild();
     wsRender();
+    wsPanel.classList.remove('ws-split');
     wsPanel.classList.add('show');
     wsPanel.setAttribute('aria-hidden', 'false');
+    wsAutoRun();
   }
   function wsClose() {
     if (!wsPanel) return;
     wsPanel.classList.remove('show');
+    wsPanel.classList.remove('ws-split');
     wsPanel.setAttribute('aria-hidden', 'true');
   }
   try { window.xiesWorkspace = { open: wsOpenFromText, openFiles: wsOpenFromFiles, run: wsRunCode }; } catch (e) {}
@@ -4783,6 +4804,9 @@
         }
         aiFoot.textContent = aiStatusText();
         aiRender();
+        if (wsPromptWantsCode(question, result.answer)) {
+          wsOpenFromText(result.answer, { split: true });
+        }
       } else {
         const raw = String(result.raw || '').replace(/\r/g, '').trim();
         let reason = '';
@@ -7253,6 +7277,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
     { v: 'v95', n: 'Xies AI opens ready to answer right away after maintenance ends: the old AI is on maintenance welcome text is gone even on a device that already had the maintenance message saved.' },
     { v: 'v94', n: 'Xies AI is out of maintenance and available again for everyone, with no key and no daily limit. Open AI from the top bar and ask about homework or this page. The owner can still turn maintenance on or off any time from Developer tools.' },
     { v: 'v93', n: 'YouTube search works again on a Chromebook: the YouTube tile and every YouTube search now open the fast YouTube page inside Xies, with the search bar at the top, real YouTube results for anything you type, and every video playing right inside Xies. Results and thumbnails load through your Xies Servers, so searching never sends you to a blank page or an Unknown endpoint error, and the search bar stays on every results page.' },
