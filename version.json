@@ -1,1 +1,1 @@
-{"version":"2026-12-20.136","notes":"Xies 136 update: the free AI now waits for the free text service when it says how long and asks again by itself, and Make image does the same, so the free AI and pictures really come out"}
+{"version":"2026-12-20.137","notes":"Xies 137 update: the free AI now asks for the openai-fast model the free text service still makes free and waits when the service says how long before asking again"}

@@ -4461,10 +4461,10 @@ viewEl.appendChild(body);}
 
   const AI_ENDPOINT = 'https://text.pollinations.ai/openai';
   const AI_BACKENDS = [
-    { url: 'https://text.pollinations.ai/openai', models: ['openai-fast', 'openai-large', 'mistral', 'gpt-5-mini'] },
+    { url: 'https://text.pollinations.ai/openai', models: ['openai-fast'] },
     { url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', models: ['Qwen3.5-9B', 'Mistral-Small-3.2-24B-Instruct-2506', 'Meta-Llama-3_3-70B-Instruct', 'gpt-oss-20b'] }
   ];
-  const AI_MODELS = ['openai-fast', 'openai-large', 'mistral', 'gpt-5-mini'];
+  const AI_MODELS = ['openai-fast'];
   const AI_COOLDOWN = 12;
   let aiModelIndex = 0;
 
@@ -5467,12 +5467,14 @@ viewEl.appendChild(body);}
     });
     // Keep the free text request on one line: the free text service answers 404 when the prompt has line breaks.
     const flatQ = encodeURIComponent(flatParts.join(' \u2014 ').replace(/\s+/g, ' ').trim().slice(0, 1350));
-    const pollGet = 'https://text.pollinations.ai/' + flatQ;
+    // Only openai-fast is free on the free text service now, and the GET prompt must stay on
+    // one line (the free text service answers 404 to line breaks). The old default alias is broken.
+    const pollGet = 'https://text.pollinations.ai/' + flatQ + '?model=openai-fast';
     const textAttempts = [];
-    textAttempts.push({ url: pollGet, model: 'pollinations', kind: 'text' });
+    textAttempts.push({ url: pollGet, model: 'openai-fast', kind: 'text' });
     try {
       healthyServers().slice(0, 2).forEach((srv) => {
-        textAttempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ, model: 'pollinations', kind: 'text' });
+        textAttempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ + '?model=openai-fast', model: 'openai-fast', kind: 'text' });
       });
     } catch (e) {}
     ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
@@ -5487,7 +5489,7 @@ viewEl.appendChild(body);}
         let done = false;
         textAttempts.forEach((at) => {
           const c = typeof AbortController === 'function' ? new AbortController() : null;
-          const tm = c ? setTimeout(() => { try { c.abort(); } catch (e) {} }, Math.min(limitMs || 10000, 10000)) : null;
+          const tm = c ? setTimeout(() => { try { c.abort(); } catch (e) {} }, Math.min(limitMs || 6000, 6000)) : null;
           fetch(at.url, { signal: c ? c.signal : undefined })
             .then((r) => r.text().then((t) => {
               if (tm) clearTimeout(tm);
@@ -8763,6 +8765,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v137', n: 'Xies 137 fixes the free AI for real: the free text service now only makes its openai-fast model free and broke its old default model name, so Xies now asks for openai-fast and its prompt stays on one line, waits the seconds the free service says and asks again by itself, so the free AI answers again.' },
     { v: 'v136', n: 'Xies 136 makes the free AI wait and ask again: the free text service makes one reply every 45 seconds and says how long to wait, so Xies waits that time and asks again by itself (and Make image does the same), and the free AI also retries its own text model over the Xies Servers as another way in, so the free AI and pictures really come out instead of stopping on busy.' },
     { v: 'v135', n: 'Xies 135 fixes the free AI and makes pictures again, and makes the servers smoother with more of them up. The free text AI now works again: its prompt stays on one line (the free text service answers 404 to line breaks) and it uses model names the service still takes (openai-fast, openai-large, mistral, gpt-5-mini). Make image now waits for the free picture service when it says how long to wait and tries again by itself, so pictures really come out. The server list now only checks live relays (cors.dev, allorigins, allorigins get, jina reader), opens the connections early, keeps the best measured ms and checks again every 15 seconds while anything is down so servers come back fast.' },
     { v: 'v134', n: 'Xies 134 sends Roblox to the real Roblox page on now.gg again: the old Roblox app address moved to the now.gg games list, so the Roblox tile, typing roblox and the Games hub Roblox card now open the Roblox mini games page on now.gg through the Xies Servers.' },
