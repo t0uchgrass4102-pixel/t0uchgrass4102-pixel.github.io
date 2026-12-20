@@ -2008,7 +2008,11 @@ viewEl.appendChild(body);}
   }
 
   function ytReferrer() {
-    try { return window.location.origin + window.location.pathname; } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/ai/'; }
+    try {
+      const h = String(window.location.hostname || '').toLowerCase();
+      if (h.indexOf('workers.dev') >= 0) return 'https://t0uchgrass4102-pixel.github.io/ai/';
+      return window.location.origin + window.location.pathname;
+    } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/ai/'; }
   }
   function youtubeEmbedUrl(yt) {
     const params = new URLSearchParams();
@@ -8218,6 +8222,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v111', n: 'Xies 111 fixes YouTube Error 153 on the backup link: the YouTube player now always gets the main Xies address as its referrer instead of the backup Server address, so videos play on both the main link and the backup link.' },
     { v: 'v110', n: 'Xies 110 makes TikTok load again on the backup link for sure: requests to the Xies Servers now come from a tiny hidden helper frame inside Xies, so the backup Xies Server never gets blocked fetching another Xies Server. TikTok videos, YouTube search and pictures load through the Xies Servers on both the main link and the backup link.' },
     { v: 'v109', n: 'Xies 109 is a big update. TikTok loads again on the backup link and everywhere Xies runs through a Xies Server: requests to the Xies Servers now go straight from the browser, so TikTok videos, YouTube search and pictures load instead of saying TikTok is busy. Developer tools now shows everyone who joined Xies: every email typed at the join screen, with Online or Offline and when they were last seen, Developer or Normal and their code, and the owner can send a message to one person or to everyone that pops up on their screen the next time they open or check Xies.' },
     { v: 'v108', n: 'Xies 108 merges the main link and the backup link for you. Both links already get every update; now Settings has a Move my Xies to the other link button that carries your join, open tabs, AI key, settings and saves over to the other address in one tap, without signing in again. It works both ways, main to backup and backup to main.' },
