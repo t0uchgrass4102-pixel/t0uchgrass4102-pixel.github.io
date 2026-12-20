@@ -8180,17 +8180,22 @@ viewEl.appendChild(body);}
     if (tab.ecUrl) { try { URL.revokeObjectURL(tab.ecUrl); } catch (e) {} }
     const url = URL.createObjectURL(blob.type === 'text/html' ? blob : new Blob([blob], { type: 'text/html' }));
     tab.ecUrl = url;
-    tab.gameFrame = true;
-    const frame = tab.frame;
-    frame.removeAttribute('srcdoc');
-    frame.removeAttribute('sandbox');
+    const frame = document.createElement('iframe');
+    frame.className = 'frame';
+    frame.title = 'Eaglercraft';
     frame.setAttribute('allow', 'autoplay; fullscreen; gamepad; clipboard-write; encrypted-media; picture-in-picture');
     frame.setAttribute('allowfullscreen', '');
     frame.allowFullscreen = true;
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     frame.src = url;
+    const old = tab.frame;
+    if (old && old !== frame && old.parentNode) old.parentNode.removeChild(old);
+    viewportEl.appendChild(frame);
+    tab.frame = frame;
+    tab.gameFrame = true;
     tab.title = 'Eaglercraft';
     tab.loading = false;
+    tab.rawHtml = null;
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
