@@ -1,0 +1,28 @@
+{
+  "name": "Xies",
+  "short_name": "Xies",
+  "description": "Xies, the free browser proxy and launcher: search, apps, games, movies, music and study AI that all stay inside Xies.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#07060d",
+  "theme_color": "#2b1443",
+  "categories": ["education", "games", "entertainment"],
+  "icons": [
+    {
+      "src": "/ai/xies-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/ai/xies-icon.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
