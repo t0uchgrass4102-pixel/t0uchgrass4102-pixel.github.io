@@ -1,1 +1,1 @@
-{"version":"2026-12-19.50","notes":"Loading depends on your Xies Servers first (pages, embeds, search), automatic server failover when a server does not answer, full proxy rewriting of dynamic links, images, scripts, history, fetch, XHR, WebSockets and cookies"}
+{"version":"2026-12-19.51","notes":"Loading depends on your Xies Servers first (pages, embeds, search), automatic server failover, full proxy rewriting of links, images, scripts, history, fetch, XHR, WebSockets and cookies; fixed a v50 script loading hiccup"}
