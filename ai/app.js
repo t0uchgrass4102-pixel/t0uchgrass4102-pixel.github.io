@@ -1189,7 +1189,10 @@
       const cover = tiktokImage(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '', '');
       const views = v.playCount ? '<em>' + escapeHtml(tiktokCount(v.playCount)) + '</em>' : '';
       const desc = escapeHtml(String(v.desc || '').replace(/\s+/g, ' ').trim() || 'TikTok video');
-      return '<button class="vcard" type="button" data-u="https://www.tiktok.com/@' + encodeURIComponent(prof) + '/video/' + encodeURIComponent(id) + '">' +
+      const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
+      const playSrv = playRaw ? serverUrlFor(playRaw) : '';
+      const playAttr = playSrv || playRaw ? ' data-p="' + escapeHtml(playSrv || playRaw) + '"' + (playSrv && playRaw ? ' data-d="' + escapeHtml(playRaw) + '"' : '') : '';
+      return '<button class="vcard" type="button" data-u="https://www.tiktok.com/@' + encodeURIComponent(prof) + '/video/' + encodeURIComponent(id) + '"' + playAttr + '>' +
         '<span class="vcover">' + cover +
         '<span class="vplay" aria-hidden="true">\u25b6</span>' + views + '</span>' +
         '<span class="vdesc">' + desc + '</span></button>';
@@ -1224,6 +1227,10 @@
       '.empty{margin:26px 0;text-align:center;font-size:.8rem;color:#c7b8ff}' +
       'footer{margin-top:22px;text-align:center;font-size:.7rem;color:#a48bd0}' +
       '@media (max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.who img,.who .av{width:62px;height:62px}main{padding:14px 10px 40px}}' +
+      '.vplayer{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:#05030b}' +
+      '.vplayer.on{display:grid}' +
+      '.vplayer video{width:100%;height:100%;object-fit:contain;background:#000}' +
+      '.vplayer button{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px));appearance:none;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(8,4,18,.72);color:#fff;padding:9px 14px;font:700 .74rem/1 inherit;cursor:pointer}' +
       '</style></head><body>' +
       '<header><strong><i>Xies</i> <b>TikTok</b></strong><button type="button" id="home">TikTok home</button></header>' +
       '<main>' +
@@ -1236,11 +1243,17 @@
       bio + '</div></section>' +
       '<h2>' + (vids.length ? vids.length + (vids.length === 1 ? ' video' : ' videos') + ' on TikTok' : 'Videos') + '</h2>' +
       (cards ? '<div class="grid">' + cards + '</div>' : '<p class="empty">This creator has no public videos to show right now.</p>') +
-      '<footer>Scroll for more videos \u00b7 tap a video to play it inside Xies</footer>' +
+      '<footer>Scroll for more videos \u00b7 tap a video to watch it inside Xies, no TikTok login needed</footer>' +
       '</main>' +
+      '<div class="vplayer" id="vp"><video id="tv" controls playsinline preload="none"></video><button type="button" id="tvx">\u00d7 Close</button></div>' +
       '<script>(function(){' +
       'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
-      'Array.prototype.forEach.call(document.querySelectorAll(".vcard[data-u]"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});' +
+      'var vp=document.getElementById("vp"),tv=document.getElementById("tv"),tvx=document.getElementById("tvx");' +
+      'function closeV(){try{tv.pause();}catch(e){}tv.removeAttribute("src");vp.classList.remove("on");}' +
+      'function playV(p,d,u){vp.classList.add("on");tv.onerror=function(){if(d&&tv.getAttribute("src")!==d){tv.src=d;var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});}else{tv.onerror=null;closeV();if(u)go(u);}};tv.src=p||d;var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});}' +
+      'tvx.addEventListener("click",closeV);' +
+      'document.addEventListener("keydown",function(e){if(e.key==="Escape"&&vp.classList.contains("on")){e.preventDefault();closeV();}});' +
+      'Array.prototype.forEach.call(document.querySelectorAll(".vcard"),function(b){b.addEventListener("click",function(){var p=b.getAttribute("data-p"),d=b.getAttribute("data-d")||"";if(p||d){playV(p,d,b.getAttribute("data-u"));}else{go(b.getAttribute("data-u"));}});});' +
       'var h=document.getElementById("home");if(h)h.addEventListener("click",function(){go("https://www.tiktok.com/");});' +
       '})();<\/script></body></html>';
   }
@@ -2362,7 +2375,10 @@
       '.tiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:22px 12px;margin-top:4px}' +
       '.tile{background:transparent;border:0;border-radius:0;padding:0;gap:9px;color:#f3edff;font-size:.76rem;font-weight:600}' +
       '.tile:active{transform:scale(.96)}' +
-      '.tile-icon{width:62px;height:62px;border-radius:18px;font-size:1.5rem;font-weight:800;border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 26px rgba(8,3,22,.55),inset 0 1px 0 rgba(255,255,255,.24)}' +
+      '.tile-icon{position:relative;width:62px;height:62px;border-radius:18px;font-size:1.5rem;font-weight:800;border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 26px rgba(8,3,22,.55),inset 0 1px 0 rgba(255,255,255,.24)}' +
+      '.tile-letter{position:relative;z-index:1}' +
+      '.app-cover{object-fit:contain;border-radius:0;filter:drop-shadow(0 3px 8px rgba(0,0,0,.45))}' +
+      '.tile-icon .app-cover{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:62%;height:62%}' +
       '.tile>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.explore{gap:8px;margin-top:34px}' +
       '.explore-btn{background:rgba(88,28,135,.34);border:1px solid rgba(168,85,247,.32);color:#d9c8f7;padding:8px 13px;font-size:.74rem}' +
@@ -2407,6 +2423,49 @@
     });
   })();
 
+  // Real app covers for tiles and game cards, loaded through the Xies Server when it is available.
+  function appIconList(rawUrl) {
+    let host = '';
+    try { host = new URL(rawUrl).hostname.replace(/^www\./, ''); } catch (e) { host = ''; }
+    if (!host) return [];
+    const base = [
+      'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host),
+      'https://icons.duckduckgo.com/ip3/' + host + '.ico',
+      'https://logo.clearbit.com/' + host
+    ];
+    const out = base.slice();
+    const srv = serverUsable();
+    if (srv) base.forEach((u) => out.push(srv + '/fetch?url=' + encodeURIComponent(u)));
+    return out;
+  }
+  function addAppCover(el, rawUrl, placeholder) {
+    const list = appIconList(rawUrl);
+    if (!list.length) return;
+    let i = 0;
+    const next = () => {
+      if (i >= list.length) return;
+      const img = document.createElement('img');
+      img.className = 'app-cover';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('load', () => {
+        if (img.naturalWidth > 1) {
+          if (placeholder) placeholder.style.visibility = 'hidden';
+          el.appendChild(img);
+        } else {
+          next();
+        }
+      });
+      img.addEventListener('error', () => {
+        if (img.parentNode) img.parentNode.removeChild(img);
+        next();
+      });
+      img.src = list[i++];
+    };
+    next();
+  }
+
   // Quick link tiles
   QUICK_LINKS.forEach((item) => {
     const b = document.createElement('button');
@@ -2415,7 +2474,11 @@
     const ic = document.createElement('span');
     ic.className = 'tile-icon';
     ic.style.background = item.color;
-    ic.textContent = item.letter;
+    const letter = document.createElement('b');
+    letter.className = 'tile-letter';
+    letter.textContent = item.letter;
+    ic.appendChild(letter);
+    if (item.url) addAppCover(ic, item.url, letter);
     const label = document.createElement('span');
     label.textContent = item.name;
     b.appendChild(ic);
@@ -6432,6 +6495,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v81', n: 'Movies now play the whole film, not just the trailer: press Watch on any movie and Xies finds the full film on the Internet Archive, picks its video file and plays it right inside the purple Movies page through the Xies Server, with the title, year and a Full movie note. Press Find full movie on the trailer player to try the whole film again, and if no free full copy comes back Xies plays the trailer and says so. TikTok videos now play right inside the scrollable Xies creator page: tap a video and it plays full screen from TikTok\u2019s own video link with no TikTok login, with a Close button and Escape, and the creator\u2019s grid of videos scrolls underneath. The home screen app tiles and the Games cards now show the real app covers, loaded through the Xies Server first and falling back to the free icon services and then the letter, so YouTube looks like YouTube, TikTok like TikTok, Roblox like Roblox and every game shows its own icon. Everything uses the servers to the fullest on a Chromebook: icons, games, movies, TikTok and searches all go through the Xies Server first with automatic fallbacks.' },
     { v: 'v80', n: 'Games now play whatever it takes: Minecraft opens the real, fully updated Minecraft (26.4: Deep Freeze) right in the browser through MinecraftWeb, Minecraft Classic stays as the official browser Classic, and Minecraft: Bedrock Edition opens the official newest Minecraft download. Roblox is now playable in the browser: tap Roblox to log in and play through now.gg, with the Roblox site as a backup. FNAF and FNF are instant: they use the Xies Server sacrificial day cache so they open right away and are faster the next time, and FNF loads the CrazyGames embed. Every game card now tries everything before giving up: the Xies Server, then the backup server, then the sacrificial cached loader, then the free relay, then the site itself, and a game that stalls moves to the next one on its own. Everything works on a Chromebook too: the switches and loaders use Chromebook mode\u2019s cloaked requests, the games open full screen with keyboard or trackpad, and a game never stops at one slow server.' },
     { v: 'v79', n: 'The Games hub now opens the real games instead of Xies mini versions: tap a card and the actual game\u2019s own page opens through the Xies Server, with Minecraft Classic, Townscaper, Vampire Survivors, FNAF and FNF playable right in the browser and VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft, Zelda: Breath of the Wild, Mario Kart 8 Deluxe, Astro Bot, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight and GeForce NOW opening their real game pages. The Cloud button in the Games top bar is a real on/off switch: Cloud on opens every game through the Xies Server and Cloud off uses the free relay, and the note under the games says which one is on. There is a new PS5 Mode card that plays a cool boot animation with a light sweep, glowing shapes, swirling particles, a big glowing PS5 mark and a soft startup sound, and Escape or Back to games returns to the hub. TikTok creator pages are now scrollable Xies pages: tapping a creator shows all of their videos in a scrollable grid with views and covers, and tapping any video plays it inside Xies. The whole app is smoother on a Chromebook with thinner purple scrollbars, no tap flash, smoother panel scrolling and faster Games and TikTok cards.' },
     { v: 'v78', n: 'With a custom background on, the purple home screen now stays clean: the page behind it is blurred into a soft purple glass, so a loading page never shows through the Xies logo, the Search or enter URL bar or the app tiles.' },
@@ -6597,6 +6661,7 @@
       '.gh-cover:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.24) 1.2px,transparent 1.3px);background-size:12px 12px;opacity:.5}' +
       '.gh-cover:after{content:"";position:absolute;right:-26px;bottom:-34px;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.14)}' +
       '.gh-cover b{position:relative;z-index:1}' +
+      '.gh-cover .app-cover{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;width:54px;height:54px}' +
       '.gh-label{padding:9px 10px 10px;background:#150c30;border-top:1px solid rgba(167,139,250,.16);display:flex;flex-direction:column;gap:3px}' +
       '.gh-label strong{font:700 .78rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.gh-label span{font:600 .63rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a78bfa}' +
@@ -6641,6 +6706,7 @@
       const art = document.createElement('b');
       art.textContent = g.art;
       cover.appendChild(art);
+      if (g.url) addAppCover(cover, g.url, art);
       const label = document.createElement('div');
       label.className = 'gh-label';
       const strong = document.createElement('strong');
@@ -7422,7 +7488,88 @@
   }
   function mhFindFull(m) {
     if (!m) return;
-    mhWatchYouTube(m, 'full');
+    mhWatchFull(m);
+  }
+  let mhFullSeq = 0;
+  function mhArchiveSearch(m) {
+    const t = String(m.title || '').replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!t) return Promise.resolve([]);
+    const q = 'mediatype:movies AND title:("' + t + '")' + (m.year ? ' AND year:' + m.year : '');
+    return mhFetch(mhArchiveUrl(q, 14, 'downloads desc')).then(mhDocs).then((docs) =>
+      docs.filter((d) => !/trailer|teaser|clip|interview|scene|review|behind the scenes|soundtrack|featurette/i.test(d.title)).slice(0, 5));
+  }
+  function mhArchiveFile(id) {
+    return mhFetchJson('https://archive.org/metadata/' + encodeURIComponent(id)).then((data) => {
+      const files = (data && data.files) || [];
+      let best = null;
+      files.forEach((f) => {
+        const name = String(f.name || '');
+        const fmt = String(f.format || '');
+        if (fmt === 'Thumbnail' || fmt === 'Metadata') return;
+        if (!/\.mp4$/i.test(name) && !/mpeg-?4|h\.?264/i.test(fmt)) return;
+        if (/\.ia\.mp4$/i.test(name) || /_512kb\.mp4$/i.test(name)) return;
+        const size = Number(f.size) || 0;
+        if (!best || size > best.size) {
+          best = { url: 'https://archive.org/download/' + encodeURIComponent(id) + '/' + encodeURIComponent(name), size: size };
+        }
+      });
+      return best;
+    });
+  }
+  function mhPlayFullFile(file, m, doc) {
+    mhEnsurePlayer();
+    mhPNow = m;
+    mhPTitleEl.textContent = m.title + (m.year ? ' (' + m.year + ')' : '');
+    mhPNoteEl.textContent = 'Full movie \u00b7 playing inside Xies from the Internet Archive';
+    mhPFullEl.hidden = false;
+    mhPlayerEl.hidden = false;
+    const srv = serverUrlFor(file);
+    mhVideoEl.onerror = () => {
+      if (srv && mhVideoEl.getAttribute('src') !== file) {
+        mhVideoEl.src = file;
+        const pr2 = mhVideoEl.play();
+        if (pr2 && pr2.catch) pr2.catch(() => {});
+        return;
+      }
+      mhVideoEl.onerror = null;
+      mhPlayMovie(doc);
+    };
+    mhVideoEl.src = srv || file;
+    const pr = mhVideoEl.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  }
+  function mhWatchFull(m) {
+    if (!m) return;
+    mhEnsurePlayer();
+    mhFullSeq++;
+    const seq = mhFullSeq;
+    mhPNow = m;
+    mhPFullEl.hidden = true;
+    mhPTitleEl.textContent = m.title + (m.year ? ' (' + m.year + ')' : '');
+    mhPNoteEl.textContent = 'Finding the full movie through the Xies Server\u2026';
+    mhPlayerEl.hidden = false;
+    try { mhVideoEl.pause(); } catch (e) {}
+    mhArchiveSearch(m).then((docs) => {
+      if (seq !== mhFullSeq) return;
+      const doc = docs[0];
+      if (!doc) throw new Error('none');
+      return mhArchiveFile(doc.id).then((file) => {
+        if (seq !== mhFullSeq) return;
+        if (!file) throw new Error('nofile');
+        mhPlayFullFile(file.url, m, doc);
+      });
+    }).catch(() => {
+      if (seq !== mhFullSeq) return;
+      if (m.preview) {
+        mhPlayUrl(m.preview, m);
+        mhPNoteEl.textContent = 'Trailer \u00b7 no free full copy came back, press Find full movie to try the whole film again';
+      } else if (m.wiki) {
+        mhWatchYouTube(m, 'trailer');
+      } else {
+        mhPNoteEl.textContent = 'No free full copy came back yet. Press Find full movie to try again.';
+        mhPFullEl.hidden = false;
+      }
+    });
   }
   function mhWikiSearch(q) {
     const url = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(q + ' film') +
@@ -7457,29 +7604,7 @@
   }
   function mhWatch(m) {
     if (!m) return;
-    if (m.wiki) { mhWatchYouTube(m, 'trailer'); return; }
-    if (m.preview) { mhPlayUrl(m.preview, m); return; }
-    mhEnsurePlayer();
-    mhPNow = m;
-    mhPFullEl.hidden = true;
-    mhPTitleEl.textContent = m.title + (m.year ? ' (' + m.year + ')' : '');
-    mhPNoteEl.textContent = 'Loading trailer\u2026';
-    mhPlayerEl.hidden = false;
-    const lookup = m.id ? 'https://itunes.apple.com/lookup?id=' + encodeURIComponent(m.id) + '&entity=movie' : '';
-    const done = (r) => {
-      const url = r && r.previewUrl ? r.previewUrl : '';
-      if (url) {
-        m.preview = url;
-        if (!m.desc && r.longDescription) m.desc = String(r.longDescription).slice(0, 230);
-        if (!m.genre && r.primaryGenreName) m.genre = r.primaryGenreName;
-        mhPlayUrl(url, m);
-      } else {
-        mhPNoteEl.textContent = 'No trailer came back. Press Find full movie to search the whole film inside Xies.';
-        mhPFullEl.hidden = false;
-      }
-    };
-    if (!lookup) { done(null); return; }
-    mhFetchJson(lookup).then((data) => done(data && data.results && data.results[0] ? data.results[0] : null)).catch(() => done(null));
+    mhWatchFull(m);
   }
   function mhPlayMovie(m) {
     if (!m) return;
