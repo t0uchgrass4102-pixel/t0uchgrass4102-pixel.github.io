@@ -2979,7 +2979,7 @@
   const preloadQueued = {};
   let preloadRunning = 0;
   const PRELOAD_WORKERS = 2;
-  const PRELOAD_MAX = 8;
+  const PRELOAD_MAX = 6;
   const preloadHostEl = document.createElement('div');
   preloadHostEl.id = 'xiesPreloadHost';
   document.body.appendChild(preloadHostEl);
@@ -3136,14 +3136,19 @@
   function startHomePrefetch() {
     const seen = {};
     const add = (url) => {
-      if (!prefetchableUrl(url)) return;
+      if (!prefetchableUrl(url)) return false;
       const k = startTileKey(url);
-      if (seen[k]) return;
+      if (seen[k]) return false;
       seen[k] = true;
       queueTilePrefetch(url);
+      return true;
     };
-    QUICK_LINKS.forEach((item) => { if (item.url && !item.action) add(item.url); });
-    recentSites().forEach((s) => add(s.url));
+    recentSites().slice(0, 3).forEach((s) => add(s.url));
+    let added = 0;
+    QUICK_LINKS.forEach((item) => {
+      if (added >= 2 || !item.url || item.action) return;
+      if (add(item.url)) added++;
+    });
   }
   let homePrefetchAt = 0;
   function homePrefetchSoon() {
@@ -7472,6 +7477,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153, and TikTok opens the scrollable TikTok feed with the in-page player. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
     { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. Searching YouTube now uses a clean normal YouTube search page inside Xies that shows real results through the Xies Servers and plays any video in the YouTube player, because the proxied youtube.com page itself showed You are offline, and TikTok opens the TikTok feed inside Xies with scrolling and the in-page player working.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
@@ -8978,7 +8984,7 @@
     rejoin: 'xies_rc_rejoin'
   };
   const rc = {
-    cloak: { on: true, title: RC_PRESETS.classlink.title, url: RC_PRESETS.classlink.url, logo: RC_PRESETS.classlink.logo, color: RC_PRESETS.classlink.color, all: true },
+    cloak: { on: false, title: RC_PRESETS.classlink.title, url: RC_PRESETS.classlink.url, logo: RC_PRESETS.classlink.logo, color: RC_PRESETS.classlink.color, all: true },
     access: null,
     devUnlocked: false,
     loopBlob: null,
@@ -8994,13 +9000,20 @@
       const saved = JSON.parse(storageGet(RC_KEYS.cloak) || 'null');
       if (saved && typeof saved === 'object') {
         rc.cloak = {
-          on: saved.on !== false,
+          on: saved.on === true,
           title: String(saved.title || rc.cloak.title).slice(0, 80),
           url: String(saved.url || rc.cloak.url).slice(0, 300),
           logo: String(saved.logo || rc.cloak.logo).replace(/[^A-Za-z0-9]/g, '').slice(0, 3) || 'X',
           color: /^#[0-9a-fA-F]{6}$/.test(saved.color || '') ? saved.color : rc.cloak.color,
           all: saved.all !== false
         };
+      }
+      if (storageGet('xies_rc_cloak_off100') !== '1') {
+        storageSet('xies_rc_cloak_off100', '1');
+        if (rc.cloak.on) {
+          rc.cloak.on = false;
+          storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
+        }
       }
     } catch (e) {}
     try { rc.devUnlocked = sessionStorage.getItem(RC_KEYS.dev) === '1'; } catch (e) {}
@@ -9570,7 +9583,7 @@
       rc.devUnlocked = false;
       try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
     }
-    const canDev = !!(rc.devUnlocked || ownerMail);
+    const canDev = !!ownerMail;
     if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !canDev);
     if (!canDev && rcPanelIsOpen(rcDevPanel)) openDevTools(false);
     const all = !!RC_TIERS[a.tier].all;
@@ -11276,6 +11289,37 @@
       else if (urlInput) { urlInput.focus(); try { urlInput.select(); } catch (err) {} }
     }
   });
+  (function xiesResponsiveStyle() {
+    if (document.getElementById('xies-responsive-style')) return;
+    const st = document.createElement('style');
+    st.id = 'xies-responsive-style';
+    st.textContent =
+      '@media (max-width:640px){' +
+      '.topbar{flex-wrap:wrap;row-gap:6px;gap:6px;padding-left:8px;padding-right:8px}' +
+      '.brand{font-size:.92rem;min-width:0}' +
+      '.srv-pill{max-width:88px}' +
+      '.top-actions{flex-wrap:wrap;justify-content:flex-end;gap:5px}' +
+      '.top-actions .btn{padding:6px 8px;font-size:.72rem}' +
+      '.navbar{padding:6px 8px;gap:4px}' +
+      '.navbtn{width:32px;height:32px;font-size:1rem}' +
+      '#urlInput{height:34px;font-size:16px;padding:0 10px}' +
+      '.go{height:34px;padding:0 10px;font-size:.78rem}' +
+      '.tabstrip{padding:6px 8px;gap:4px}' +
+      '.tab{max-width:140px;padding:6px 6px 6px 9px;font-size:.74rem}' +
+      '.ai.ai-full .ai-log{padding:10px 12px}' +
+      '.ai.ai-full .ai-head{padding:10px 12px}' +
+      '.ai.ai-full .ai-form{padding:8px 12px calc(10px + env(safe-area-inset-bottom,0px))}' +
+      'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),textarea,select{font-size:16px!important}' +
+      '}' +
+      '@media (max-width:700px){' +
+      '.ws-panel.ws-split .ws-files{padding:6px 8px}' +
+      '.ws-panel.ws-split .ws-tools{padding:6px 8px}' +
+      '.ws-panel.ws-split .ws-editor{margin:0 8px}' +
+      '.ws-panel.ws-split .ws-preview-wrap{margin:0 8px 6px}' +
+      '.ws-panel.ws-split .ws-saved-wrap{display:none}' +
+      '}';
+    document.head.appendChild(st);
+  })();
   rcInit();
   const first = createTab();
   activeId = first.id;
