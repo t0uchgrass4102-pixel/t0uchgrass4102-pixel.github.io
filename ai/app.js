@@ -13,6 +13,9 @@
 
   const PROXIES = [
     (u) => 'https://proxy.cors.dev/' + u,
+    (u) => 'https://cors.eu.org/' + u,
+    (u) => 'https://test.cors.workers.dev/?' + u,
+    (u) => 'https://cors-anywhere.herokuapp.com/' + u,
     (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
     (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
   ];
@@ -3732,6 +3735,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v39', n: 'Xies now races more free public servers (cors.eu.org, test.cors.workers.dev and cors-anywhere) alongside the old ones, so sites and games load from whichever free server answers first.' },
     { v: 'v38', n: 'Chromebook mode now detects a Chromebook running Linewize and turns itself on when Linewize shows up or blocks a file. Every text box — search, AI, feedback and forms — now has a microphone button for voice typing.' },
     { v: 'v37', n: 'Chromebook mode is now public for everyone: there is a CB button in the top bar and a Chromebook mode pill on the start page, so anyone can turn it on or off with one tap. The Settings switch stays too.' },
     { v: 'v36', n: 'Chromebook mode is added in Settings: it hides Lightspeed, GoGuardian, Blocksi, Linewize, Securly, Hapara and other blocker pop-ups, cloaks app API requests as relay requests, and loads pages faster with a shorter wait and page caching. The AI is back on maintenance.' },

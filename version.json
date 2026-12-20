@@ -1,1 +1,1 @@
-{"version":"2026-12-19.38","notes":"Chromebook mode auto-detects Chromebook + Linewize; microphone voice typing on every text field; service worker updates network-first"}
+{"version":"2026-12-19.39","notes":"Xies uses more free public servers (cors.eu.org, test.cors.workers.dev, cors-anywhere) so sites and games load from whichever answers first"}
