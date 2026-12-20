@@ -6080,6 +6080,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v64', n: 'Escape now leaves a running game and opens the Games hub instead of closing it again straight away. Keys reach both the local arcade games and Block World, and game keys pause while you type in the address bar, search or AI box.' },
     { v: 'v63', n: 'Games now respond to the keyboard everywhere: Xies passes your key presses straight into the running game, so WASD, arrows, Space and E move, jump, shoot and build on a Chromebook even when the game page itself will not take focus, and Escape jumps back to the Games hub. Game keys stop while you type in the address bar or AI box, and everything is released when you switch away.' },
     { v: 'v62', n: 'The Games hub now shows every game card with its own purple cover art above the title, search, Cloud switch and count, and the whole Games page is usable with no mouse at all: arrow keys move between cards and Enter opens one, Space and Escape work too. Inside each game the keyboard is in charge, the page grabs the keyboard as soon as a game opens, Escape goes back to the Games hub, Factorio and Townscaper have an on-screen keyboard cursor so every single game can be played on a Chromebook with just the keys.' },
     { v: 'v61', n: 'The Games section is now a full-screen purple games hub like a launcher: a xies/games top bar, Search games, a Cloud switch and a live game count over a grid of cards, each with original cover art and a title bar. Every game on the list is playable inside Xies: VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft: Java Edition, Zelda: Breath of the Wild, Mario Kart 8 Deluxe and Astro Bot, plus Minecraft Bedrock, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight, Vampire Survivors and Townscaper. Games run right in Xies with keyboard, mouse or the on-screen pad, need no account or download, and FNAF and FNF stay in the hub too.' },
@@ -6358,6 +6359,7 @@
       if (e.preventDefault) e.preventDefault();
     }
     if (down && code === 'Escape') {
+      if (e.stopPropagation) e.stopPropagation();
       openGames(true);
       return true;
     }
