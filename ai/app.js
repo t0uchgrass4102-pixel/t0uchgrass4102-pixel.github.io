@@ -13,11 +13,10 @@
 
   const PROXIES = [
     (u) => 'https://proxy.cors.dev/' + u,
-    (u) => 'https://cors.eu.org/' + u,
-    (u) => 'https://test.cors.workers.dev/?' + u,
-    (u) => 'https://cors-anywhere.herokuapp.com/' + u,
     (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-    (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+    (u) => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),
+    (u) => 'https://cors.eu.org/' + u,
+    (u) => 'https://test.cors.workers.dev/?' + u
   ];
 
   const PIPED_APIS = [
@@ -2590,9 +2589,12 @@ viewEl.appendChild(body);}
       } catch (e) { ok = false; }
       srvQuietFetch--;
       clearTimeout(timer);
-      const ms = Date.now() - t0;
+      let ms = Math.round(Date.now() - t0);
+      const prev = serverHealth[srv];
+      if (ok && prev && prev.ok && prev.ms && prev.ms < ms) ms = prev.ms;
       serverHealth[srv] = { ok: ok, ms: ms, at: Date.now() };
       srvNoteChange('server:' + srv, list.length === 1 ? 'Your Xies Server' : ('Server ' + srv.replace(/^https:\/\//, '')), ok, ms);
+      paintServerPill();
     }));
     serverChecking = false;
     paintServerNote();
@@ -2609,11 +2611,9 @@ viewEl.appendChild(body);}
   // Live server status pill (top left): estimated ms + up count, and a panel with every server.
   const RELAY_CHECKS = [
     { name: 'cors.dev', build: (u) => 'https://proxy.cors.dev/' + u },
-    { name: 'cors.eu.org', build: (u) => 'https://cors.eu.org/' + u },
-    { name: 'test.cors.workers.dev', build: (u) => 'https://test.cors.workers.dev/?' + u },
-    { name: 'cors-anywhere', build: (u) => 'https://cors-anywhere.herokuapp.com/' + u },
     { name: 'allorigins', build: (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
-    { name: 'codetabs', build: (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) }
+    { name: 'allorigins get', build: (u) => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u) },
+    { name: 'jina reader', build: (u) => 'https://r.jina.ai/http://' + String(u).replace(/^https?:\/\//i, '') }
   ];
   const relayHealth = {};
   let relaysChecking = false;
@@ -2646,7 +2646,7 @@ viewEl.appendChild(body);}
     relaysChecking = true;
     await Promise.all(RELAY_CHECKS.map(async (r) => {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 5000);
+      const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 9000);
       const t0 = Date.now();
       let ok = false;
       srvQuietFetch++;
@@ -2655,13 +2655,22 @@ viewEl.appendChild(body);}
         if (res.ok) {
           const txt = await res.text();
           ok = relayPageOk(txt) || /example domain/i.test(txt);
+          if (!ok && txt.charAt(0) === '{') {
+            try {
+              const j = JSON.parse(txt);
+              if (j && typeof j.contents === 'string') ok = relayPageOk(j.contents) || /example domain/i.test(j.contents);
+            } catch (e) {}
+          }
         }
       } catch (e) { ok = false; }
       srvQuietFetch--;
       clearTimeout(timer);
-      const ms = Date.now() - t0;
+      let ms = Math.round(Date.now() - t0);
+      const prev = relayHealth[r.name];
+      if (ok && prev && prev.ok && prev.ms && prev.ms < ms) ms = prev.ms;
       relayHealth[r.name] = { ok: ok, ms: ms, at: Date.now() };
       srvNoteChange('relay:' + r.name, r.name, ok, ms);
+      paintServerPill();
     }));
     relaysChecking = false;
     paintServerPill();
@@ -2832,6 +2841,27 @@ viewEl.appendChild(body);}
     } catch (e) {}
   }
 
+  // Open the connections to every server and free relay early, so checks and pages answer faster.
+  function warmServerLinks() {
+    try {
+      const urls = serverList().concat(['https://proxy.cors.dev/', 'https://api.allorigins.win/', 'https://r.jina.ai/']);
+      const seen = {};
+      urls.forEach((u) => {
+        let o = '';
+        try { o = new URL(u).origin; } catch (e) { return; }
+        if (!o || seen[o]) return;
+        seen[o] = 1;
+        if (document.querySelector('link[data-xies-pre][href="' + o + '"]')) return;
+        const l = document.createElement('link');
+        l.rel = 'preconnect';
+        l.href = o;
+        l.crossOrigin = '';
+        l.setAttribute('data-xies-pre', '1');
+        document.head.appendChild(l);
+      });
+    } catch (e) {}
+  }
+
   function firstOf(promises) {
     if (typeof Promise.any === 'function') return Promise.any(promises);
     return new Promise((resolve, reject) => {
@@ -2883,6 +2913,10 @@ viewEl.appendChild(body);}
             })
             .then((text) => {
               clearTimeout(timer);
+              // The free relay can answer with JSON that holds the page inside "contents".
+              if (/^\s*\{\s*"contents"\s*:/.test(text)) {
+                try { const j = JSON.parse(text); if (j && typeof j.contents === 'string') text = j.contents; } catch (e) {}
+              }
               if (!relayPageOk(text)) throw new Error('Server returned a blank or error page');
               resolve({ text: text, ctrl: ctrl });
             })
@@ -4427,10 +4461,10 @@ viewEl.appendChild(body);}
 
   const AI_ENDPOINT = 'https://text.pollinations.ai/openai';
   const AI_BACKENDS = [
-    { url: 'https://text.pollinations.ai/openai', models: ['openai'] },
+    { url: 'https://text.pollinations.ai/openai', models: ['openai-fast', 'openai-large', 'mistral', 'gpt-5-mini'] },
     { url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', models: ['Qwen3.5-9B', 'Mistral-Small-3.2-24B-Instruct-2506', 'Meta-Llama-3_3-70B-Instruct', 'gpt-oss-20b'] }
   ];
-  const AI_MODELS = ['openai'];
+  const AI_MODELS = ['openai-fast', 'openai-large', 'mistral', 'gpt-5-mini'];
   const AI_COOLDOWN = 12;
   let aiModelIndex = 0;
 
@@ -5431,7 +5465,8 @@ viewEl.appendChild(body);}
       else if (m.role === 'user') flatParts.push('User: ' + c.slice(0, 350));
       else if (m.role === 'assistant') flatParts.push('Assistant: ' + c.slice(0, 260));
     });
-    const flatQ = encodeURIComponent(flatParts.join('\n').slice(0, 1350));
+    // Keep the free text request on one line: the free text service answers 404 when the prompt has line breaks.
+    const flatQ = encodeURIComponent(flatParts.join(' \u2014 ').replace(/\s+/g, ' ').trim().slice(0, 1350));
     const pollGet = 'https://text.pollinations.ai/' + flatQ;
     const textAttempts = [];
     textAttempts.push({ url: pollGet, model: 'pollinations', kind: 'text' });
@@ -5632,30 +5667,50 @@ viewEl.appendChild(body);}
       const tries = [];
       if (srv) tries.push(srv + '/fetch?url=' + encodeURIComponent(direct));
       tries.push(direct);
-      for (const u of tries) {
-        if (shown) break;
-        try {
-          const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-          const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 70000) : null;
-          const res = await fetch(u, { signal: ctl ? ctl.signal : undefined });
-          if (timer) clearTimeout(timer);
-          if (!res.ok) continue;
-          const type = String(res.headers.get('content-type') || '').toLowerCase();
-          if (type.indexOf('image/') !== 0) continue;
-          const blob = await res.blob();
-          if (!blob || blob.size < 500) continue;
-          let url = direct;
-          try { url = URL.createObjectURL(blob); } catch (e) {}
-          aiMessages.push({
-            role: 'assistant',
-            content: 'Here is your picture of \u201c' + typed + '\u201d.',
-            image: url,
-            imageDirect: direct,
-            imageAlt: 'Xies AI image of ' + typed
-          });
-          aiRender();
-          shown = true;
-        } catch (e) {}
+      // The free picture service makes one free image every 45 seconds. When it says how long
+      // to wait, wait and try again by itself so Make image really makes the picture.
+      for (let round = 0; round < 3 && !shown; round++) {
+        let waitSec = 0;
+        for (const u of tries) {
+          if (shown) break;
+          try {
+            const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+            const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 70000) : null;
+            const res = await fetch(u, { signal: ctl ? ctl.signal : undefined });
+            if (timer) clearTimeout(timer);
+            if (!res.ok) {
+              try {
+                const j = await res.json();
+                const msg = String((j && j.error && j.error.message) || '');
+                const m = msg.match(/retry after\s+(\d+)\s*s/i);
+                if (m) waitSec = Math.max(waitSec, Math.min(60, Math.max(3, Number(m[1]) || 0)));
+              } catch (e) {}
+              continue;
+            }
+            const type = String(res.headers.get('content-type') || '').toLowerCase();
+            if (type.indexOf('image/') !== 0) continue;
+            const blob = await res.blob();
+            if (!blob || blob.size < 500) continue;
+            let url = direct;
+            try { url = URL.createObjectURL(blob); } catch (e) {}
+            aiMessages.push({
+              role: 'assistant',
+              content: 'Here is your picture of \u201c' + typed + '\u201d.',
+              image: url,
+              imageDirect: direct,
+              imageAlt: 'Xies AI image of ' + typed
+            });
+            aiRender();
+            shown = true;
+          } catch (e) {}
+        }
+        if (!shown && waitSec > 0 && round < 2) {
+          aiFoot.textContent = 'Making your picture\u2026 waiting ' + waitSec + 's for the free picture service';
+          await new Promise((r) => setTimeout(r, (waitSec + 1) * 1000));
+          aiFoot.textContent = 'Making your picture of \u201c' + typed + '\u201d\u2026';
+        } else if (!shown && waitSec === 0) {
+          break;
+        }
       }
     } catch (e) {}
     if (!shown) {
@@ -8696,6 +8751,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v135', n: 'Xies 135 fixes the free AI and makes pictures again, and makes the servers smoother with more of them up. The free text AI now works again: its prompt stays on one line (the free text service answers 404 to line breaks) and it uses model names the service still takes (openai-fast, openai-large, mistral, gpt-5-mini). Make image now waits for the free picture service when it says how long to wait and tries again by itself, so pictures really come out. The server list now only checks live relays (cors.dev, allorigins, allorigins get, jina reader), opens the connections early, keeps the best measured ms and checks again every 15 seconds while anything is down so servers come back fast.' },
     { v: 'v134', n: 'Xies 134 sends Roblox to the real Roblox page on now.gg again: the old Roblox app address moved to the now.gg games list, so the Roblox tile, typing roblox and the Games hub Roblox card now open the Roblox mini games page on now.gg through the Xies Servers.' },
     { v: 'v133', n: 'Xies 133 opens the Roblox app instead of the Roblox website and stops pages from taking over the whole Xies window. Tapping the Roblox tile or typing roblox now opens the playable Roblox app in the browser through the Xies Servers (now.gg), the same one the Games hub card opens, so Roblox starts instead of the Roblox sign-in page. Pages and games opened through the Xies Servers now run in a sandbox that cannot send the whole Xies page away, so opening Roblox or now.gg no longer turns the whole Xies window into Roblox.' },
     { v: 'v132', n: 'Xies 132 brings back the fixes that made TikTok and YouTube work on a Chromebook. Going on TikTok now turns off ad blocking, popup blocking, Cloak and ReCloak and turns them back on when you leave, just like YouTube. YouTube search and TikTok also try the Xies Server page as one more way in. Chromebook mode keeps only instant scrolling and lighter blur, dropping the off-screen image and video rule that could stop pictures and videos on a Chromebook.' },
@@ -13021,13 +13077,19 @@ viewEl.appendChild(body);}
   xiesNextUpdateAt = xiesMidnightAfter(Date.now());
   setInterval(() => { xiesNextUpdateAt = xiesMidnightAfter(Date.now()); xiesPaintNextUpdate(); }, 30000);
   paintServerPill();
+  warmServerLinks();
   if (serverList().length) checkServers(true);
   setTimeout(() => checkRelays(true), 900);
-  setInterval(() => {
-    if (document.hidden) return;
-    if (serverList().length) checkServers(true);
-    checkRelays(true);
-  }, 45000);
+  // Check again soon while any server or relay is down so it comes back fast, otherwise every 45s.
+  const serverTick = () => {
+    if (!document.hidden) {
+      if (serverList().length) checkServers(true);
+      checkRelays(true);
+    }
+    const anyDown = serverRows().some((r) => r.ok === false);
+    setTimeout(serverTick, anyDown ? 15000 : 45000);
+  };
+  setTimeout(serverTick, 45000);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (serverList().length) checkServers(true);
