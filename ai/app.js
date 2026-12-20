@@ -4758,11 +4758,166 @@
     'Vine Boom 2','Vine Boom 3','Airhorn 2','Sad Trombone 2','Drumroll 2','Rimshot 2','Bruh 2','Oof 2','Bonk 2','Sheesh 2','Among Us 2','Sus 2','Womp Womp 2','Bass Drop 2','Cartoon Run 2',
     'Cartoon Fall 2','Cartoon Splash 2','Cartoon Crash 2','Cartoon Tiptoe 2','Cartoon Sneak 2','Cartoon Cheer 2','Cartoon Whoa 2','Cartoon Whee 2','Cartoon Zip 2','Cartoon Swoosh 2'
   ];
-  const FX_REAL = {
-    'Vine Boom': 'https://www.myinstants.com/media/sounds/vine-boom.mp3',
-    'Airhorn': 'https://www.myinstants.com/media/sounds/air-horn.mp3',
-    'Sad Trombone': 'https://www.myinstants.com/media/sounds/sad-trombone.mp3'
+  const FX_PACK = {
+    meme: {
+      bases: [
+        'https://cdn.jsdelivr.net/gh/AVTAVANTTOUT2/meme-sound-effects@master/tracks/',
+        'https://raw.githubusercontent.com/AVTAVANTTOUT2/meme-sound-effects/master/tracks/'
+      ],
+      ext: '.mp3'
+    },
+    sfx: {
+      bases: [
+        'https://cdn.jsdelivr.net/gh/apexnorthca/free-sale-sounds@main/sounds/',
+        'https://raw.githubusercontent.com/apexnorthca/free-sale-sounds/main/sounds/'
+      ],
+      ext: '.mp3'
+    }
   };
+  // Real recordings streamed free from GitHub: meme: is the Modern Meme Sound Effects pack,
+  // sfx: is the CC0 free-sale-sounds pack. Anything not listed still falls back to the synth.
+  const FX_REAL = {
+    'Vine Boom': 'meme:32_vine_boom',
+    'Vine Boom 2': 'meme:32_vine_boom',
+    'Vine Boom 3': 'meme:32_vine_boom',
+    'Bass Drop': 'meme:04_bass_drop',
+    'Bass Drop 2': 'meme:04_bass_drop',
+    'Womp Womp': 'meme:06_boo-womp',
+    'Womp Womp 2': 'meme:06_boo-womp',
+    'Hehehe': 'meme:17_heheheha',
+    'Heheheha': 'meme:17_heheheha',
+    'Alien': 'meme:05_Ben_Salisbury_and_Geoff_Barrow_-_The_Alien',
+    'Alarm': 'sfx:alarm-clock',
+    'Ah Fade': 'meme:01_ah_fade',
+    'Bad to the Bone': 'meme:03_bad_to_the_bone',
+    'Boy What the Hell': 'meme:07_boy_what_the_hell_boy',
+    'Brain Fart': 'meme:08_brain_fart',
+    'Creepy Piano': 'meme:09_creepy_piano',
+    'Edp Bell': 'meme:10_edp_bell',
+    'Eh Eh Ehh': 'meme:11_eh_eh_ehh',
+    'Fart With Reverb': 'meme:12_fart_with_reverb',
+    'Dolphin Laugh': 'meme:13_flightreacts_dolphin_laugh',
+    'Flight Scream': 'meme:14_flightreacts_screaming',
+    'Gah Dayum': 'meme:15_gah_dayum',
+    'Goku Ultra Instinct': 'meme:16_goku_ultra_instinct',
+    'Keemstar Scream': 'meme:18_keemstar_screaming',
+    'Legalize Nuclear Bombs': 'meme:19_legalize_nuclear_bombs',
+    'Metal Pipe Falling': 'meme:20_metal_pipe_falling',
+    'Nah Nah Nahnah Now': 'meme:21_nah_nah_nahnah_now',
+    'Nerd Emoji': 'meme:22_nerd_emoji',
+    'Oh Hell Nah Man': 'meme:23_omg_bruh_oh_hell_nah_man_wtf_man',
+    'Piano Riff': 'meme:24_piano_riff',
+    'Prowler': 'meme:25_prowler',
+    'Quandale Dingle': 'meme:26_quandale_dingle_wassup',
+    'Random Beeping': 'meme:27_random_beeping_noises',
+    'RHAARW': 'meme:28_RHAARW',
+    'SpongeBob Disappointed': 'meme:29_spongebob_disappointed',
+    'SpongeBob Disgusting': 'meme:30_spongebob_disgusting',
+    'Suspend': 'meme:31_suspend',
+    'Wet Fart': 'meme:33_wet_fart',
+    'Oh Ma Gawd': 'meme:34_what_the_hell_oh_ma_gawd',
+    'Woo Yeah Baby': 'meme:35_WOOOOO_YEAH_BABY',
+    'Yeet': 'meme:36_yeet',
+    'Majora\u2019s Mask Bell': 'meme:37_zelda_majoras_mask_bell_sound',
+    'Airhorn': 'sfx:air-horn',
+    'Airhorn 2': 'sfx:air-horn',
+    'Airhorn Spam': 'sfx:air-horn',
+    'Rimshot': 'sfx:ba-dum-tss',
+    'Rimshot 2': 'sfx:ba-dum-tss',
+    'Drumroll': 'sfx:drum-roll',
+    'Drumroll 2': 'sfx:drum-roll',
+    'Sad Trombone': 'sfx:sad-trombone',
+    'Sad Trombone 2': 'sfx:sad-trombone',
+    'Boom': 'sfx:low-boom',
+    'Thud': 'sfx:low-boom',
+    'Subwoofer': 'sfx:low-boom',
+    'Boing': 'sfx:boing',
+    'Boing Boing': 'sfx:boing',
+    'Cartoon Boing': 'sfx:boing',
+    'Cartoon Boing 2': 'sfx:boing',
+    'Ding': 'sfx:bright-ping',
+    'Chime': 'sfx:rising-chime',
+    'Tada': 'sfx:rising-chime',
+    'Correct Answer': 'sfx:rising-chime',
+    'Magic Wand': 'sfx:rising-chime',
+    'Message Ping': 'sfx:message-chime',
+    'iPhone Notification': 'sfx:message-chime',
+    'Zoom Join': 'sfx:message-chime',
+    'Discord Notification': 'sfx:double-ping',
+    'Discord Ping': 'sfx:soft-ping',
+    'Slack Ping': 'sfx:soft-ping',
+    'Teams Ring': 'sfx:phone-ringing',
+    'Beep Boop': 'sfx:beep',
+    'Timer Beep': 'sfx:beep',
+    'Error Buzzer': 'sfx:buzzer',
+    'Buzzer Long': 'sfx:buzzer',
+    'Wrong Answer': 'sfx:buzzer',
+    'Camera Shutter': 'sfx:camera-shutter',
+    'Keyboard Typing': 'sfx:keyboard-click',
+    'Mouse Click': 'sfx:mouse-click',
+    'Remote Click': 'sfx:soft-click',
+    'Coin': 'sfx:retro-coin',
+    'Mario Coin': 'sfx:retro-coin',
+    'Coin Collect': 'sfx:coins',
+    '1UP': 'sfx:level-up',
+    'Level Up': 'sfx:level-up',
+    'Extra Life': 'sfx:level-up',
+    'Power Up': 'sfx:short-arpeggio',
+    'Fanfare': 'sfx:slot-payout',
+    'Yippee': 'sfx:yay',
+    'Crowd Cheer': 'sfx:yay',
+    'Applause': 'sfx:applause',
+    'Bubbles': 'sfx:bubble',
+    'Bubble Pop': 'sfx:soft-pop',
+    'Pop': 'sfx:soft-pop',
+    'Cartoon Pop': 'sfx:soft-pop',
+    'Cartoon Pop 2': 'sfx:soft-pop',
+    'Glass Ping': 'sfx:glass-tap',
+    'Siren': 'sfx:siren',
+    'Police Siren': 'sfx:siren',
+    'Smack': 'sfx:slap',
+    'Hit': 'sfx:slap',
+    'Whack': 'sfx:mallet-double',
+    'Explosion': 'sfx:explosion',
+    'Fireball': 'sfx:explosion',
+    'Music Box': 'sfx:creepy-music-box',
+    'Creepy Music': 'sfx:creepy-music-box',
+    'Spooky': 'sfx:horror-sting',
+    'Scary Sound': 'sfx:horror-sting',
+    'Creepy Door': 'sfx:horror-sting',
+    'Ghost Boo': 'sfx:ghost-wind',
+    'Wind': 'sfx:ghost-wind',
+    'TV Static': 'sfx:static-burst',
+    'Hacker Voice': 'sfx:glitch',
+    'Glitch': 'sfx:glitch',
+    'Sci-Fi Door': 'sfx:eerie-synth',
+    'Suspense Riser': 'sfx:eerie-synth',
+    'Water Drop': 'sfx:water-drop',
+    'Knock': 'sfx:gentle-knock',
+    'Doorbell': 'sfx:doorbell',
+    'Ding Dong': 'sfx:three-bells',
+    'School Bell': 'sfx:alarm-bell',
+    'Clock Bell': 'sfx:alarm-bell',
+    'Mac Startup': 'sfx:wake-up-chime',
+    'Samsung Galaxy S8': 'sfx:wake-up-chime',
+    'Slide Whistle': 'sfx:whistle-up',
+    'Cartoon Slide Whistle': 'sfx:whistle-up',
+    'Cartoon Slide Whistle 2': 'sfx:whistle-up',
+    'Whoosh': 'sfx:whoosh',
+    'Cartoon Swoosh': 'sfx:whoosh',
+    'Cartoon Swoosh 2': 'sfx:whoosh',
+    'Monkey Laugh': 'sfx:monkey',
+    'Cash Register': 'sfx:cash-register',
+    'Cha Ching': 'sfx:cha-ching',
+    'Coin Drop': 'sfx:coin-drop',
+    'Censor Beep': 'sfx:censor-beep'
+  };
+  const FX_EXTRA = [
+    'Metal Pipe Falling','Gah Dayum','Heheheha','Boy What the Hell','Brain Fart','Creepy Piano','Edp Bell','Eh Eh Ehh','Fart With Reverb','Dolphin Laugh',
+    'Flight Scream','Goku Ultra Instinct','Keemstar Scream','Legalize Nuclear Bombs','Nah Nah Nahnah Now','Nerd Emoji','Oh Hell Nah Man','Piano Riff','Prowler','Quandale Dingle',
+    'Random Beeping','RHAARW','SpongeBob Disappointed','SpongeBob Disgusting','Suspend','Wet Fart','Oh Ma Gawd','Woo Yeah Baby','Yeet','Majora\u2019s Mask Bell',
+    'Ah Fade','Bad to the Bone','Cash Register','Cha Ching','Glitch','Censor Beep'
+  ];
   const FX_KNOWN = { 'vine':'vine', 'airhorn':'airhorn', 'bruh':'bruh', 'oof':'oof', 'bonk':'bonk', 'nope':'nope', 'pop':'pop', 'whoosh':'whoosh', 'drumroll':'drumroll', 'boom':'boom', 'level up':'levelup', 'coin':'coin', 'ding':'ding', 'boing':'boing', 'rimshot':'rimshot', 'fail horn':'fail' };
   let fxPanel = null;
   let fxActiveBtn = null;
@@ -4773,14 +4928,26 @@
   function fxSlug(name) {
     return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   }
+  function fxSrcs(name) {
+    const v = FX_REAL[name];
+    if (!v) return [];
+    const i = String(v).indexOf(':');
+    const pack = FX_PACK[String(v).slice(0, i)];
+    if (!pack) return [];
+    const file = String(v).slice(i + 1);
+    return pack.bases.map((b) => b + file + pack.ext);
+  }
   function fxAll() {
     const seen = {};
     const out = [];
-    FX_NAMES.forEach((name) => {
+    const add = (name) => {
       if (seen[name]) return;
       seen[name] = 1;
-      out.push({ name: name, id: fxSlug(name), src: FX_REAL[name] || '' });
-    });
+      const srcs = fxSrcs(name);
+      out.push({ name: name, id: fxSlug(name), src: srcs[0] || '', srcs: srcs });
+    };
+    FX_EXTRA.forEach(add);
+    FX_NAMES.forEach(add);
     fxCustom.forEach((c) => { if (c && c.name && c.src) out.unshift(c); });
     return out;
   }
@@ -5030,24 +5197,39 @@
       }
     }, 40);
   }
+  function fxPlaySrc(list, item, i) {
+    if (i >= list.length) {
+      fxAudio = null;
+      const d = fxSynth(item ? (item.id || fxSlug(item.name)) : '', item ? item.name : '');
+      fxFakeProgress(d);
+      return;
+    }
+    const a = new Audio(list[i]);
+    fxAudio = a;
+    let failed = false;
+    const fail = () => {
+      if (failed || fxAudio !== a) return;
+      failed = true;
+      try { a.pause(); } catch (e) {}
+      fxPlaySrc(list, item, i + 1);
+    };
+    a.addEventListener('timeupdate', () => { if (a.duration && isFinite(a.duration)) fxSetProgress(a.currentTime / a.duration); });
+    a.addEventListener('ended', () => { fxStop(); });
+    a.addEventListener('error', fail);
+    const play = document.getElementById('fxPlay');
+    if (play) play.textContent = '\u23f8';
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(fail);
+  }
   function fxPlay(item, btn) {
     fxStop();
     if (fxActiveBtn) fxActiveBtn.classList.remove('active');
     fxActiveBtn = btn || null;
     if (fxActiveBtn) fxActiveBtn.classList.add('active');
     fxActiveItem = item;
-    const play = document.getElementById('fxPlay');
     if (item && item.src) {
-      const a = new Audio(item.src);
-      fxAudio = a;
-      a.addEventListener('timeupdate', () => { if (a.duration && isFinite(a.duration)) fxSetProgress(a.currentTime / a.duration); });
-      a.addEventListener('ended', () => { fxStop(); });
-      if (play) play.textContent = '\u23f8';
-      a.play().catch(() => {
-        fxAudio = null;
-        const d = fxSynth(item.id || fxSlug(item.name), item.name);
-        fxFakeProgress(d);
-      });
+      const list = (item.srcs && item.srcs.length) ? item.srcs.slice() : [item.src];
+      fxPlaySrc(list, item, 0);
       return;
     }
     const d = fxSynth(item ? (item.id || fxSlug(item.name)) : '', item ? item.name : '');
@@ -5196,6 +5378,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v58', n: 'The Effects soundboard now plays the real sounds instead of beeps: Vine Boom, Bass Drop, Womp Womp, Metal Pipe Falling, Airhorn, Sad Trombone, Drumroll, Boo-womp, Heheheha, Gah Dayum, Prowler, Slam/Goal bells, coins, level up, applause, alarms, doorbells, sirens, explosions, creepy music, cartoon whooshes and more stream as real recordings, with a second mirror and an automatic fallback if a clip cannot load. New real meme cards are at the top of the grid.' },
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
     { v: 'v57', n: 'The Soundboard is now a full-screen Effects page with the same look as your reference: search bar on top, a grid of sound cards with speaker icons, and a pink progress bar player at the bottom. It has 100+ popular funny meme sounds (Vine Boom, Airhorn, Oof, FNAF, Minecraft, Roblox, Mario, Fart/Toot, animal sounds, cartoons and more), each playing an original synthesized version, plus uploads saved on this device.' },
     { v: 'v56', n: 'Xies Cheats has a new Botting page like a game cheat lab: cards for Kahoot, Gimkit and Blooket. Tap a game to add bots with normal-looking names (no bot tags), pick Instant perfect (every question correct instantly) or Original pace (correct with a human delay), open the game in Xies, and watch the bot session.' },
