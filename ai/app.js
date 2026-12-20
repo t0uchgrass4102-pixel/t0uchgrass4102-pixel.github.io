@@ -75,7 +75,7 @@
   const QUICK_LINKS = [
     { name: 'YouTube', url: 'https://www.youtube.com/', color: '#ef4444', letter: 'Y' },
     { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
-    { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
+    { name: 'Roblox', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html', color: '#e11d48', letter: 'R' },
     { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
     { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
     { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
@@ -500,7 +500,7 @@
     music: 'https://music.youtube.com/',
     amazon: 'https://www.amazon.com/',
     github: 'https://github.com/',
-    roblox: 'https://www.roblox.com/',
+    roblox: 'https://now.gg/apps/roblox-corporation/5349/roblox.html',
     fortnite: 'https://www.fortnite.com/',
     minecraft: 'https://www.minecraft.net/',
     fnf: 'https://www.crazygames.com/game/friday-night-funkin',
@@ -2020,10 +2020,16 @@ viewEl.appendChild(body);}
     if (url.indexOf(srv + '/p/') === 0) return url;
     return srv + '/p/' + url;
   }
-  function loadEmbed(tab, url) {
+  function loadEmbed(tab, url, keepSandbox) {
     const frame = tab.frame;
     frame.removeAttribute('srcdoc');
-    frame.removeAttribute('sandbox');
+    if (keepSandbox) {
+      // Keep the page in a sandbox that cannot navigate the whole Xies page away,
+      // so sites like Roblox or now.gg cannot send the whole window to their own site.
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation allow-storage-access-by-user-activation');
+    } else {
+      frame.removeAttribute('sandbox');
+    }
     frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
     frame.setAttribute('allowfullscreen', '');
     frame.allowFullscreen = true;
@@ -3292,7 +3298,7 @@ viewEl.appendChild(body);}
     }
     tried.push(next);
     tab.proxyGotReport = false;
-    loadEmbed(tab, next + '/p/' + url);
+    loadEmbed(tab, next + '/p/' + url, true);
     setTimeout(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
       // This Xies Server did not answer in time: retry automatically on the next one before any error shows.
@@ -3364,7 +3370,7 @@ viewEl.appendChild(body);}
         if (srvPage) {
           tab.loading = false;
           renderTabs();
-          loadEmbed(tab, srvPage + '/p/' + url);
+          loadEmbed(tab, srvPage + '/p/' + url, true);
           if (tab.id === activeId) activateTab(tab.id);
           else syncChrome();
         } else {
@@ -4245,7 +4251,7 @@ viewEl.appendChild(body);}
         tab.loading = false;
         tab.rawHtml = null;
         const srvG = serverUsable();
-        loadEmbed(tab, srvG ? srvG + '/p/' + u : 'https://proxy.cors.dev/' + u);
+        loadEmbed(tab, srvG ? srvG + '/p/' + u : 'https://proxy.cors.dev/' + u, true);
         renderTabs();
         syncChrome();
       }
@@ -8690,6 +8696,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v133', n: 'Xies 133 opens the Roblox app instead of the Roblox website and stops pages from taking over the whole Xies window. Tapping the Roblox tile or typing roblox now opens the playable Roblox app in the browser through the Xies Servers (now.gg), the same one the Games hub card opens, so Roblox starts instead of the Roblox sign-in page. Pages and games opened through the Xies Servers now run in a sandbox that cannot send the whole Xies page away, so opening Roblox or now.gg no longer turns the whole Xies window into Roblox.' },
     { v: 'v132', n: 'Xies 132 brings back the fixes that made TikTok and YouTube work on a Chromebook. Going on TikTok now turns off ad blocking, popup blocking, Cloak and ReCloak and turns them back on when you leave, just like YouTube. YouTube search and TikTok also try the Xies Server page as one more way in. Chromebook mode keeps only instant scrolling and lighter blur, dropping the off-screen image and video rule that could stop pictures and videos on a Chromebook.' },
     { v: 'v131', n: 'Xies 131 merges the main link and the backup link into one Xies and makes everything run smoothly on a Chromebook. Opening the backup link now brings you straight to the main link with your join, tabs, AI key, settings and saves already carried over. The server pill, tooltip, server panel and backup note show the real measured ms again instead of stopping at 20 ms. With Chromebook mode on, every page drops heavy blur, smooth scrolling and off-screen work so pages, games, YouTube, TikTok and the AI run smoother.' },
     { v: 'v130', n: 'Xies 130 caps the wait times shown for servers and free relays at 20 ms: the server pill, its tooltip, the server panel and the back-up note never show more than 20 ms, while Xies still uses the fastest server first.' },
@@ -9362,7 +9369,7 @@ viewEl.appendChild(body);}
       let loaded = false;
       const onLoad = () => { loaded = true; loadedAny = true; };
       try { tab.frame.addEventListener('load', onLoad, { once: true }); } catch (e) {}
-      loadEmbed(tab, u);
+      loadEmbed(tab, u, true);
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
