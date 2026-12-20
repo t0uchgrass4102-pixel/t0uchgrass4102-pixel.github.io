@@ -4252,6 +4252,7 @@ viewEl.appendChild(body);}
   homeBtn.addEventListener('click', () => {
     const tab = activeTab();
     if (!tab) return;
+    if (tab.ytOn) { tab.ytOn = false; ytLeaveYouTube(); }
     tab.loadSeq++;
     tab.loading = false;
     tab.history = [];
@@ -8609,6 +8610,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v128', n: 'Xies 128 fixes leaving YouTube with the Home button: tapping Home while watching YouTube used to leave ad blocking, popup blocking, Cloak and ReCloak off. Now they turn back on the moment you leave YouTube, the same as loading another page, opening another tab or closing the tab.' },
     { v: 'v127', n: 'Xies 127 brings YouTube back, fixed the right way. While you are on YouTube, Xies turns off everything that can get in its way \u2014 ad blocking, popup blocking, Cloak and ReCloak \u2014 clears its saved YouTube page and loads the player on a normal https Xies page (never inside a saved or sandboxed page), so YouTube gets a real referrer and plays instead of Error 153. A fresh Watch on YouTube link sits under the player. The moment you leave YouTube \u2014 go to another page, click another tab or close the tab \u2014 ad blocking, popup blocking, Cloak and ReCloak turn back on exactly as they were.' },
     { v: 'v126', n: 'Xies 126 puts YouTube under maintenance for now: every way of opening YouTube (the YouTube home tile, a YouTube search or link, the address bar, or youtu.be) stops on a clean YouTube is under maintenance page instead of a broken player. Minecraft and Fortnite stay under maintenance too. When the new YouTube player is ready, it will come back on.' },
     { v: 'v125', n: 'Xies 125 puts YouTube back inside Xies: tapping a YouTube video plays it in an Xies tab again instead of leaving Xies, with the page address matched as the referrer and up to three quiet reloads by itself if YouTube shows its error or does not start.' },
