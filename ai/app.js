@@ -1574,6 +1574,9 @@
   }
   const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik'];
   let ttFeedCache = null;
+  function tiktokEmbedUrl(handle) {
+    return 'https://www.tiktok.com/embed/@' + encodeURIComponent(String(handle || 'tiktok').replace(/^@/, ''));
+  }
   function tiktokFeedItem(v, author) {
     const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
     const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
@@ -1592,9 +1595,9 @@
   async function tiktokFeedList(primary) {
     if (ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
     const targets = [];
-    if (primary) targets.push('https://www.tiktok.com/embed/' + encodeURIComponent(primary));
+    if (primary) targets.push(tiktokEmbedUrl(primary));
     TT_FEED_HANDLES.forEach((h) => {
-      const t = 'https://www.tiktok.com/embed/' + encodeURIComponent(h);
+      const t = tiktokEmbedUrl(h);
       if (targets.indexOf(t) < 0) targets.push(t);
     });
     const list = [];
@@ -1631,7 +1634,7 @@
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
-    const target = 'https://www.tiktok.com/embed/' + encodeURIComponent(prof);
+    const target = tiktokEmbedUrl(prof);
     tiktokFetchHtml(target).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       const st = tiktokStateFromHtml(html);
@@ -1644,7 +1647,7 @@
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       tiktokFeedList(prof).then((list) => {
         if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-        if (!list || !list.length) { loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/' + encodeURIComponent(prof))); return; }
+        if (!list || !list.length) { loadEmbed(tab, embedUrl(tiktokEmbedUrl(prof))); return; }
         const own = list.filter((v) => v.author === prof);
         const vids = (own.length ? own : list).map((v) => ({
           id: v.id, coverUrl: v.coverRaw, playAddr: v.playRaw, playCount: 0, desc: v.desc, authorUniqueId: v.author
@@ -1655,7 +1658,7 @@
         else syncChrome();
       }).catch(() => {
         if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-        loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/' + encodeURIComponent(prof)));
+        loadEmbed(tab, embedUrl(tiktokEmbedUrl(prof)));
       });
     });
   }
