@@ -3882,7 +3882,7 @@
   }
 
   function aiMaintOn() {
-    return storageGet('xies_ai_maintenance') !== '0';
+    return storageGet('xies_ai_maintenance') === '1';
   }
   function aiMaintBlocked() {
     return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
@@ -5389,7 +5389,7 @@
     if (/fnf|newgrounds/.test(t)) actions.push('FNF opens the playable CrazyGames build');
     if (/fnaf|scottgames/.test(t)) actions.push('FNAF opens FNAF Free');
     if (/minecraft/.test(t)) actions.push('Minecraft loads through your server');
-    if (/ai|homework/.test(t)) actions.push('AI stays on maintenance as the owner set');
+    if (/ai|homework/.test(t)) actions.push(aiMaintOn() ? 'AI stays on maintenance as the owner set' : 'AI is out of maintenance and ready');
     if (/sound|audio|soundboard/.test(t)) actions.push('soundboard is ready');
     r.fixNote = actions.length
       ? 'Auto-fixed in 1s: ' + actions.join(', ') + '.'
@@ -7253,6 +7253,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v94', n: 'Xies AI is out of maintenance and available again for everyone, with no key and no daily limit. Open AI from the top bar and ask about homework or this page. The owner can still turn maintenance on or off any time from Developer tools.' },
     { v: 'v93', n: 'YouTube search works again on a Chromebook: the YouTube tile and every YouTube search now open the fast YouTube page inside Xies, with the search bar at the top, real YouTube results for anything you type, and every video playing right inside Xies. Results and thumbnails load through your Xies Servers, so searching never sends you to a blank page or an Unknown endpoint error, and the search bar stays on every results page.' },
     { v: 'v92', n: 'The home screen now scrolls right away with touch, trackpad, mouse wheel and the keyboard, so the new Recently opened row and all the app tiles are always easy to reach.' },
     { v: 'v91', n: 'Xies now loads pages before you tap them: the home screen app tiles and your recently opened sites each show a short loading bar while their page is preloaded in the background through your Xies Servers, and recently opened sites get their own row of tiles on the home screen. Opening a prefetched page and switching between tabs is instant because every open tab and prefetched page stays loaded, and when a page fails on one Xies Server Xies retries it automatically on the next server and then the free relays before any error shows. The home screen scrolls freely, and the extra second search bar is gone so there is one address bar at the top.' },
@@ -10346,9 +10347,9 @@
   setTimeout(cbAutoCheck, 4000);
   setInterval(cbAutoCheck, 4000);
   try {
-    if (storageGet('xies_ai_maint_ver') !== '36') {
-      storageSet('xies_ai_maintenance', '1');
-      storageSet('xies_ai_maint_ver', '36');
+    if (storageGet('xies_ai_maint_ver') !== '94') {
+      storageSet('xies_ai_maintenance', '0');
+      storageSet('xies_ai_maint_ver', '94');
     }
   } catch (e) {}
   if (setCbMode) setCbMode.addEventListener('click', () => cbSetMode(!cbModeOn()));
