@@ -4690,16 +4690,49 @@
     });
     const flatQ = encodeURIComponent(flatParts.join('\n').slice(0, 1350));
     const pollGet = 'https://text.pollinations.ai/' + flatQ;
-    const attempts = [];
-    attempts.push({ url: pollGet, model: 'pollinations', kind: 'text' });
+    const textAttempts = [];
+    textAttempts.push({ url: pollGet, model: 'pollinations', kind: 'text' });
     try {
       healthyServers().slice(0, 2).forEach((srv) => {
-        attempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ, model: 'pollinations', kind: 'text' });
+        textAttempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ, model: 'pollinations', kind: 'text' });
       });
     } catch (e) {}
     ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
-      attempts.push({ url: r + encodeURIComponent(pollGet), model: 'pollinations', kind: 'text' });
+      textAttempts.push({ url: r + encodeURIComponent(pollGet), model: 'pollinations', kind: 'text' });
     });
+    if (textAttempts.length) {
+      const raced = await new Promise((resolve) => {
+        let left = textAttempts.length;
+        let done = false;
+        textAttempts.forEach((at) => {
+          const c = typeof AbortController === 'function' ? new AbortController() : null;
+          const tm = c ? setTimeout(() => { try { c.abort(); } catch (e) {} }, Math.min(limitMs || 10000, 10000)) : null;
+          fetch(at.url, { signal: c ? c.signal : undefined })
+            .then((r) => r.text().then((t) => {
+              if (tm) clearTimeout(tm);
+              if (done) return;
+              if (r.ok) {
+                const plain = String(t || '').replace(/^\s+|\s+$/g, '');
+                if (plain && plain.charAt(0) !== '{' && plain.charAt(0) !== '<' && plain.length < 20000) {
+                  done = true;
+                  resolve({ res: r, raw: t, answer: plain.slice(0, 4000), model: at.model });
+                  return;
+                }
+              }
+              left--;
+              if (left === 0) resolve(null);
+            }))
+            .catch(() => {
+              if (tm) clearTimeout(tm);
+              if (done) return;
+              left--;
+              if (left === 0) resolve(null);
+            });
+        });
+      });
+      if (raced) return raced;
+    }
+    const attempts = [];
     AI_BACKENDS.forEach((b) => {
       if (b.url === AI_ENDPOINT) return;
       (b.models || []).forEach((m) => attempts.push({ url: b.url, model: m, kind: 'chat' }));
@@ -5742,7 +5775,8 @@
         }
         if (seen !== data.version) {
           pendingUpdate = String(data.version);
-          showReloadBar(data.version);
+          storageSet('xies_seen_version', data.version);
+          if (cur && online && cur !== online) showReloadBar(data.version);
           updateText.textContent = 'Xies update ready' + (data.notes ? ': ' + data.notes : '');
           updateToast.classList.add('show');
           updateToast.setAttribute('aria-hidden', 'false');
