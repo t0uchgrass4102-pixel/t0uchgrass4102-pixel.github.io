@@ -2820,11 +2820,394 @@
         const div = document.createElement('div');
         div.className = 'ai-msg ' + (m.role === 'user' ? 'user' : m.role === 'error' ? 'error' : 'bot');
         div.textContent = m.role === 'assistant' ? safeWords(m.content) : m.content;
+        if (m.role === 'assistant') {
+          const blocks = wsCodeBlocks(m.content);
+          if (blocks.length) {
+            const openBtn = document.createElement('button');
+            openBtn.type = 'button';
+            openBtn.className = 'ws-open-btn';
+            openBtn.textContent = 'Open in workspace';
+            openBtn.addEventListener('click', () => wsOpenFromText(m.content));
+            div.appendChild(openBtn);
+          }
+        }
         aiLog.appendChild(div);
       });
     }
     aiLog.scrollTop = aiLog.scrollHeight;
   }
+
+  // ===== AI coding workspace (saved snippets stay on this device) =====
+  const WS_KEY = 'xies_ws_snippets';
+  const WS_EXT = {
+    html: 'html', htm: 'html', css: 'css', js: 'js', javascript: 'js', jsx: 'jsx', ts: 'ts', typescript: 'ts',
+    json: 'json', py: 'py', python: 'py', java: 'java', c: 'c', cpp: 'cpp', csharp: 'cs', cs: 'cs', go: 'go',
+    rust: 'rs', rs: 'rs', php: 'php', rb: 'rb', ruby: 'rb', sh: 'sh', bash: 'sh', sql: 'sql', xml: 'xml',
+    md: 'md', markdown: 'md', txt: 'txt', text: 'txt'
+  };
+  let wsState = null;
+  let wsPanel = null;
+  function wsCodeBlocks(text) {
+    const out = [];
+    const re = /```([a-zA-Z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
+    let m;
+    while ((m = re.exec(String(text || '')))) {
+      let code = m[2] || '';
+      if (!code.trim()) continue;
+      if (code.length > 60000) code = code.slice(0, 60000);
+      out.push({ lang: String(m[1] || '').toLowerCase(), code: code.replace(/\s+$/, '') });
+    }
+    return out;
+  }
+  function wsNameFor(block, i, used) {
+    const lang = block.lang;
+    const base = (lang === 'html' || lang === 'htm') ? 'index'
+      : lang === 'css' ? 'styles'
+      : (lang === 'js' || lang === 'javascript') ? 'script'
+      : (lang === 'py' || lang === 'python') ? 'main'
+      : ('file-' + (i + 1));
+    const ext = WS_EXT[lang] || (lang ? lang.replace(/[^a-z0-9]/g, '') : 'txt');
+    let name = base + '.' + (ext || 'txt');
+    let n = 2;
+    while (used.indexOf(name) >= 0) { name = base + '-' + n + '.' + (ext || 'txt'); n++; }
+    used.push(name);
+    return name;
+  }
+  function wsReadSnippets() {
+    let list = [];
+    try { list = JSON.parse(storageGet(WS_KEY) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return list.filter((s) => s && Array.isArray(s.files) && s.files.length).slice(0, 30);
+  }
+  function wsWriteSnippets(list) {
+    storageSet(WS_KEY, JSON.stringify((list || []).slice(0, 30)));
+  }
+  function wsInjectStyle() {
+    if (document.getElementById('ws-style')) return;
+    const st = document.createElement('style');
+    st.id = 'ws-style';
+    st.textContent =
+      '.ws-panel{position:fixed;inset:0;z-index:2147482999;display:none;flex-direction:column;background:rgba(7,11,19,.97);color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.ws-panel.show{display:flex}' +
+      '.ws-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #1c2536}' +
+      '.ws-head strong{font-size:1rem}.ws-head span{display:block;font-size:.7rem;color:#8b99b0;font-weight:500}' +
+      '.ws-close{appearance:none;border:1px solid #2a3650;border-radius:10px;background:#171d2a;color:#dbe3f2;font-size:1.1rem;width:36px;height:36px;cursor:pointer}' +
+      '.ws-files{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;border-bottom:1px solid #1c2536}' +
+      '.ws-file{appearance:none;flex:none;border:1px solid #2a3650;border-radius:9px;background:#121826;color:#cbd5e1;font:600 .74rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:7px 10px;cursor:pointer}' +
+      '.ws-file.active{background:#1d4ed8;border-color:#2563eb;color:#fff}' +
+      '.ws-tools{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px}' +
+      '.ws-tools button{appearance:none;border:1px solid #2a3650;border-radius:9px;background:#171d2a;color:#e2e8f0;font:700 .74rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:8px 11px;cursor:pointer}' +
+      '.ws-tools button.primary{background:#1d4ed8;border-color:#2563eb;color:#fff}' +
+      '.ws-editor{display:flex;flex:1;min-height:0;margin:0 12px;border:1px solid #1c2536;border-radius:12px;background:#0b101a;overflow:hidden}' +
+      '.ws-lines{margin:0;padding:8px 8px 8px 10px;min-width:42px;text-align:right;color:#5b6b85;background:#090e17;border-right:1px solid #1c2536;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:hidden;user-select:none}' +
+      '.ws-code{flex:1;min-width:0;margin:0;padding:8px;border:0;outline:none;resize:none;background:transparent;color:#e6edf7;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:auto;tab-size:2}' +
+      '.ws-saved-wrap{padding:8px 12px 12px;border-top:1px solid #1c2536;max-height:26vh;overflow:auto}' +
+      '.ws-saved-wrap strong{font-size:.78rem;color:#cbd5e1}' +
+      '.ws-saved-row{display:flex;align-items:center;gap:6px;padding:5px 0}' +
+      '.ws-saved-row button{appearance:none;border:1px solid #2a3650;border-radius:8px;background:#121826;color:#dbe3f2;font:600 .72rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:6px 8px;cursor:pointer}' +
+      '.ws-saved-row .ws-saved-open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.ws-note{font-size:.7rem;color:#8b99b0;padding:4px 0}' +
+      '.ws-open-btn{display:block;margin-top:8px;appearance:none;border:1px solid #2563eb;border-radius:10px;padding:8px 12px;background:#1d4ed8;color:#fff;font:700 .78rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}';
+    document.head.appendChild(st);
+  }
+  function wsBuild() {
+    if (wsPanel) return wsPanel;
+    wsInjectStyle();
+    wsPanel = document.createElement('div');
+    wsPanel.id = 'aiWorkspace';
+    wsPanel.className = 'ws-panel';
+    wsPanel.setAttribute('role', 'dialog');
+    wsPanel.setAttribute('aria-modal', 'true');
+    wsPanel.setAttribute('aria-label', 'Coding workspace');
+    const head = document.createElement('div');
+    head.className = 'ws-head';
+    const htxt = document.createElement('div');
+    const hstrong = document.createElement('strong');
+    hstrong.textContent = 'Coding workspace';
+    const hsub = document.createElement('span');
+    hsub.textContent = 'Edit code blocks from the AI \u00b7 saved snippets stay on this device \u00b7 school-safe';
+    htxt.appendChild(hstrong);
+    htxt.appendChild(hsub);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'ws-close';
+    close.setAttribute('aria-label', 'Close workspace');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', wsClose);
+    head.appendChild(htxt);
+    head.appendChild(close);
+    wsPanel.appendChild(head);
+    const files = document.createElement('div');
+    files.className = 'ws-files';
+    files.id = 'wsFiles';
+    wsPanel.appendChild(files);
+    const tools = document.createElement('div');
+    tools.className = 'ws-tools';
+    const mkTool = (id, label, primary) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = id;
+      b.textContent = label;
+      if (primary) b.className = 'primary';
+      return b;
+    };
+    const copyBtn = mkTool('wsCopy', 'Copy');
+    const insertBtn = mkTool('wsInsert', 'Insert');
+    const saveBtn = mkTool('wsSave', 'Save snippet', true);
+    tools.appendChild(copyBtn);
+    tools.appendChild(insertBtn);
+    tools.appendChild(saveBtn);
+    wsPanel.appendChild(tools);
+    const editor = document.createElement('div');
+    editor.className = 'ws-editor';
+    const lines = document.createElement('pre');
+    lines.className = 'ws-lines';
+    lines.id = 'wsLines';
+    lines.textContent = '1';
+    const code = document.createElement('textarea');
+    code.className = 'ws-code';
+    code.id = 'wsCode';
+    code.spellcheck = false;
+    code.setAttribute('autocapitalize', 'off');
+    code.setAttribute('autocomplete', 'off');
+    code.setAttribute('aria-label', 'Code editor');
+    editor.appendChild(lines);
+    editor.appendChild(code);
+    wsPanel.appendChild(editor);
+    const savedWrap = document.createElement('div');
+    savedWrap.className = 'ws-saved-wrap';
+    const savedTitle = document.createElement('strong');
+    savedTitle.textContent = 'Saved snippets';
+    const savedList = document.createElement('div');
+    savedList.id = 'wsSaved';
+    savedWrap.appendChild(savedTitle);
+    savedWrap.appendChild(savedList);
+    wsPanel.appendChild(savedWrap);
+    document.body.appendChild(wsPanel);
+    code.addEventListener('input', () => {
+      if (!wsState || !wsState.files[wsState.active]) return;
+      wsState.files[wsState.active].code = code.value;
+      wsUpdateLines();
+      if (wsState.snippetId) wsPersistOpenSnippet();
+    });
+    code.addEventListener('scroll', () => { lines.scrollTop = code.scrollTop; });
+    code.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const start = code.selectionStart;
+        const end = code.selectionEnd;
+        code.value = code.value.slice(0, start) + '  ' + code.value.slice(end);
+        code.selectionStart = code.selectionEnd = start + 2;
+        code.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+    copyBtn.addEventListener('click', () => wsCopy());
+    insertBtn.addEventListener('click', () => wsInsert());
+    saveBtn.addEventListener('click', () => wsSaveSnippet());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && wsPanel && wsPanel.classList.contains('show')) {
+        e.preventDefault();
+        wsClose();
+      }
+    });
+    return wsPanel;
+  }
+  function wsUpdateLines() {
+    const code = document.getElementById('wsCode');
+    const lines = document.getElementById('wsLines');
+    if (!code || !lines) return;
+    const count = Math.max(1, code.value.split('\n').length);
+    let out = '';
+    for (let i = 1; i <= count; i++) out += (i === 1 ? '' : '\n') + i;
+    lines.textContent = out;
+    lines.scrollTop = code.scrollTop;
+  }
+  function wsCopy() {
+    if (!wsState || !wsState.files[wsState.active]) return;
+    const code = wsState.files[wsState.active].code || '';
+    const btn = document.getElementById('wsCopy');
+    let done = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => {
+          if (btn) { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1200); }
+        }).catch(() => {});
+        done = true;
+      }
+    } catch (e) { done = false; }
+    if (!done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = code;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (btn) { btn.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { btn.textContent = 'Copy'; }, 1200); }
+      } catch (e) {}
+    }
+  }
+  function wsInsert() {
+    if (!wsState || !wsState.files[wsState.active]) return;
+    const code = wsState.files[wsState.active].code || '';
+    try {
+      const inp = aiInput;
+      if (inp) {
+        const cur = inp.value || '';
+        const at = typeof inp.selectionStart === 'number' ? inp.selectionStart : cur.length;
+        inp.value = cur.slice(0, at) + code + cur.slice(at);
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        inp.selectionStart = inp.selectionEnd = at + code.length;
+      }
+      wsClose();
+      if (inp) {
+        try { inp.focus(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  function wsSnippetTitle() {
+    if (!wsState || !wsState.files.length) return 'Snippet';
+    const first = wsState.files[0];
+    const line = String(first.code || '').split('\n').map((l) => l.trim()).filter(Boolean)[0] || '';
+    const nice = line.replace(/^(\/\/|#|\/\*|<!--)\s*/, '').replace(/(\*\/|-->)$/, '').trim();
+    if (nice) return (first.name + ' \u2014 ' + nice).slice(0, 60);
+    return first.name + (wsState.files.length > 1 ? ' + ' + (wsState.files.length - 1) : '');
+  }
+  function wsPersistOpenSnippet() {
+    if (!wsState || !wsState.snippetId) return;
+    const list = wsReadSnippets();
+    const i = list.findIndex((s) => s.id === wsState.snippetId);
+    if (i < 0) return;
+    list[i].files = wsState.files.map((f) => ({ name: f.name, lang: f.lang, code: f.code }));
+    list[i].at = Date.now();
+    wsWriteSnippets(list);
+  }
+  function wsSaveSnippet() {
+    if (!wsState || !wsState.files.length) return;
+    const list = wsReadSnippets();
+    const files = wsState.files.map((f) => ({ name: f.name, lang: f.lang, code: f.code }));
+    if (wsState.snippetId) {
+      const i = list.findIndex((s) => s.id === wsState.snippetId);
+      if (i >= 0) {
+        list[i].files = files;
+        list[i].title = wsSnippetTitle();
+        list[i].at = Date.now();
+      } else {
+        list.unshift({ id: wsState.snippetId, title: wsSnippetTitle(), at: Date.now(), files: files });
+      }
+    } else {
+      wsState.snippetId = 's' + Date.now() + Math.floor(Math.random() * 1000);
+      list.unshift({ id: wsState.snippetId, title: wsSnippetTitle(), at: Date.now(), files: files });
+    }
+    wsWriteSnippets(list);
+    wsRender();
+    const btn = document.getElementById('wsSave');
+    if (btn) { btn.textContent = 'Snippet saved'; setTimeout(() => { btn.textContent = 'Save snippet'; }, 1300); }
+  }
+  function wsOpenSnippet(id) {
+    const list = wsReadSnippets();
+    const s = list.find((x) => x.id === id);
+    if (!s) return;
+    wsState = {
+      files: s.files.map((f) => ({ name: f.name, lang: f.lang || '', code: String(f.code || '') })),
+      active: 0,
+      snippetId: s.id,
+      title: s.title || 'Saved snippet'
+    };
+    wsRender();
+  }
+  function wsDeleteSnippet(id) {
+    const list = wsReadSnippets().filter((s) => s.id !== id);
+    wsWriteSnippets(list);
+    if (wsState && wsState.snippetId === id) wsState.snippetId = null;
+    wsRender();
+  }
+  function wsRender() {
+    if (!wsPanel || !wsState) return;
+    const filesEl = document.getElementById('wsFiles');
+    const codeEl = document.getElementById('wsCode');
+    const savedEl = document.getElementById('wsSaved');
+    if (filesEl) {
+      filesEl.textContent = '';
+      wsState.files.forEach((f, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ws-file' + (i === wsState.active ? ' active' : '');
+        b.textContent = f.name;
+        b.addEventListener('click', () => {
+          wsState.active = i;
+          wsRender();
+        });
+        filesEl.appendChild(b);
+      });
+    }
+    if (codeEl && wsState.files[wsState.active]) {
+      if (codeEl.value !== wsState.files[wsState.active].code) codeEl.value = wsState.files[wsState.active].code;
+      wsUpdateLines();
+    }
+    if (savedEl) {
+      savedEl.textContent = '';
+      const list = wsReadSnippets();
+      if (!list.length) {
+        const note = document.createElement('div');
+        note.className = 'ws-note';
+        note.textContent = 'No saved snippets yet. Tap Save snippet to keep this code on this device.';
+        savedEl.appendChild(note);
+      } else {
+        list.forEach((s) => {
+          const row = document.createElement('div');
+          row.className = 'ws-saved-row';
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.className = 'ws-saved-open';
+          open.textContent = (s.title || 'Snippet') + ' \u00b7 ' + (s.files.length) + ' file' + (s.files.length === 1 ? '' : 's');
+          open.addEventListener('click', () => wsOpenSnippet(s.id));
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.textContent = 'Delete';
+          del.addEventListener('click', () => wsDeleteSnippet(s.id));
+          row.appendChild(open);
+          row.appendChild(del);
+          savedEl.appendChild(row);
+        });
+      }
+    }
+  }
+  function wsOpenFromText(text) {
+    const blocks = wsCodeBlocks(text);
+    if (!blocks.length) return;
+    const used = [];
+    wsState = {
+      files: blocks.map((b, i) => ({ name: wsNameFor(b, i, used), lang: b.lang, code: b.code })),
+      active: 0,
+      snippetId: null,
+      title: 'From AI answer'
+    };
+    wsBuild();
+    wsRender();
+    wsPanel.classList.add('show');
+    wsPanel.setAttribute('aria-hidden', 'false');
+  }
+  function wsOpenFromFiles(files, snippetId, title) {
+    if (!Array.isArray(files) || !files.length) return;
+    wsState = {
+      files: files.map((f) => ({ name: f.name, lang: f.lang || '', code: String(f.code || '') })),
+      active: 0,
+      snippetId: snippetId || null,
+      title: title || 'Snippet'
+    };
+    wsBuild();
+    wsRender();
+    wsPanel.classList.add('show');
+    wsPanel.setAttribute('aria-hidden', 'false');
+  }
+  function wsClose() {
+    if (!wsPanel) return;
+    wsPanel.classList.remove('show');
+    wsPanel.setAttribute('aria-hidden', 'true');
+  }
+  try { window.xiesWorkspace = { open: wsOpenFromText, openFiles: wsOpenFromFiles }; } catch (e) {}
 
   function updateAiCooldown() {
     const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
@@ -4232,6 +4615,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v53', n: 'AI coding workspace: when the AI replies with code blocks, an Open in workspace button opens a real editor inside Xies with the code blocks listed as files, an editable editor with line numbers, Copy and Insert buttons, and saved snippets kept on this device.' },
     { v: 'v52', n: 'Every review now fixes itself in 1 second: when a review is saved (or on load for older ones) Xies checks your servers, clears the page cache, reloads a blank or broken page through your server, turns on Chromebook mode when asked, checks for updates, rechecks access, and shows an Auto-fixed in 1s note on the review.' },
     { v: 'v51', n: 'Loading now depends on your Xies Servers, not the free relays: pages, embeds (YouTube, TikTok, Twitch, Kick, movies) and search load through your two servers first and only use relays if both go down, the server switches automatically when one does not answer, links and forms inside pages stay on your server, and dynamic links, images, scripts, history, fetch, XHR, WebSockets and cookies are all rewritten like a full proxy site.' },
     { v: 'v49', n: 'Real proxy engine on your free servers: every page now loads through your Xies Server /p/ address with all scripts, styles, images, fetch and XHR routed through the server, links rewritten, WebSockets passed through, and blocker overlays hidden. Chromebook mode uses it automatically, so games and apps load fully and smoother on a Chromebook.' },
