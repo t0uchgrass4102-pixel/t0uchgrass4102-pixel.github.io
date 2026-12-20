@@ -2195,6 +2195,7 @@
     st.id = 'xies-start-style';
     st.textContent =
       '.start{background:radial-gradient(760px 480px at 50% -12%, #2b1443 0%, #130a21 48%, #07060d 100%);padding:44px 16px 40px}' +
+      'body.has-bg .start{background:linear-gradient(180deg,rgba(27,13,48,.93),rgba(8,5,16,.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}' +
       '.start-inner{max-width:820px}' +
       '.start-logo{margin-top:7vh;font-family:"Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:italic;font-weight:900;font-size:clamp(3.4rem,11vw,6.4rem);line-height:1.05;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.12em}' +
       '.start-sub,.guest-chip{display:none!important}' +
@@ -6276,6 +6277,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v78', n: 'With a custom background on, the purple home screen now stays clean: the page behind it is blurred into a soft purple glass, so a loading page never shows through the Xies logo, the Search or enter URL bar or the app tiles.' },
     { v: 'v77', n: 'The Xies home screen now looks like a real launcher: a big glowing cursive Xies logo in purple with a purple tint across the whole page, a large rounded Search or enter URL bar right under it that searches with the engine you choose or opens any address through the Xies Server, and bigger rounded square app tiles laid out in a wide grid, with YouTube, TikTok, Roblox, Fortnite, Minecraft, Music, Kick, Twitch, Snapchat, Instagram and Discord first. The tiles are bigger and easier to tap on a Chromebook, iPad or phone, and the Guest mode chip and the long subtitle are gone so the page stays clean.' },
     { v: 'v76', n: 'There is now a second, uncloaked search and address bar under the tabs, so the top bar can stay cloaked to look like your school site. Type words to search with the engine you choose in the bar (Bing, DuckDuckGo, Google or Brave, the same choice as Settings), or type a site address to open it; it always shows the real page address and goes through the Xies Server first. Alt+S jumps to it from anywhere, and everything opens clean inside Xies.' },
     { v: 'v75', n: 'Developer tools can blacklist people instantly: type an email in the blacklist box and it is blocked as soon as you press Enter, move on or tap Blacklist instantly, with no extra steps. A Blacklist button sits next to every person in the email access list, several emails can be pasted at once, the blacklisted person\u2019s access and old re-entry code are removed right away, and the block is pushed to the Xies Server so every device blocks that email.' },
