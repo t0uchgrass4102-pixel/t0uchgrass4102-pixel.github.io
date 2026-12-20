@@ -2039,10 +2039,10 @@ viewEl.appendChild(body);}
 
   function ytReferrer() {
     try {
-      const h = String(window.location.hostname || '').toLowerCase();
-      if (h.indexOf('workers.dev') >= 0) return 'https://t0uchgrass4102-pixel.github.io/ai/';
-      return window.location.origin + window.location.pathname;
-    } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/ai/'; }
+      // Match the page address the browser actually sends to YouTube as its referrer,
+      // so YouTube never shows Error 153 on the main link or the backup link.
+      return String(window.location.origin || '') + '/';
+    } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/'; }
   }
   function youtubeEmbedUrl(yt) {
     const params = new URLSearchParams();
@@ -2153,40 +2153,43 @@ viewEl.appendChild(body);}
     ytPlayerAlive();
     const target = youtubeEmbedUrl(yt);
     let attempt = 0;
-    const loadProxied = () => {
+    const loadPlayer = () => {
       if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
       attempt += 1;
-      frame.removeAttribute('src');
-      frame.srcdoc = ytLoadingDoc(attempt > 1 ? 'Trying another Xies Server\u2026' : 'Loading YouTube through your Xies Servers\u2026');
-      ytFetchProxied(target, (attempt - 1) * 2).then((html) => {
-        if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
-        if (html) { frame.srcdoc = ytReferrerFix(html); return; }
-        if (attempt < 2) { loadProxied(); return; }
-        // Still inside Xies: try the normal YouTube player page as the last try.
-        frame.removeAttribute('srcdoc');
-        frame.src = ytPlayerPage(yt);
-      }).catch(() => {
-        if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
-        if (attempt < 2) { loadProxied(); return; }
-        frame.removeAttribute('srcdoc');
-        frame.src = ytPlayerPage(yt);
-      });
+      // Load the real YouTube player straight in the Xies tab (never another window),
+      // with the page's own address as the referrer so YouTube shows the video, not Error 153.
+      frame.removeAttribute('srcdoc');
+      frame.src = youtubeEmbedUrl(yt) + (attempt > 1 ? '&retry=' + attempt : '');
     };
-    loadProxied();
+    loadPlayer();
     const watch = () => {
       ytWatchTimer = setTimeout(() => {
         if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        if (attempt >= 3) return;
+        if (attempt > 1) { loadPlayer(); watch(); return; }
         let bad = false;
         try {
           const d = frame.contentDocument;
           const txt = d && d.body ? (d.body.innerText || '') : '';
           if (/Error 153|Video player configuration error/i.test(txt)) bad = true;
         } catch (e) {}
-        if (!bad) return;
-        if (attempt < 2) { loadProxied(); watch(); return; }
-        frame.removeAttribute('srcdoc');
-        frame.src = ytPlayerPage(yt);
-      }, 7000);
+        if (!bad) {
+          // The player could not tell us it is fine; ask the YouTube wrapper on the
+          // main Xies address, still inside this same Xies tab, before giving up.
+          try {
+            if (String(window.location.hostname || '').indexOf('workers.dev') >= 0) {
+              frame.removeAttribute('srcdoc');
+              frame.src = ytPlayerPage(yt) + ((ytPlayerPage(yt).indexOf('?') >= 0) ? '&' : '?') + 'try=1';
+              attempt += 1;
+              watch();
+              return;
+            }
+          } catch (e) {}
+          return;
+        }
+        loadPlayer();
+        watch();
+      }, 6500);
     };
     watch();
   }
@@ -8570,6 +8573,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v123', n: 'Xies 123 fixes YouTube: videos now play straight in the Xies tab again with the player keeping the exact page address it was opened from as its referrer, so Error 153 is gone on both the main link and the backup link. If YouTube still shows its error page, Xies quietly reloads the player up to three times, and on the backup link it also tries the Xies YouTube page on the main address, always in the same Xies tab and never a new window.' },
     { v: 'v122', n: 'Xies 122 is the big TikTok and YouTube rescue. YouTube now plays through your Xies Servers first: each video is fetched through a Xies Server with the page referrer fixed so YouTube no longer stops on Error 153, it quietly tries another Xies Server if one fails, and only if every server fails does it fall back to the normal YouTube player inside Xies \u2014 you never get an error page and nothing opens outside Xies. TikTok now remembers your last loaded For You videos on this device, so even when TikTok is slow it shows your saved videos instead of "TikTok is busy", it asks more relays in parallel for longer, and it tries again by itself a few seconds later before giving up.' },
     { v: 'v121', n: 'Xies 121 puts Minecraft and Fortnite fully under maintenance and unaccessible: every way of opening them \u2014 the Minecraft and Fortnite home tiles, the Games hub cards, the address bar, search or a link \u2014 now stops on a clean Minecraft or Fortnite is under maintenance screen instead of opening the site, and their Games hub cards say Under maintenance \u00b7 not available right now. Minecraft Classic and Minecraft: Java Edition cards keep their maintenance screen too.' },
     { v: 'v120', n: 'Xies 120 makes Fortnite work: Fortnite.com loops its own Epic login redirects when a server fetches it, so Fortnite now opens straight in the browser on your Chromebook instead of stopping on an error code 1042 page. Minecraft Classic and Minecraft: Java Edition are now under maintenance while they get fixed: tapping their cards shows a clean Minecraft is under maintenance page instead of a broken game.' },
