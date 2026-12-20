@@ -73,24 +73,24 @@
     'slither.io', 'agar.io'];
 
   const QUICK_LINKS = [
+    { name: 'YouTube', url: 'https://www.youtube.com/', color: '#ef4444', letter: 'Y' },
+    { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
+    { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
+    { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
+    { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
+    { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
+    { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
+    { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
+    { name: 'Snapchat', url: 'https://www.snapchat.com/', color: '#facc15', letter: 'S' },
+    { name: 'Instagram', url: 'https://www.instagram.com/', color: '#e1306c', letter: 'I' },
+    { name: 'Discord', url: 'https://discord.com/', color: '#5865f2', letter: 'D' },
+    { name: 'FNAF', url: 'https://fnaffree.io/', color: '#7c3aed', letter: 'F' },
+    { name: 'FNF', url: 'https://www.crazygames.com/game/friday-night-funkin', color: '#facc15', letter: 'F' },
     { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
     { name: 'Bing', url: 'https://www.bing.com/', color: '#f97316', letter: 'B' },
     { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
-    { name: 'YouTube', url: 'https://www.youtube.com/', color: '#ef4444', letter: 'Y' },
-    { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
-    { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
-    { name: 'Instagram', url: 'https://www.instagram.com/', color: '#e1306c', letter: 'I' },
-    { name: 'Snapchat', url: 'https://www.snapchat.com/', color: '#facc15', letter: 'S' },
-    { name: 'Discord', url: 'https://discord.com/', color: '#5865f2', letter: 'D' },
-    { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
-    { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
-    { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
-    { name: 'FNAF', url: 'https://fnaffree.io/', color: '#7c3aed', letter: 'F' },
-    { name: 'FNF', url: 'https://www.crazygames.com/game/friday-night-funkin', color: '#facc15', letter: 'F' },
-    { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
-    { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
     { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
   ];
 
@@ -2187,6 +2187,69 @@
     }
     loadUrl(tab, url);
   }
+
+  // ===== Start screen: glowing cursive purple wordmark, big search bar, rounded-square tiles =====
+  (function xiesStartStyle() {
+    if (document.getElementById('xies-start-style')) return;
+    const st = document.createElement('style');
+    st.id = 'xies-start-style';
+    st.textContent =
+      '.start{background:radial-gradient(760px 480px at 50% -12%, #2b1443 0%, #130a21 48%, #07060d 100%);padding:44px 16px 40px}' +
+      '.start-inner{max-width:820px}' +
+      '.start-logo{margin-top:7vh;font-family:"Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:italic;font-weight:900;font-size:clamp(3.4rem,11vw,6.4rem);line-height:1.05;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.12em}' +
+      '.start-sub,.guest-chip{display:none!important}' +
+      '.xies-start-search{display:flex;align-items:center;gap:12px;width:100%;max-width:620px;height:62px;margin:14px auto 36px;padding:0 22px;border-radius:22px;background:linear-gradient(180deg,rgba(56,34,92,.9),rgba(24,15,44,.92));border:1px solid rgba(192,132,252,.4);box-shadow:0 16px 44px rgba(76,29,149,.4),inset 0 1px 0 rgba(255,255,255,.09)}' +
+      '.xies-start-search:focus-within{border-color:rgba(233,213,255,.9);box-shadow:0 0 0 4px rgba(168,85,247,.2),0 18px 48px rgba(76,29,149,.55)}' +
+      '.xies-start-search svg{flex:none;width:22px;height:22px;color:#d8b4fe}' +
+      '.xies-start-search input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:#f5edff;font:500 1.08rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;outline:none}' +
+      '.xies-start-search input::placeholder{color:#a78bda}' +
+      '.tiles{grid-template-columns:repeat(6,minmax(0,1fr));gap:22px 12px;margin-top:4px}' +
+      '.tile{background:transparent;border:0;border-radius:0;padding:0;gap:9px;color:#f3edff;font-size:.76rem;font-weight:600}' +
+      '.tile:active{transform:scale(.96)}' +
+      '.tile-icon{width:62px;height:62px;border-radius:18px;font-size:1.5rem;font-weight:800;border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 26px rgba(8,3,22,.55),inset 0 1px 0 rgba(255,255,255,.24)}' +
+      '.tile>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.explore{gap:8px;margin-top:34px}' +
+      '.explore-btn{background:rgba(88,28,135,.34);border:1px solid rgba(168,85,247,.32);color:#d9c8f7;padding:8px 13px;font-size:.74rem}' +
+      '.explore-btn:active{transform:scale(.97);background:rgba(126,34,206,.48)}' +
+      '.start-note{color:#b9a3d6;font-size:.72rem;margin:24px auto 0;max-width:420px}' +
+      '@media (max-width:640px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 8px}.tile{font-size:.68rem}.tile-icon{width:54px;height:54px;border-radius:16px;font-size:1.32rem}.xies-start-search{height:56px;border-radius:18px;padding:0 16px;margin-bottom:28px}.xies-start-search input{font-size:.98rem}}' +
+      '@media (max-width:420px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile{font-size:.62rem}.tile-icon{width:50px;height:50px;border-radius:15px;font-size:1.2rem}}';
+    document.head.appendChild(st);
+  })();
+  (function xiesStartSearch() {
+    const host = tilesEl && tilesEl.parentNode;
+    if (!host || document.getElementById('startSearchForm')) return;
+    const form = document.createElement('form');
+    form.className = 'xies-start-search';
+    form.id = 'startSearchForm';
+    form.setAttribute('autocomplete', 'off');
+    form.setAttribute('role', 'search');
+    form.setAttribute('aria-label', 'Search or enter URL');
+    form.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' +
+      '<circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>' +
+      '<input id="startSearchInput" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search or enter URL" aria-label="Search or enter URL">';
+    host.insertBefore(form, tilesEl);
+    const input = form.querySelector('input');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const v = String(input.value || '').trim();
+      if (!v) return;
+      const tab = activeTab();
+      if (!tab) return;
+      const url = cleanUrlFor(v);
+      if (!url) return;
+      input.value = '';
+      try { input.blur(); } catch (err) {}
+      navigateTab(tab, url);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        input.value = '';
+        input.blur();
+      }
+    });
+  })();
 
   // Quick link tiles
   QUICK_LINKS.forEach((item) => {
@@ -6213,6 +6276,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v77', n: 'The Xies home screen now looks like a real launcher: a big glowing cursive Xies logo in purple with a purple tint across the whole page, a large rounded Search or enter URL bar right under it that searches with the engine you choose or opens any address through the Xies Server, and bigger rounded square app tiles laid out in a wide grid, with YouTube, TikTok, Roblox, Fortnite, Minecraft, Music, Kick, Twitch, Snapchat, Instagram and Discord first. The tiles are bigger and easier to tap on a Chromebook, iPad or phone, and the Guest mode chip and the long subtitle are gone so the page stays clean.' },
     { v: 'v76', n: 'There is now a second, uncloaked search and address bar under the tabs, so the top bar can stay cloaked to look like your school site. Type words to search with the engine you choose in the bar (Bing, DuckDuckGo, Google or Brave, the same choice as Settings), or type a site address to open it; it always shows the real page address and goes through the Xies Server first. Alt+S jumps to it from anywhere, and everything opens clean inside Xies.' },
     { v: 'v75', n: 'Developer tools can blacklist people instantly: type an email in the blacklist box and it is blocked as soon as you press Enter, move on or tap Blacklist instantly, with no extra steps. A Blacklist button sits next to every person in the email access list, several emails can be pasted at once, the blacklisted person\u2019s access and old re-entry code are removed right away, and the block is pushed to the Xies Server so every device blocks that email.' },
     { v: 'v74', n: 'Scrolling now works everywhere on a Xies account, signed in or not: trackpad or mouse wheel over the top bars scrolls the open page or the Home screen, Page Up, Page Down, Space, Home and End scroll the open page or an open panel (Developer tools, Settings, Movies, Games, Music, Effects and the join screen), Xies focuses a newly opened page so its own trackpad and arrow key scrolling works right away, and touch scrolling is smooth with no rubber-band bounce.' },
