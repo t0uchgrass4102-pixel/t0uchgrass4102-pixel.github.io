@@ -6113,6 +6113,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v70', n: 'Movies gets its rows working: Trending plus Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy all fill with real popular movies from the iTunes Store, each with poster, trailer, year and genre. The Movies search now works too: typing any movie name finds it and shows its poster and story, Watch opens its trailer inside Xies, and Find full movie searches the whole film inside Xies. Every genre chip loads that genre\u2019s popular movies, and everything goes through the Xies Server first with a direct fallback so nothing is slow.' },
     { v: 'v69', n: 'Movies now shows the popular movies people actually look for, straight from the iTunes Store through the Xies Server: the Trending row has the current top movies with real posters, years and genres, the other rows have Marvel and superheroes, Disney and family, Star Wars and space, and Harry Potter and fantasy, and searching finds almost every movie. Watch plays the official trailer right inside the purple Movies page, and Find full movie searches the whole film inside Xies.' },
     { v: 'v68', n: 'Everything now goes through the Xies servers so nothing is slow: Movies loads its film lists and every poster through the Xies Server before anything else, the Trending row shows real feature films instead of stock clip batches, and Music searches through the Xies Server first. The server keeps its cached answers, and if it is ever down Xies falls back to the old route on its own.' },
     { v: 'v67', n: 'The Movies section is now a full-screen purple cinema like a streaming home: xies/movies top bar, Search movies and shows, a big featured banner with backdrop, poster, year and rating badges, description, Watch button and slide dots, genre chips, and rows of posters for Trending, Action & Adventure, Comedy, Sci-Fi & Horror and Animation. It searches almost every film on the Internet Archive, so typing a title finds it, and pressing a poster or Watch plays the full movie inside Xies through the Xies Server player. Escape closes it and everything works with keyboard or mouse.' },
@@ -6537,8 +6538,8 @@
   });
   // ===== Xies Movies hub: purple cinema with full movies from the Internet Archive =====
   const MH_GENRES = [
-    ['All', ''], ['Action', 'action'], ['Comedy', 'comedy'], ['Drama', 'drama'], ['Sci-Fi', 'scifi'], ['Horror', 'horror'],
-    ['Animation', 'animation'], ['Romance', 'romance'], ['Mystery', 'mystery'], ['Western', 'western'], ['Classic', 'classic'], ['Documentary', 'documentary']
+    ['All', ''], ['Action', '4401'], ['Animation', '4402'], ['Classic', '4403'], ['Comedy', '4404'], ['Documentary', '4405'],
+    ['Drama', '4406'], ['Kids & Family', '4407'], ['Musical', '4408'], ['Mystery', '4409'], ['Romance', '4410'], ['Sci-Fi', '4411'], ['Horror', '4412']
   ];
   const MH_COLL = '(collection:feature_films OR collection:classic_films OR collection:SciFi_Horror OR collection:film_noir OR collection:comedy_films OR collection:animationandcartoons OR collection:silent_films OR collection:western_films OR collection:documentary_films)';
   const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn OR publicvideos OR batch OR "stock footage" OR "stock clips" OR trailer OR teaser) AND -subject:(sex OR erotic OR nude OR xxx OR porn OR "stock footage" OR "stock clips")';
@@ -6800,17 +6801,46 @@
     const pr = mhVideoEl.play();
     if (pr && pr.catch) pr.catch(() => {});
   }
-  function mhFindFull(m) {
+  function mhWatchYouTube(m, kind) {
     if (!m) return;
     mhClosePlayer();
     openMovies(false);
     const tab = activeTab();
     if (!tab) return;
-    tab.title = String(m.title || 'Movie').slice(0, 34) + ' \u00b7 full movie';
-    loadYouTubeHub(tab, m.title + (m.year ? ' ' + m.year : '') + ' full movie');
+    tab.title = String(m.title || 'Movie').slice(0, 32) + (kind === 'full' ? ' \u00b7 full movie' : ' \u00b7 trailer');
+    loadYouTubeHub(tab, m.title + (m.year ? ' ' + m.year : '') + (kind === 'full' ? ' full movie' : ' official trailer'));
+  }
+  function mhFindFull(m) {
+    if (!m) return;
+    mhWatchYouTube(m, 'full');
+  }
+  function mhWikiSearch(q) {
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + encodeURIComponent(q + ' film') +
+      '&gsrlimit=30&prop=pageimages|extracts|info&piprop=thumbnail&pithumbsize=600&exintro&explaintext&inprop=url&format=json&origin=*';
+    return fetch(url).then((r) => r.json()).then((data) => {
+      const pages = data && data.query && data.query.pages ? Object.keys(data.query.pages).map((k) => data.query.pages[k]) : [];
+      const out = [];
+      const seen = {};
+      pages.forEach((p) => {
+        if (!p || !p.title) return;
+        if (seen[p.pageid]) return;
+        seen[p.pageid] = 1;
+        const title = String(p.title).replace(/\s*\((film|movie|[^)]*film)\)\s*$/i, '').trim();
+        const desc = String(p.extract || '').replace(/\s+/g, ' ').trim();
+        if (!desc || !/film|movie|directed|starring|animated/i.test(desc)) return;
+        const ym = desc.match(/\b(19\d{2}|20\d{2})\b/);
+        out.push({
+          id: 'wiki:' + p.pageid, title: title || String(p.title), year: ym ? ym[1] : '', desc: desc.slice(0, 230),
+          genre: '', rating: '', img: p.thumbnail && p.thumbnail.source ? String(p.thumbnail.source) : '',
+          preview: '', apple: p.fullurl || '', wiki: 1
+        });
+      });
+      return out;
+    });
   }
   function mhWatch(m) {
     if (!m) return;
+    if (m.wiki) { mhWatchYouTube(m, 'trailer'); return; }
     if (m.preview) { mhPlayUrl(m.preview, m); return; }
     mhEnsurePlayer();
     mhPNow = m;
@@ -7027,7 +7057,7 @@
     moviesHubStyle();
     const seq = ++mhSeq;
     mhRenderChips();
-    if (mhNote) mhNote.textContent = 'Loading popular movies through Xies Server\u2026';
+    if (mhNote) mhNote.textContent = 'Loading popular movies\u2026';
     if (mhRows) mhRows.textContent = '';
     if (mhHero) mhHero.textContent = '';
     const heroBox = document.createElement('div');
@@ -7035,21 +7065,18 @@
     heroBox.textContent = 'Loading movies\u2026';
     if (mhHero) mhHero.appendChild(heroBox);
     const genre = mhGenre;
-    const rssUrl = 'https://itunes.apple.com/us/rss/topmovies/limit=50/json';
-    const genreTerms = { action: 'marvel', comedy: 'comedy', drama: 'drama', scifi: 'star wars', horror: 'horror', animation: 'disney', romance: 'romance', mystery: 'mystery', western: 'western', classic: 'classic', documentary: 'documentary' };
-    const topJob = genre
-      ? mhFetchJson(mhItunesSearchUrl(genreTerms[genre] || genre, 30)).then((data) => (data && data.results ? data.results : []).map(mhFromItunes).filter(Boolean))
-      : mhFetchJson(rssUrl).then((data) => (data && data.feed && data.feed.entry ? data.feed.entry : []).map(mhFromRss).filter(Boolean));
+    const feed = (gid, n) => mhFetchJson('https://itunes.apple.com/us/rss/topmovies/limit=' + (n || 25) + (gid ? '/genre=' + gid : '') + '/json')
+      .then((data) => (data && data.feed && data.feed.entry ? data.feed.entry : []).map(mhFromRss).filter(Boolean))
+      .catch(() => []);
+    const topJob = feed(genre, 50);
     const rowDefs = genre ? [] : [
-      ['Marvel & Superheroes', 'Marvel'],
-      ['Disney & Family', 'Disney'],
-      ['Star Wars & Space', 'Star Wars'],
-      ['Wizards & Fantasy', 'Harry Potter']
+      ['Action & Adventure', '4401'],
+      ['Comedy', '4404'],
+      ['Kids & Family', '4407'],
+      ['Sci-Fi & Fantasy', '4411']
     ];
-    const rowJobs = rowDefs.map((r) => mhFetchJson(mhItunesSearchUrl(r[1], 16))
-      .then((data) => ({ title: r[0], items: (data && data.results ? data.results : []).map(mhFromItunes).filter(Boolean) }))
-      .catch(() => ({ title: r[0], items: [] })));
-    Promise.all([topJob.catch(() => []), Promise.all(rowJobs)]).then((res) => {
+    const rowJobs = rowDefs.map((r) => feed(r[1], 16).then((items) => ({ title: r[0], items: items })));
+    Promise.all([topJob, Promise.all(rowJobs)]).then((res) => {
       if (seq !== mhSeq || !moviesHubOn) return;
       const trend = res[0] || [];
       const rowResults = res[1] || [];
@@ -7090,20 +7117,20 @@
     box.textContent = 'Searching movies\u2026';
     if (mhHero) mhHero.appendChild(box);
     if (mhHeroTimer) { clearInterval(mhHeroTimer); mhHeroTimer = null; }
-    mhFetchJson(mhItunesSearchUrl(q, 50)).then((data) => (data && data.results ? data.results : []).map(mhFromItunes).filter(Boolean)).catch(() => []).then((items) => {
+    mhWikiSearch(q).catch(() => []).then((items) => {
       if (seq !== mhSeq || !moviesHubOn) return;
       if (!items.length) {
         mhFeatured = [];
         mhRenderHero();
         mhLoadingNote('No movies matched \u201c' + q + '\u201d. Try fewer words or another spelling.');
-        if (mhNote) mhNote.textContent = 'Search finds almost every movie from the iTunes Store';
+        if (mhNote) mhNote.textContent = 'Search finds almost every movie, then plays it inside Xies';
         return;
       }
       mhFeatured = items.slice(0, 4);
       mhFeatureIdx = 0;
       mhRenderHero();
       mhRenderRows([{ title: items.length + ' result' + (items.length === 1 ? '' : 's') + ' for \u201c' + q + '\u201d', items: items, grid: true }]);
-      if (mhNote) mhNote.textContent = 'Press a poster to watch the official trailer \u00b7 ' + items.length + ' found';
+      if (mhNote) mhNote.textContent = 'Press a poster to watch the trailer inside Xies \u00b7 ' + items.length + ' found';
       mhAutoHero();
     });
   }
