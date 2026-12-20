@@ -1572,6 +1572,54 @@
     return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, cbModeOn() ? 8000 : 10000)
       .then((t) => { ttHtmlCache = { target: target, t: Date.now(), html: t }; return t; });
   }
+  const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik'];
+  let ttFeedCache = null;
+  function tiktokFeedItem(v, author) {
+    const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
+    const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
+    const okCover = /^https?:\/\//i.test(coverRaw) ? coverRaw : '';
+    return {
+      id: String(v.id || ''),
+      cover: okCover ? (serverUrlFor(okCover) || okCover) : '',
+      coverRaw: okCover,
+      views: v.playCount ? tiktokCount(v.playCount) : '',
+      desc: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      play: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
+      playRaw: playRaw,
+      author: String(v.authorUniqueId || author || 'tiktok')
+    };
+  }
+  async function tiktokFeedList(primary) {
+    if (ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
+    const targets = [];
+    if (primary) targets.push('https://www.tiktok.com/embed/' + encodeURIComponent(primary));
+    TT_FEED_HANDLES.forEach((h) => {
+      const t = 'https://www.tiktok.com/embed/' + encodeURIComponent(h);
+      if (targets.indexOf(t) < 0) targets.push(t);
+    });
+    const list = [];
+    const seen = {};
+    const maxTargets = primary ? 3 : 4;
+    for (let i = 0; i < Math.min(targets.length, maxTargets); i++) {
+      try {
+        const html = await tiktokFetchHtml(targets[i]);
+        const st = tiktokStateFromHtml(html);
+        if (!st || !Array.isArray(st.videoList)) continue;
+        const author = String((st.userInfo && st.userInfo.uniqueId) || 'tiktok');
+        st.videoList.forEach((v) => {
+          const it = tiktokFeedItem(v, author);
+          if (it.id && !seen[it.id]) {
+            seen[it.id] = 1;
+            list.push(it);
+          }
+        });
+        if (list.length >= (primary ? 12 : 18)) break;
+      } catch (e) {}
+    }
+    if (!list.length) return null;
+    ttFeedCache = { t: Date.now(), data: list };
+    return list;
+  }
   function loadTikTokProfile(tab, prof, url, seq) {
     ensureSandboxFrame(tab);
     tab.loading = false;
@@ -1583,7 +1631,7 @@
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
-    const target = 'https://www.tiktok.com/embed/@' + encodeURIComponent(prof);
+    const target = 'https://www.tiktok.com/embed/' + encodeURIComponent(prof);
     tiktokFetchHtml(target).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       const st = tiktokStateFromHtml(html);
@@ -1594,42 +1642,31 @@
       else syncChrome();
     }).catch(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-      loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/@' + encodeURIComponent(prof)));
+      tiktokFeedList(prof).then((list) => {
+        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+        if (!list || !list.length) { loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/' + encodeURIComponent(prof))); return; }
+        const own = list.filter((v) => v.author === prof);
+        const vids = (own.length ? own : list).map((v) => ({
+          id: v.id, coverUrl: v.coverRaw, playAddr: v.playRaw, playCount: 0, desc: v.desc, authorUniqueId: v.author
+        }));
+        tab.frame.srcdoc = tiktokProfileDoc(prof, { uniqueId: prof }, vids);
+        renderTabs();
+        if (tab.id === activeId) activateTab(tab.id);
+        else syncChrome();
+      }).catch(() => {
+        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+        loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/' + encodeURIComponent(prof)));
+      });
     });
   }
   function loadTikTokHubFeed(tab, seq, rawUrl) {
-    let q = '';
-    try { q = new URL(rawUrl).searchParams.get('q') || ''; } catch (e) {}
-    const target = 'https://www.tiktok.com/embed/@tiktok';
-    tiktokFetchHtml(target).then((html) => {
+    tiktokFeedList('').then((list) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-      const st = tiktokStateFromHtml(html);
-      if (!st || !Array.isArray(st.videoList) || !st.videoList.length) {
-        let wf = null;
-        try { wf = tab.frame.contentWindow; } catch (e) {}
-        if (wf && typeof wf.xiesFeedFail === 'function') wf.xiesFeedFail();
-        return;
-      }
-      const author = String((st.userInfo && st.userInfo.uniqueId) || 'tiktok');
-      const list = st.videoList.slice(0, 18).map((v) => {
-        const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
-        const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
-        const okCover = /^https?:\/\//i.test(coverRaw) ? coverRaw : '';
-        return {
-          id: String(v.id || ''),
-          cover: okCover ? (serverUrlFor(okCover) || okCover) : '',
-          coverRaw: okCover,
-          views: v.playCount ? tiktokCount(v.playCount) : '',
-          desc: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
-          play: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
-          playRaw: playRaw,
-          author: String(v.authorUniqueId || author)
-        };
-      });
+      if (!list || !list.length) throw new Error('empty');
       let w = null;
       try { w = tab.frame.contentWindow; } catch (e) {}
       if (!w || typeof w.xiesFeed !== 'function') return;
-      w.xiesFeed(list);
+      w.xiesFeed(list.slice(0, 24));
     }).catch(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       let w = null;
