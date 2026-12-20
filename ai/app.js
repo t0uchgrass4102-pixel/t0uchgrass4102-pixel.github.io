@@ -5690,6 +5690,253 @@ viewEl.appendChild(body);}
     chip.addEventListener('click', () => aiAsk(chip.getAttribute('data-prompt') || chip.textContent));
   });
 
+  // ===== Quiz helper (Blooket, Gimkit and Kahoot) =====
+  const QUIZ_KEY = 'xies_quiz_history';
+  const QUIZ_GAMES = ['Blooket', 'Gimkit', 'Kahoot'];
+  let quizGame = 'Kahoot';
+  let quizBusy = false;
+
+  function quizEl(id) { return document.getElementById(id); }
+  function quizReadHistory() {
+    try {
+      const list = JSON.parse(storageGet(QUIZ_KEY) || '[]');
+      if (Array.isArray(list)) return list.filter((x) => x && typeof x.q === 'string' && typeof x.a === 'string').slice(0, 6);
+    } catch (e) {}
+    return [];
+  }
+  function quizSaveHistory(list) {
+    try { storageSet(QUIZ_KEY, JSON.stringify((list || []).slice(0, 6))); } catch (e) {}
+  }
+  function quizParseChoices(text) {
+    const out = [];
+    const add = (letter, val) => {
+      const L = String(letter || '').toUpperCase();
+      const t = String(val || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      if (!/^[A-D]$/.test(L) || !t || out.some((c) => c.letter === L)) return;
+      out.push({ letter: L, text: t });
+    };
+    String(text || '').split(/\n+/).forEach((line) => {
+      const s = line.trim();
+      if (!s) return;
+      let m = s.match(/^\(?([A-Da-d])[\).:\-]\s*(.+)$/);
+      if (m) { add(m[1], m[2]); return; }
+      m = s.match(/^\(?([1-4])[\).:\-]\s*(.+)$/);
+      if (m) add(String.fromCharCode(64 + Number(m[1])), m[2]);
+    });
+    if (out.length < 2) {
+      const joined = String(text || '').replace(/\s+/g, ' ');
+      const re = /(?:^|\s)\(?([A-Da-d])[\).:\-]\s*(.+?)(?=\s+\(?[A-Da-d][\).:\-]\s|\s*$)/g;
+      let m;
+      out.length = 0;
+      while ((m = re.exec(joined)) && out.length < 4) add(m[1], m[2]);
+      if (out.length < 2) out.length = 0;
+    }
+    return out.slice(0, 4).sort((a, b) => (a.letter < b.letter ? -1 : 1));
+  }
+  function quizCleanAnswer(raw) {
+    let s = String(raw || '').replace(/\r/g, '').trim();
+    s = s.replace(/```[\s\S]*?```/g, ' ').replace(/[*_`#>]/g, ' ');
+    s = s.replace(/https?:\/\/\S+|www\.\S+/gi, ' ').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^(the\s+)?(correct\s+)?answer(\s+is)?\s*[:\-]?\s*/i, '').trim();
+    const words = s.split(' ');
+    if (words.length > 14) s = words.slice(0, 14).join(' ') + '\u2026';
+    return s.slice(0, 90);
+  }
+  function quizLocalAnswer(question) {
+    const q = String(question || '');
+    const math = q.replace(/what is|what's|whats|calculate|solve|compute|equals?|=|\?/gi, ' ').trim();
+    if (/^[\d\s+\-*/().,%^]+$/.test(math) && /\d/.test(math)) {
+      try {
+        const val = Function('"use strict";return (' + math.replace(/%/g, '/100').replace(/\^/g, '**') + ')')();
+        if (typeof val === 'number' && isFinite(val)) return String(Math.round(val * 10000) / 10000);
+      } catch (e) {}
+    }
+    return '';
+  }
+  function quizShowAnswer(text, waiting) {
+    const box = quizEl('quizAnswer');
+    if (!box) return;
+    box.classList.toggle('wait', !!waiting);
+    box.textContent = String(text || '') || 'Your answer shows here';
+  }
+  function quizRenderChoices(choices, picked) {
+    const box = quizEl('quizChoices');
+    if (!box) return;
+    box.textContent = '';
+    (choices || []).forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'quiz-choice' + (picked && picked === c.letter ? ' on' : '');
+      const strong = document.createElement('b');
+      strong.textContent = c.letter;
+      b.appendChild(strong);
+      b.appendChild(document.createTextNode(c.text));
+      b.addEventListener('click', () => quizAsk(null, c));
+      box.appendChild(b);
+    });
+  }
+  function quizSetGame(name) {
+    const g = String(name || '');
+    if (QUIZ_GAMES.indexOf(g) >= 0) quizGame = g;
+    Array.from(document.querySelectorAll('#quizGames .quiz-game')).forEach((b) => {
+      const on = b.getAttribute('data-quiz-game') === quizGame;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function quizPaintFoot() {
+    const foot = quizEl('quizFoot');
+    if (!foot) return;
+    const p = aiPlan();
+    foot.textContent = 'Thinking level: ' + p.strengthLabel + (p.dev ? ' \u00b7 developer unlimited' : ' \u00b7 up to ' + p.waitSec + 's') + ' \u00b7 one short answer only';
+  }
+  function quizRenderHistory() {
+    const box = quizEl('quizHistory');
+    if (!box) return;
+    box.textContent = '';
+    const list = quizReadHistory();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'review-note';
+      empty.textContent = 'No answers yet. They show here after you ask one.';
+      box.appendChild(empty);
+      return;
+    }
+    list.forEach((h) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'review-item';
+      row.style.textAlign = 'left';
+      row.style.cursor = 'pointer';
+      const strong = document.createElement('strong');
+      strong.textContent = String(h.a || '').slice(0, 90);
+      const span = document.createElement('span');
+      span.textContent = (h.game || 'Quiz') + ' \u00b7 ' + String(h.q || '').replace(/\s+/g, ' ').slice(0, 80);
+      row.appendChild(strong);
+      row.appendChild(span);
+      row.addEventListener('click', () => {
+        const qEl = quizEl('quizQ');
+        if (qEl) qEl.value = h.q;
+        quizSetGame(h.game);
+        quizShowAnswer(h.a, false);
+        quizRenderChoices(quizParseChoices(h.q), '');
+        const note = quizEl('quizNote');
+        if (note) note.textContent = 'Loaded from your history on this device. Tap Get answer to ask again.';
+      });
+      box.appendChild(row);
+    });
+  }
+  function openQuizPanel(open) {
+    const panel = quizEl('quizPanel');
+    if (!panel) return;
+    if (open) {
+      if (aiOpen) aiSetOpen(false);
+      if (settingsOpen) openSettings(false);
+    }
+    panel.classList.toggle('show', !!open);
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      quizSetGame(quizGame);
+      quizRenderHistory();
+      quizPaintFoot();
+      const qEl = quizEl('quizQ');
+      if (qEl) { try { qEl.focus(); } catch (e) {} }
+    }
+  }
+  async function quizAsk(overrideText, pickedChoice) {
+    if (quizBusy) return;
+    const qEl = quizEl('quizQ');
+    const note = quizEl('quizNote');
+    const askBtn = quizEl('quizAsk');
+    const raw = String(overrideText != null ? overrideText : (qEl ? qEl.value : '')).trim().slice(0, 1200);
+    if (!raw) {
+      if (note) note.textContent = 'Type or paste a quiz question first.';
+      if (qEl) { try { qEl.focus(); } catch (e) {} }
+      return;
+    }
+    if (aiMaintBlocked()) {
+      quizShowAnswer(aiMaintMessage(), true);
+      if (note) note.textContent = 'The AI helper is on maintenance right now.';
+      return;
+    }
+    const dblock = dailyBlockedMessage();
+    if (dblock) {
+      quizShowAnswer(dblock, true);
+      if (note) note.textContent = 'Daily AI limit reached.';
+      return;
+    }
+    const choices = quizParseChoices(raw);
+    const picked = pickedChoice && pickedChoice.letter ? pickedChoice : null;
+    quizRenderChoices(choices, picked ? picked.letter : '');
+    const plan = aiPlan();
+    quizBusy = true;
+    if (askBtn) { askBtn.disabled = true; askBtn.textContent = '\u2026'; }
+    quizShowAnswer('Thinking\u2026', true);
+    if (note) note.textContent = quizGame + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 working on it\u2026';
+    dailyUse();
+    const sys = 'You are Xies Quiz Helper, a fast answer helper for school quiz games like Blooket, Gimkit and Kahoot. ' +
+      'Give ONE short school-safe answer to the quiz question, at most 6 words, with no explanation. ' +
+      (choices.length ? 'This question is multiple choice. Reply with the letter of the correct choice, a dash, then its text, like "B - 42". ' : '') +
+      (picked ? 'The player tapped choice ' + picked.letter + ' (' + picked.text + '). Start your reply with Yes or No, then one very short reason, like "Yes - it is 42". ' : '') +
+      'Never write links, website addresses, or ask for personal details. Keep every word school-safe.';
+    const userMsg = 'Game: ' + quizGame + '\nQuestion:\n' + raw +
+      (choices.length ? '\nChoices:\n' + choices.map((c) => c.letter + ') ' + c.text).join('\n') : '');
+    let answer = '';
+    try {
+      const result = await aiRequest(
+        [{ role: 'system', content: sys }, { role: 'user', content: userMsg }],
+        plan.models,
+        { timeoutMs: plan.timeoutMs, maxTokens: Math.min(plan.maxTokens, 180), temperature: 0.2 }
+      );
+      if (result && result.res && result.res.ok && result.answer) answer = result.answer;
+    } catch (e) {}
+    answer = safeWords(quizCleanAnswer(answer));
+    if (!answer) answer = quizLocalAnswer(raw);
+    if (!answer) answer = 'The free AI is busy right now. Tap Get answer to try again.';
+    quizBusy = false;
+    if (askBtn) { askBtn.disabled = false; askBtn.textContent = 'Get answer'; }
+    quizShowAnswer(answer, false);
+    const hit = answer.match(/^(?:\(?([A-D])\)?\s*[\u2014\-:.)]\s*)/);
+    quizRenderChoices(choices, hit ? hit[1].toUpperCase() : '');
+    if (note) note.textContent = quizGame + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 answered on this device only, nothing opened.';
+    const hist = quizReadHistory().filter((x) => !(x.q === raw && x.game === quizGame));
+    hist.unshift({ q: raw.slice(0, 400), a: answer.slice(0, 120), game: quizGame, at: Date.now() });
+    quizSaveHistory(hist);
+    quizRenderHistory();
+    quizPaintFoot();
+  }
+  (function initQuizHelper() {
+    const quizBtn = quizEl('quizBtn');
+    if (quizBtn) quizBtn.addEventListener('click', () => openQuizPanel(true));
+    const quizCloseBtn = quizEl('quizClose');
+    if (quizCloseBtn) quizCloseBtn.addEventListener('click', () => openQuizPanel(false));
+    const quizAskBtn = quizEl('quizAsk');
+    if (quizAskBtn) quizAskBtn.addEventListener('click', () => quizAsk());
+    const quizClearBtn = quizEl('quizClear');
+    if (quizClearBtn) quizClearBtn.addEventListener('click', () => {
+      const qEl = quizEl('quizQ');
+      if (qEl) { qEl.value = ''; try { qEl.focus(); } catch (e) {} }
+      quizShowAnswer('', false);
+      quizRenderChoices([], '');
+      const note = quizEl('quizNote');
+      if (note) note.textContent = 'Cleared. Type a new question.';
+    });
+    Array.from(document.querySelectorAll('#quizGames .quiz-game')).forEach((b) => {
+      b.addEventListener('click', () => { quizSetGame(b.getAttribute('data-quiz-game')); quizPaintFoot(); });
+    });
+    const quizPanelEl = quizEl('quizPanel');
+    if (quizPanelEl) quizPanelEl.addEventListener('click', (e) => { if (e.target === quizPanelEl) openQuizPanel(false); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && quizPanelEl && quizPanelEl.classList.contains('show')) {
+        e.preventDefault();
+        openQuizPanel(false);
+      }
+    });
+    quizSetGame(quizGame);
+    quizRenderHistory();
+    quizPaintFoot();
+  })();
+
   function syncSettings() {
     searchEngineSel.value = storageGet('xies_search_engine') || 'bing';
     if (cleanEngine) cleanEngine.value = searchEngineSel.value;
@@ -7913,6 +8160,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v107', n: 'Xies 107 adds the Quiz helper for Blooket, Gimkit and Kahoot. Tap Quiz in the top bar, pick the game you are playing, paste the quiz question (choices too) and tap Get answer: one short school-safe answer shows in big text using your thinking level. When the question has choices A to D they show as buttons, the right one lights up green, and tapping a choice asks about that choice in one line. The last six answers stay on this device as history and nothing ever opens or redirects to another site.' },
     { v: 'v106', n: 'Xies 106 makes Make image reliable: the picture is fetched through your Xies Server first, checked to be a real picture, and shown right in the chat; if the free picture service is busy (it makes one free image every 45 seconds) Xies says so and asks you to tap Make image again instead of showing a broken picture.' },
     { v: 'v105', n: 'Xies 105 makes the codes, Developer tools and the AI much more open. There are now six daily codes A to F: A everything 1 day, B everything 7 days, C everything 1 hour, D AI only 1 day, E everything 30 days and F everything 1 year; codes ignore spaces and dashes and yesterday\u2019s code still works today. Developer tools now lists every email you assigned with its own controls: pick the access level, type how many days they get (0 means until you stop it), save it, block them from the app or remove them, and search the whole list. Developer emails get unlimited AI that runs for as long as you want until you stop it with bigger answers, the coding workspace is not cut short, Xies AI can make pictures with the new Make image button, and Eaglercraft asks all your Xies Servers for the fastest copy at once and keeps a second saved copy in the browser so it opens fast on low end Chromebooks.' },
     { v: 'v104', n: 'Xies 104 keeps people\u2019s emails private. An email entered at the join screen is only checked on this device to see if it is a developer email: Xies no longer sends anyone\u2019s email to the server, no longer keeps an accounts list of other people, and nothing else about them is collected. Only the four owner emails are ever listed, under Developer tools. The join screen, Developer tools and the update notes say so plainly.' },

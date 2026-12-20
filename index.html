@@ -984,6 +984,40 @@
     font-size: .68rem;
     line-height: 1.4;
   }
+  /* Quiz helper */
+  .quiz-answer {
+    margin: 12px 0 4px;
+    min-height: 64px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid #2a3650;
+    background: #0d1422;
+    color: #f1f5ff;
+    font-size: 1.55rem;
+    font-weight: 800;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    display: flex;
+    align-items: center;
+  }
+  .quiz-answer.wait { color: #93a0b8; font-size: 1rem; font-weight: 600; }
+  .quiz-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .quiz-choice {
+    appearance: none;
+    border: 1px solid #2a3650;
+    border-radius: 12px;
+    background: #151d2e;
+    color: #e8eefc;
+    padding: 10px 12px;
+    font: 700 .86rem/1.25 inherit;
+    cursor: pointer;
+    text-align: left;
+    max-width: 100%;
+  }
+  .quiz-choice.on { border-color: #22c55e; background: #123322; color: #dcfce7; }
+  .quiz-choice b { display: inline-block; margin-right: 6px; color: #93c5fd; }
+  .quiz-game.on { border-color: #60a5fa; background: #1d2a44; color: #fff; }
+  #quizQ { width: 100%; min-height: 76px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3650; background: #0d1422; color: #e8eefc; font: 500 .92rem/1.4 inherit; resize: vertical; }
   body.has-bg { animation: bgDrift 18s ease-in-out infinite alternate; }
   @keyframes bgDrift { from { background-position: 45% 45%; } to { background-position: 55% 55%; } }
   body.has-bg .start { background: rgba(8, 12, 20, .52); }
@@ -1417,6 +1451,7 @@
     <div class="brand"><span class="dot"></span>Xies<button class="srv-pill" id="srvPill" type="button" title="Server status"><span class="srv-dot" id="srvDot"></span><span id="srvPillText">Servers…</span></button></div>
     <div class="top-actions">
       <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
+      <button class="btn" id="quizBtn" type="button" title="Quiz helper for Blooket, Gimkit and Kahoot">Quiz</button>
       <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads</button>
       <button class="btn" id="settingsBtn" type="button" aria-pressed="false" aria-label="Settings" title="Settings">⚙</button>
       <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
@@ -2008,6 +2043,34 @@
     </div>
   </div>
 
+  <div class="settings" id="quizPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Quiz helper">
+      <header class="settings-head">
+        <div><h2>Quiz helper</h2><span class="settings-sub">Blooket, Gimkit and Kahoot · one short answer in big text</span></div>
+        <button class="ai-icon" id="quizClose" type="button" aria-label="Close Quiz helper">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="rc-row" id="quizGames" role="group" aria-label="Pick the game you are playing">
+          <button class="settings-btn quiz-game" type="button" data-quiz-game="Blooket">Blooket</button>
+          <button class="settings-btn quiz-game" type="button" data-quiz-game="Gimkit">Gimkit</button>
+          <button class="settings-btn quiz-game" type="button" data-quiz-game="Kahoot">Kahoot</button>
+        </div>
+        <label class="review-note" for="quizQ">Question (paste all the choices too if there are any)</label>
+        <textarea id="quizQ" rows="3" placeholder="Type or paste the quiz question here" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <div class="rc-row" style="margin-top:10px">
+          <button class="ai-send" id="quizAsk" type="button">Get answer</button>
+          <button class="settings-btn" id="quizClear" type="button">Clear</button>
+        </div>
+        <div class="quiz-answer" id="quizAnswer" aria-live="polite">Your answer shows here</div>
+        <div class="quiz-choices" id="quizChoices"></div>
+        <p class="review-note" id="quizNote">Type a question, pick the game, then tap Get answer.</p>
+        <p class="review-note" id="quizFoot"></p>
+        <p class="review-note" style="margin-top:12px">Recent answers (kept on this device only):</p>
+        <div class="review-list" id="quizHistory"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="settings" id="apiKeyPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="AI API keys">
       <header class="settings-head">
@@ -2094,6 +2157,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=106&b=1"></script>
+<script src="/ai/app.js?v=107&b=1"></script>
 </body>
 </html>
