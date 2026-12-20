@@ -3189,6 +3189,49 @@
       serverNote.textContent = ok ? base : base + ' Check that the server is deployed and the address is right.';
     }
   });
+  const copyWorkerBtn = document.getElementById('copyWorkerBtn');
+  if (copyWorkerBtn) copyWorkerBtn.addEventListener('click', async () => {
+    const label = copyWorkerBtn.textContent;
+    copyWorkerBtn.textContent = 'Copying\u2026';
+    let text = '';
+    try {
+      const res = await fetch('../server/worker.js', { cache: 'no-store' });
+      if (res.ok) text = await res.text();
+    } catch (e) {}
+    if (!text || text.length < 100) {
+      try {
+        const res = await fetch('https://raw.githubusercontent.com/t0uchgrass4102-pixel/t0uchgrass4102-pixel.github.io/main/server/worker.js', { cache: 'no-store' });
+        if (res.ok) text = await res.text();
+      } catch (e) {}
+    }
+    if (!text || text.length < 100) {
+      copyWorkerBtn.textContent = 'Could not load the code';
+      setTimeout(() => { copyWorkerBtn.textContent = label; }, 2200);
+      return;
+    }
+    let copied = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch (e) { copied = false; }
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        copied = document.execCommand('copy');
+        ta.remove();
+      } catch (e) { copied = false; }
+    }
+    copyWorkerBtn.textContent = copied ? 'Copied! Paste it into a Cloudflare Worker' : 'Loaded - open /server/worker.js to copy';
+    setTimeout(() => { copyWorkerBtn.textContent = label; }, 3200);
+  });
   if (aiStrengthSel) aiStrengthSel.addEventListener('change', () => setAiTuning(aiStrengthSel.value, null));
   if (aiTimeSel) aiTimeSel.addEventListener('change', () => setAiTuning(null, aiTimeSel.value));
   if (aiStrengthQuick) aiStrengthQuick.addEventListener('change', () => setAiTuning(aiStrengthQuick.value, null));
@@ -3854,6 +3897,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v44', n: 'Settings now has a Free servers guide that costs $0: Cloudflare Workers (no card, 100,000 requests a day) with a one-tap Copy server code button, plus Oracle Cloud Always Free and Google Cloud always free steps for running Xies Server on a free VM.' },
     { v: 'v43', n: 'Fixed blank pages when pressing a website: Xies now skips relays that answer with a blank or error page and waits for a real page, and Chromebook mode no longer sends a site\u2019s own requests through relays or turns itself on just because another relay test was cancelled.' },
     { v: 'v42', n: 'Chromebook mode is smoother on Chromebooks: it turns on by itself when Linewize appears or any request gets blocked, uses your free servers first and retries another relay automatically when one stalls, hides more blocker overlays, and pauses the drifting background so pages scroll without lag.' },
     { v: 'v41', n: 'Xies Server now takes a list of free servers (Cloudflare Workers, Render, Deno, Oracle): paste one or more addresses, Xies checks each one, uses the fastest healthy server first for every page, search and game, and switches to the next server \u2014 then free relays \u2014 if one goes down. Chromebook mode uses the same servers first for its cloaked requests.' },
