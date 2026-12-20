@@ -1695,16 +1695,14 @@ var qtabs=document.querySelectorAll(".ft");Array.prototype.forEach.call(qtabs,fu
 document.getElementById("login").addEventListener("click",function(){var a=acc();if(a.logged)showProfile();else showLogin();});
 updateLoginBtn();
 function updateLoginBtn(){var a=acc();var b=document.getElementById("login");if(b)b.textContent=a.logged?("@"+a.user):"Log in";}
-function showLogin(){viewEl.classList.add("on");viewEl.innerHTML="";var a=acc();var h=document.createElement("div");h.className="vhead";var x=document.createElement("button");x.type="button";x.textContent="×";x.addEventListener("click",closeView);var st=document.createElement("strong");st.textContent="Log in to TikTok";h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
-var body=document.createElement("div");body.className="vbody";var logo=document.createElement("div");logo.style.cssText="text-align:center;font-weight:900;font-size:1.6rem;margin:8px 0 14px;letter-spacing:-.03em";logo.innerHTML="<span style='color:#25f4ee'>Tik</span><span style='color:#fe2c55'>Tok</span>";body.appendChild(logo);
-var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Log in with your TikTok username on this device to like, follow and keep your place in For You.";body.appendChild(note);
-var un=document.createElement("input");un.className="field";un.placeholder="Username or email";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="username";body.appendChild(un);
-var pw=document.createElement("input");pw.className="field";pw.type="password";pw.placeholder="Password (kept only on this device)";pw.autocomplete="current-password";body.appendChild(pw);
-var lg=document.createElement("button");lg.type="button";lg.className="pbtn";lg.style.width="100%";lg.style.margin="4px 0 10px";lg.textContent="Log in";body.appendChild(lg);
-var nt=document.createElement("p");nt.className="note";nt.style.textAlign="center";nt.textContent="Your login stays on this device and nothing is sent anywhere.";body.appendChild(nt);
+function showLogin(){viewEl.classList.add("on");viewEl.innerHTML="";var a=acc();var h=document.createElement("div");h.className="vhead";var x=document.createElement("button");x.type="button";x.textContent="×";x.addEventListener("click",closeView);var st=document.createElement("strong");st.textContent="TikTok username";h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Type your TikTok username to like, follow and keep your place in For You.";body.appendChild(note);
+var un=document.createElement("input");un.className="field";un.placeholder="@username";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="off";un.autocapitalize="off";body.appendChild(un);
+var lg=document.createElement("button");lg.type="button";lg.className="pbtn";lg.style.width="100%";lg.style.margin="4px 0 10px";lg.textContent="Save username";body.appendChild(lg);
+var nt=document.createElement("p");nt.className="note";nt.style.textAlign="center";nt.textContent="No password needed: your username stays on this device and nothing is sent anywhere.";body.appendChild(nt);
 function doLogin(){var v=un.value.trim().replace(/^@/,"");if(!v){un.focus();return;}var n=acc();n.user=v.slice(0,30);n.name=(v.indexOf("@")>0?v.split("@")[0]:v).slice(0,30);n.logged=1;saveAcc(n);updateLoginBtn();closeView();showProfile();}
 lg.addEventListener("click",doLogin);
-pw.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doLogin();}});
 un.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doLogin();}});
 viewEl.appendChild(body);}
 document.getElementById("sbtn").addEventListener("click",showSearch);
@@ -3948,13 +3946,13 @@ viewEl.appendChild(body);}
 
   function applyDocumentChrome() {
     if (decoyOpen) {
-      document.title = 'Untitled document - Google Docs';
+      document.title = 'Untitled document';
       faviconEl.href = ICON_DOCS;
     } else if (rcCloakIsOn()) {
       document.title = rc.cloak.title || 'Xies';
       faviconEl.href = rcIconData(rc.cloak.logo, rc.cloak.color);
     } else if (cloaked) {
-      document.title = 'Google Docs';
+      document.title = 'Untitled document';
       faviconEl.href = ICON_DOCS;
     } else {
       document.title = 'Xies — free web proxy';
@@ -6327,7 +6325,7 @@ viewEl.appendChild(body);}
     if (!accessAccounts.length) {
       const empty = document.createElement('div');
       empty.className = 'review-item';
-      empty.textContent = 'No Xies Access accounts saved yet. Each website gets its own separate login.';
+      empty.textContent = 'No Xies Access accounts saved yet. Each website gets its own username on this device.';
       accessList.appendChild(empty);
       return;
     }
@@ -6337,7 +6335,7 @@ viewEl.appendChild(body);}
       const strong = document.createElement('strong');
       strong.textContent = (r.site || 'Website').slice(0, 60);
       const body = document.createElement('div');
-      body.textContent = (r.user || 'Guest') + (r.pass ? ' · password saved' : ' · no password');
+      body.textContent = (r.user || 'Guest') + (r.pass ? ' · note saved' : ' · no note');
       item.appendChild(strong);
       item.appendChild(body);
       accessList.appendChild(item);
@@ -7794,6 +7792,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v103', n: 'Xies 103 cleans up the forms that made Google think Xies was a phishing page. There are no password boxes on Xies any more: the TikTok sign in only asks for your TikTok username (saved on this device, no password needed, nothing sent anywhere) and Xies Access saves a username and an optional note for each site instead of a password, and the AI key boxes are plain text fields. The Hide screen and the Cloak button now show a plain Untitled document instead of a Google Docs title, and the start page says Xies never asks for your password.' },
     { v: 'v102', n: 'Xies 102 puts the real games back in the Games hub. Roblox, Brookhaven RP, FNAF, FNF, Vampire Survivors, Bonk.io and Slope are back as real games that open the real game page itself through the Xies Servers, next to Eaglercraft, Minecraft Classic, Minecraft: Java Edition, Bloxd, Slither, Diep, Agar, Skribbl, Smash Karts, Shell Shockers, Krunker, Townscaper, 2048, Tetris, Pac-Man, Wordle and Lichess. The Xies-made PS5 boot animation is gone, every card still shows the game\u2019s own icon and is marked through Xies, and FNAF and FNF now open their real game embeds instead of a store page.' },
     { v: 'v101', n: 'Xies 101 is a normal update on top of 100. TikTok login works again and the For You feed loads its videos: the login sheet no longer breaks the feed script, logging in keeps your username on the Log in button and opens your own account page, and logging out puts the button back to Log in. The Games hub now has 18 real games that really play inside Xies through the Xies Servers the same way Eaglercraft does: Eaglercraft, Minecraft Classic, Minecraft: Java Edition (MinecraftWeb), Bloxd, Slither, Diep, Agar, Skribbl, Smash Karts, Shell Shockers, Krunker, Townscaper, 2048, Tetris, Pac-Man, Wordle, Lichess and PS5 Mode, with every card marked through Xies, and the store pages that did not play were swapped out for games that do.' },
     { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The Games hub now has the real Eaglercraft and 16 more games that really play in the browser through the Xies Servers the same way: Minecraft Classic, MinecraftWeb, Bloxd, Slither, Diep, Agar, Skribbl, Smash Karts, Shell Shockers, Krunker, Townscaper, 2048, Tetris, Pac-Man, Wordle and Lichess, with every card marked through Xies and loaded through the Xies Servers only, never opening the website directly: every game page, script, style, image and asset is loaded through /p/ on your Xies Servers, the official Eaglercraft 13 MB game download also goes only through the Xies Servers, and the game is kept on the device so it opens offline next time. TikTok is now sharp and natural like the real app: the blurred cover no longer covers the video, videos fill the screen with cover, play with sound or one tap for sound, snap-scroll up and down, and the For You feed, Following, search, profiles and your own account all stay saved on the device. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },

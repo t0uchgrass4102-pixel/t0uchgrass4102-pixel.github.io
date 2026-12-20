@@ -1458,7 +1458,7 @@
           <button class="explore-btn" id="exploreLooper" type="button">Looper</button>
           <button class="explore-btn" id="exploreCbMode" type="button">Chromebook mode</button>
         </div>
-        <p class="start-note">Xies is completely free forever — $0, no account, no payments. Ads and trackers are filtered out by default. Tap AI for homework help.</p>
+        <p class="start-note">Xies is completely free forever — $0, no account, no payments, and Xies never asks for your password. Ads and trackers are filtered out by default. Tap AI for homework help.</p>
       </div>
     </div>
   </div>
@@ -1646,7 +1646,7 @@
   <div class="settings" id="accessPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="Xies Access">
       <header class="settings-head">
-        <div><h2>Xies Access</h2><span class="settings-sub">One Xies account · separate login for each site</span></div>
+        <div><h2>Xies Access</h2><span class="settings-sub">Username for each website · saved on this device, no passwords</span></div>
         <button class="ai-icon" id="accessClose" type="button" aria-label="Close Xies Access">×</button>
       </header>
       <div class="settings-body">
@@ -1654,7 +1654,7 @@
         <input class="access-input" id="accessSite" placeholder="Website" autocomplete="off" autocapitalize="off">
         <div class="access-row">
           <input class="access-input" id="accessUser" placeholder="Username or email" autocomplete="off" autocapitalize="off">
-          <input class="access-input" id="accessPass" type="password" placeholder="Password or note" autocomplete="off">
+          <input class="access-input" id="accessPass" type="text" placeholder="Note (optional)" autocomplete="off">
         </div>
         <div class="review-actions">
           <button class="ai-send" id="accessSave" type="button">Save account</button>
@@ -1769,7 +1769,7 @@
             <span class="setting-desc">Optional: paste your own AI API key (saved only on this device) or set a daily request limit. Xies AI is completely free — no key needed and no daily limit by default.</span>
           </div>
           <div class="bg-url-row" style="margin-top:8px">
-            <input id="dailyKey" class="access-input" type="password" placeholder="Paste your own AI API key (optional)" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <input id="dailyKey" class="access-input" type="text" placeholder="Paste your own AI API key (optional)" autocomplete="off" autocapitalize="off" spellcheck="false">
           </div>
           <div class="bg-url-row" style="margin-top:8px">
             <input id="dailyLimit" class="access-input" type="number" min="1" max="500" placeholder="Requests per day (blank = no limit)" inputmode="numeric">
@@ -1836,7 +1836,7 @@
         <div class="setting-row">
           <div>
             <strong>Xies Access</strong>
-            <span class="setting-desc">One Xies account; each website keeps its own separate login.</span>
+            <span class="setting-desc">One Xies account; each website keeps its own username on this device. No passwords.</span>
           </div>
           <button class="settings-btn" id="accessBtn" type="button">Open</button>
         </div>
@@ -2028,7 +2028,7 @@
             <option value="custom">Custom (OpenAI-compatible)</option>
           </select>
         </div>
-        <div class="rc-field" style="margin-top:8px"><label for="akKey">API key</label><input id="akKey" type="password" placeholder="Paste your API key" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+        <div class="rc-field" style="margin-top:8px"><label for="akKey">API key</label><input id="akKey" type="text" placeholder="Paste your API key" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         <div class="rc-field" style="margin-top:8px"><label for="akModel">Model</label><select id="akModel"></select></div>
         <div class="rc-field" style="margin-top:8px"><label for="akModelCustom">Custom model ID (optional — overrides the list, so any model works)</label><input id="akModelCustom" type="text" placeholder="e.g. gpt-4.1-mini or claude-sonnet-4-20250514" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         <div class="rc-field" style="margin-top:8px"><label for="akBase">Base URL (custom provider only)</label><input id="akBase" type="url" placeholder="https://api.example.com/v1" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -2091,6 +2091,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=102&b=1"></script>
+<script src="/ai/app.js?v=103&b=1"></script>
 </body>
 </html>
