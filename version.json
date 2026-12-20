@@ -1,1 +1,1 @@
-{"version":"2026-12-19.45","notes":"Xies Server code is now a single downloadable file, xies-server.js, with a Download file button in Settings for Cloudflare Workers"}
+{"version":"2026-12-19.46","notes":"Live server status pill in the top left: fastest ms and servers up, tap for every server UP/DOWN with ms, Check now, and alerts when a server goes down or comes back"}

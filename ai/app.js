@@ -1396,11 +1396,13 @@
   function paintServerNote() {
     if (serverNote) serverNote.textContent = serverStatusText();
   }
+  let srvQuietFetch = 0;
   async function checkServers(quiet) {
     const list = serverList();
     if (!list.length) {
       Object.keys(serverHealth).forEach((k) => delete serverHealth[k]);
       paintServerNote();
+      paintServerPill();
       return false;
     }
     if (serverChecking) return true;
@@ -1411,6 +1413,7 @@
       const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 6000);
       const t0 = Date.now();
       let ok = false;
+      srvQuietFetch++;
       try {
         const res = await fetch(srv + '/health', { signal: ctrl.signal, cache: 'no-store' });
         if (res.ok) {
@@ -1419,17 +1422,183 @@
           ok = !data || data.ok !== false;
         }
       } catch (e) { ok = false; }
+      srvQuietFetch--;
       clearTimeout(timer);
-      serverHealth[srv] = { ok: ok, ms: Date.now() - t0, at: Date.now() };
+      const ms = Date.now() - t0;
+      serverHealth[srv] = { ok: ok, ms: ms, at: Date.now() };
+      srvNoteChange('server:' + srv, list.length === 1 ? 'Your Xies Server' : ('Server ' + srv.replace(/^https:\/\//, '')), ok, ms);
     }));
     serverChecking = false;
     paintServerNote();
+    paintServerPill();
     return list.some((s) => serverHealth[s] && serverHealth[s].ok);
   }
   function checkServer(quiet) { return checkServers(quiet); }
   function serverUsable() {
     const up = healthyServers();
     return up[0] || '';
+  }
+
+  // Live server status pill (top left): estimated ms + up count, and a panel with every server.
+  const RELAY_CHECKS = [
+    { name: 'cors.dev', build: (u) => 'https://proxy.cors.dev/' + u },
+    { name: 'cors.eu.org', build: (u) => 'https://cors.eu.org/' + u },
+    { name: 'test.cors.workers.dev', build: (u) => 'https://test.cors.workers.dev/?' + u },
+    { name: 'cors-anywhere', build: (u) => 'https://cors-anywhere.herokuapp.com/' + u },
+    { name: 'allorigins', build: (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u) },
+    { name: 'codetabs', build: (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u) }
+  ];
+  const relayHealth = {};
+  let relaysChecking = false;
+  let srvToastTimer = null;
+  const srvLast = {};
+  function srvToast(msg) {
+    try {
+      let el = document.getElementById('srvToast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'srvToast';
+        el.style.cssText = 'position:fixed;left:10px;top:56px;z-index:2147483001;padding:8px 12px;border-radius:10px;background:#0f172a;color:#e2e8f0;border:1px solid rgba(127,127,127,.4);box-shadow:0 8px 24px rgba(0,0,0,.45);font:600 .78rem/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:260px;display:none';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.display = 'block';
+      if (srvToastTimer) clearTimeout(srvToastTimer);
+      srvToastTimer = setTimeout(() => { el.style.display = 'none'; }, 4500);
+    } catch (e) {}
+  }
+  function srvNoteChange(key, label, ok, ms) {
+    const prev = srvLast[key];
+    srvLast[key] = ok;
+    if (prev === undefined) return;
+    if (prev && !ok) srvToast(label + ' went down \u2014 Xies switches automatically');
+    else if (!prev && ok) srvToast(label + ' is back up (' + ms + ' ms)');
+  }
+  async function checkRelays(quiet) {
+    if (relaysChecking) return;
+    relaysChecking = true;
+    await Promise.all(RELAY_CHECKS.map(async (r) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 5000);
+      const t0 = Date.now();
+      let ok = false;
+      srvQuietFetch++;
+      try {
+        const res = await fetch(r.build('https://example.com/'), { signal: ctrl.signal, cache: 'no-store' });
+        if (res.ok) {
+          const txt = await res.text();
+          ok = relayPageOk(txt) || /example domain/i.test(txt);
+        }
+      } catch (e) { ok = false; }
+      srvQuietFetch--;
+      clearTimeout(timer);
+      const ms = Date.now() - t0;
+      relayHealth[r.name] = { ok: ok, ms: ms, at: Date.now() };
+      srvNoteChange('relay:' + r.name, r.name, ok, ms);
+    }));
+    relaysChecking = false;
+    paintServerPill();
+    if (!quiet) paintServerNote();
+  }
+  function serverRows() {
+    const rows = [];
+    serverList().forEach((u) => {
+      const h = serverHealth[u];
+      rows.push({ label: serverList().length === 1 ? 'Your Xies Server' : ('Server ' + u.replace(/^https:\/\//, '')), sub: u, kind: 'server', ok: h ? h.ok : undefined, ms: h ? h.ms : 0 });
+    });
+    RELAY_CHECKS.forEach((r) => {
+      const h = relayHealth[r.name];
+      rows.push({ label: r.name, sub: 'free relay', kind: 'relay', ok: h ? h.ok : undefined, ms: h ? h.ms : 0 });
+    });
+    return rows;
+  }
+  let srvPanel = null;
+  function renderServerPanel() {
+    if (!srvPanel) return;
+    const rows = serverRows();
+    srvPanel.textContent = '';
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px';
+    const title = document.createElement('strong');
+    title.textContent = 'Servers (live)';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.setAttribute('data-srv-check', '1');
+    btn.textContent = 'Check now';
+    btn.style.cssText = 'appearance:none;border:1px solid rgba(127,127,127,.4);border-radius:8px;padding:3px 8px;background:#1e293b;color:#e2e8f0;font:inherit;font-size:.68rem;cursor:pointer';
+    head.appendChild(title);
+    head.appendChild(btn);
+    srvPanel.appendChild(head);
+    rows.forEach((r) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px solid rgba(127,127,127,.12)';
+      const dot = document.createElement('span');
+      dot.style.cssText = 'width:7px;height:7px;border-radius:50%;flex:none;background:' + (r.ok === true ? '#22c55e' : r.ok === false ? '#ef4444' : '#64748b');
+      const name = document.createElement('span');
+      name.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      name.textContent = r.label;
+      name.title = r.sub || r.label;
+      const val = document.createElement('span');
+      val.style.cssText = 'flex:none;font-weight:700;color:' + (r.ok === true ? '#86efac' : r.ok === false ? '#fca5a5' : '#94a3b8');
+      val.textContent = r.ok === true ? r.ms + ' ms' : r.ok === false ? 'DOWN' : '\u2026';
+      row.appendChild(dot);
+      row.appendChild(name);
+      row.appendChild(val);
+      srvPanel.appendChild(row);
+    });
+    const foot = document.createElement('div');
+    foot.style.cssText = 'margin-top:8px;font-size:.66rem;opacity:.65;font-weight:500';
+    foot.textContent = 'Green is up, red is down. Xies uses the fastest server first, then the rest, then free relays.';
+    srvPanel.appendChild(foot);
+  }
+  function toggleServerPanel() {
+    try {
+      if (!srvPanel) {
+        srvPanel = document.createElement('div');
+        srvPanel.id = 'srvPanel';
+        srvPanel.style.cssText = 'position:fixed;left:10px;top:96px;z-index:2147483002;width:250px;max-width:calc(100vw - 20px);padding:10px;border-radius:14px;background:rgba(9,13,20,.97);border:1px solid rgba(127,127,127,.35);box-shadow:0 14px 34px rgba(0,0,0,.55);color:#e2e8f0;font:600 .74rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:none';
+        srvPanel.addEventListener('click', (e) => {
+          const b = e.target && e.target.closest ? e.target.closest('[data-srv-check]') : null;
+          if (b) { checkServers(true); checkRelays(true); renderServerPanel(); }
+        });
+        document.body.appendChild(srvPanel);
+        document.addEventListener('click', (e) => {
+          const sp = document.getElementById('srvPill');
+          if (!srvPanel || srvPanel.style.display === 'none') return;
+          if ((sp && sp.contains(e.target)) || srvPanel.contains(e.target)) return;
+          srvPanel.style.display = 'none';
+        }, true);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && srvPanel) srvPanel.style.display = 'none'; });
+      }
+      const open = srvPanel.style.display === 'none';
+      srvPanel.style.display = open ? 'block' : 'none';
+      if (open) renderServerPanel();
+    } catch (e) {}
+  }
+  function paintServerPill() {
+    try {
+      const pill = document.getElementById('srvPill');
+      const dot = document.getElementById('srvDot');
+      const txt = document.getElementById('srvPillText');
+      if (!pill || !dot || !txt) return;
+      const rows = serverRows();
+      const known = rows.filter((r) => r.ok === true || r.ok === false);
+      const up = rows.filter((r) => r.ok === true);
+      const srvUp = rows.filter((r) => r.kind === 'server' && r.ok === true);
+      const fastest = up.length ? Math.min.apply(null, up.map((r) => r.ms || 0)) : 0;
+      let color = '#64748b';
+      if (up.length) color = ((srvUp.length || up.length >= 3) && fastest < 1800) ? '#22c55e' : (up.length >= 2 || srvUp.length ? '#eab308' : '#f97316');
+      else if (known.length) color = '#ef4444';
+      dot.style.background = color;
+      dot.style.boxShadow = '0 0 8px ' + color;
+      if (!known.length) txt.textContent = 'Servers\u2026';
+      else if (!up.length) txt.textContent = '0/' + rows.length + ' up';
+      else txt.textContent = fastest + ' ms \u00b7 ' + up.length + '/' + rows.length;
+      pill.title = up.length
+        ? 'Fastest server ' + fastest + ' ms \u00b7 ' + up.length + ' of ' + rows.length + ' servers up. Tap for every server.'
+        : known.length + ' servers checked, none are answering. Tap for details.';
+      if (srvPanel && srvPanel.style.display !== 'none') renderServerPanel();
+    } catch (e) {}
   }
 
   function firstOf(promises) {
@@ -3061,6 +3230,7 @@
     setPopups.setAttribute('aria-checked', blockPopups ? 'true' : 'false');
     if (serverUrl) serverUrl.value = serverList().join(', ');
     paintServerNote();
+    paintServerPill();
     syncAiTuning();
   }
 
@@ -3897,6 +4067,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v46', n: 'Xies now shows a live server pill in the top left all the time: the fastest server in milliseconds and how many servers are up (for example 216 ms \u00b7 7/7). Tap it to see every server and free relay as UP with its ms or DOWN, tap Check now to recheck, and a small message tells you the moment a server goes down or comes back up.' },
     { v: 'v45', n: 'The Xies Server code is now a single file, xies-server.js, with a Download file button in Settings \u2192 Xies Server \u2192 Free servers, so you can put it into Cloudflare faster.' },
     { v: 'v44', n: 'Settings now has a Free servers guide that costs $0: Cloudflare Workers (no card, 100,000 requests a day) with a one-tap Copy server code button, plus Oracle Cloud Always Free and Google Cloud always free steps for running Xies Server on a free VM.' },
     { v: 'v43', n: 'Fixed blank pages when pressing a website: Xies now skips relays that answer with a blank or error page and waits for a real page, and Chromebook mode no longer sends a site\u2019s own requests through relays or turns itself on just because another relay test was cancelled.' },
@@ -5565,6 +5736,7 @@
         return nativeFetch.apply(null, arguments).catch((err) => {
           try {
             if (err && err.name === 'AbortError') throw err;
+            if (srvQuietFetch > 0) throw err;
             const u = arguments && arguments[0];
             const url = typeof u === 'string' ? u : (u && u.url) || '';
             if (cbIsChromebook() && !cbModeOn()) {
@@ -5701,8 +5873,25 @@
   }
 
   // Boot
+  paintServerPill();
   if (serverList().length) checkServers(true);
-  setInterval(() => { if (serverList().length) checkServers(true); }, 45000);
+  setTimeout(() => checkRelays(true), 900);
+  setInterval(() => {
+    if (document.hidden) return;
+    if (serverList().length) checkServers(true);
+    checkRelays(true);
+  }, 45000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (serverList().length) checkServers(true);
+    checkRelays(true);
+  });
+  window.addEventListener('online', () => {
+    if (serverList().length) checkServers(true);
+    checkRelays(true);
+  });
+  const srvPillInit = document.getElementById('srvPill');
+  if (srvPillInit) srvPillInit.addEventListener('click', toggleServerPanel);
   rcInit();
   const first = createTab();
   activeId = first.id;
