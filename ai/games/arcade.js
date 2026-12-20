@@ -102,7 +102,7 @@
     var p = { x: 120, y: 520, hp: 100, cd: 0 }, enemies = [], bullets = [], ebullets = [], planted = 0, defusing = 0, done = '', defs = 0;
     function spawnDef() {
       defs = 0; enemies = [];
-      for (var i = 0; i < 5; i++) enemies.push({ x: 560 + (i % 2) * 180, y: 110 + i * 85, hp: 60, cd: rnd(0.5, 1.6), dir: i % 2 ? 1 : -1 });
+      for (var i = 0; i < 5; i++) enemies.push({ x: 640 + (i % 2) * 140, y: 110 + i * 76, hp: 48, cd: rnd(1.4, 2.6), dir: i % 2 ? 1 : -1 });
     }
     spawnDef();
     return {
@@ -127,19 +127,19 @@
         enemies.forEach(function (e) {
           e.cd -= dt;
           var d = Math.hypot(e.x - p.x, e.y - p.y);
-          if (d < 520) {
-            if (d > 220) { var a = Math.atan2(p.y - e.y, p.x - e.x); moveEnt(e, Math.cos(a), Math.sin(a), 80, dt, walls); }
-            if (e.cd <= 0) { e.cd = rnd(0.9, 1.8); shootAt(ebullets, e, p, 380, '#ffd166', 'e'); }
+          if (d < 400) {
+            if (d > 210) { var a = Math.atan2(p.y - e.y, p.x - e.x); moveEnt(e, Math.cos(a), Math.sin(a), 80, dt, walls); }
+            if (e.cd <= 0) { e.cd = rnd(1.4, 2.4); shootAt(ebullets, e, p, 380, '#ffd166', 'e'); }
           } else moveEnt(e, e.dir, 0.2, 60, dt, walls);
         });
         updateBullets(bullets, dt, 1, function (b) {
           for (var j = 0; j < enemies.length; j++) {
-            if (Math.hypot(b.x - enemies[j].x, b.y - enemies[j].y) < 20) { enemies[j].hp -= 22; if (enemies[j].hp <= 0) { enemies.splice(j, 1); break; } return true; }
+            if (Math.hypot(b.x - enemies[j].x, b.y - enemies[j].y) < 20) { enemies[j].hp -= 24; if (enemies[j].hp <= 0) { enemies.splice(j, 1); break; } return true; }
           }
           return false;
         }, walls);
         updateBullets(ebullets, dt, 1, function (b) {
-          if (Math.hypot(b.x - p.x, b.y - p.y) < 16) { p.hp -= 12; if (p.hp <= 0) { done = 'DEFEATED — PRESS SPACE'; } return true; }
+          if (Math.hypot(b.x - p.x, b.y - p.y) < 16) { p.hp -= 8; if (p.hp <= 0) { done = 'DEFEATED — PRESS SPACE'; } return true; }
           return false;
         }, walls);
       },
@@ -178,10 +178,12 @@
         bots.forEach(function (b) {
           b.cd -= dt;
           if (Math.hypot(b.x - 480, b.y - 300) > ringR) b.hp -= 10 * dt;
-          var other = nearest(bots.filter(function (o) { return o !== b; }), b.x, b.y, 300);
+          var other = nearest(bots.filter(function (o) { return o !== b; }), b.x, b.y, 280);
           var d = Math.hypot(b.x - p.x, b.y - p.y);
-          if (other && d > 220 && b.cd <= 0) { shootAt(bullets, b, other, 420, '#f87171', 'b'); b.cd = rnd(0.7, 1.4); }
-          else if (d < 380 && b.cd <= 1.2) { shootAt(bullets, b, p, 420, '#f87171', 'b'); b.cd = rnd(0.9, 1.6); }
+          if (b.cd <= 0) {
+            if (other && d > 200) { b.cd = rnd(0.9, 1.8); shootAt(bullets, b, other, 420, '#f87171', 'b'); }
+            else if (d < 420) { b.cd = rnd(1.2, 2.3); shootAt(bullets, b, p, 420, '#f87171', 'b'); }
+          }
           b.x += b.vx * 70 * dt; b.y += b.vy * 70 * dt;
           if (b.x < 30 || b.x > W - 30) b.vx *= -1; if (b.y < 30 || b.y > H - 30) b.vy *= -1;
         });
@@ -192,7 +194,7 @@
           } else if (b.owner === 'b') {
             for (var k = 0; k < bots.length; k++) if (bots[k] !== b && Math.hypot(b.x - bots[k].x, b.y - bots[k].y) < 18) { bots[k].hp -= 12; return true; }
             if (Math.hypot(b.x - p.x, b.y - p.y) < 15) {
-              if (p.shield > 0) p.shield -= 9; else p.hp -= 9;
+              if (p.shield > 0) p.shield -= 8; else p.hp -= 8;
               return true;
             }
           }
@@ -239,9 +241,9 @@
         if (p.ammo <= 0 && A.hit('KeyR')) p.ammo = 30;
         enemies.forEach(function (e) {
           e.cd -= dt;
-          var blocked = walls.some(function (w) { return w.breakable && w.x > p.x && w.x < e.x && p.y > w.y && p.y < w.y + w.h; });
+          var blocked = walls.some(function (w) { return w.breakable && w.x > Math.min(p.x, e.x) && w.x < Math.max(p.x, e.x) && p.y > w.y - 30 && p.y < w.y + w.h + 30; });
           if (!blocked && e.cd <= 0) {
-            e.cd = rnd(0.8, 1.6); ebullets.push({ x: e.x, y: e.y, vx: (p.x - e.x) / 300, vy: (p.y - e.y) / 300, col: '#fda4af', life: 1.8 });
+            e.cd = rnd(1.3, 2.3); ebullets.push({ x: e.x, y: e.y, vx: (p.x - e.x) / 300, vy: (p.y - e.y) / 300, col: '#fda4af', life: 1.8 });
           }
         });
         updateBullets(bullets, dt, 1, function (b) {
@@ -249,7 +251,7 @@
           return false;
         }, walls);
         updateBullets(ebullets, dt, 1, function (b) {
-          if (Math.hypot(b.x - p.x, b.y - p.y) < 15) { p.hp -= 11; if (p.hp <= 0) done = 'DEFENDERS WON — PRESS SPACE'; return true; }
+          if (Math.hypot(b.x - p.x, b.y - p.y) < 15) { p.hp -= 8; if (p.hp <= 0) done = 'DEFENDERS WON — PRESS SPACE'; return true; }
           if (b.x < 640 && b.x > 600) return Math.random() < 0.04;
           return false;
         });
@@ -297,7 +299,7 @@
           b.cd -= dt;
           if (Math.hypot(b.x - 480, b.y - 300) > storm) b.hp -= 9 * dt;
           var d = Math.hypot(b.x - p.x, b.y - p.y);
-          if (d < 420 && b.cd <= 0) { b.cd = rnd(0.9, 1.7); shootAt(bullets, b, p, 380, '#93c5fd', 'b'); }
+          if (d < 420 && b.cd <= 0) { b.cd = rnd(1.4, 2.4); shootAt(bullets, b, p, 380, '#93c5fd', 'b'); }
           b.x += b.vx * 65 * dt; b.y += b.vy * 65 * dt;
           if (b.x < 30 || b.x > W - 30) b.vx *= -1; if (b.y < 30 || b.y > H - 30) b.vy *= -1;
         });
@@ -308,7 +310,7 @@
             for (var j = 0; j < bots.length; j++) if (Math.hypot(b.x - bots[j].x, b.y - bots[j].y) < 18) { bots[j].hp -= 20; return true; }
           } else {
             for (var w = 0; w < walls.length; w++) { var wl = walls[w]; if (b.x > wl.x && b.x < wl.x + wl.w && b.y > wl.y && b.y < wl.y + wl.h) { wl.hp--; if (wl.hp <= 0) walls.splice(w, 1); return true; } }
-            if (Math.hypot(b.x - p.x, b.y - p.y) < 15) { p.hp -= 10; return true; }
+            if (Math.hypot(b.x - p.x, b.y - p.y) < 15) { p.hp -= 8; return true; }
           }
           return false;
         });

@@ -1,1 +1,1 @@
-{"version":"2026-12-19.65","notes":"Games hub Cloud switch now loads every game through the Xies Server cache, with local fallback, working keys, and keyboard-only Block World"}
+{"version":"2026-12-19.66","notes":"Xies Server game loading works with Cloud on and off, keys work in both modes, and the shooters are balanced so they play fair"}
