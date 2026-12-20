@@ -2461,7 +2461,8 @@
       '.start{background:radial-gradient(760px 480px at 50% -12%, #2b1443 0%, #130a21 48%, #07060d 100%);padding:44px 16px 40px}' +
       'body.has-bg .start{background:linear-gradient(180deg,rgba(27,13,48,.93),rgba(8,5,16,.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}' +
       '.start-inner{max-width:820px}' +
-      '.start-logo{margin-top:7vh;font-family:"Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:italic;font-weight:900;font-size:clamp(3.4rem,11vw,6.4rem);line-height:1.05;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.12em}' +
+      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("/ai/fonts/greatvibes.ttf") format("truetype")}' +
+      '.start-logo{margin-top:7vh;font-family:"Xies Script","Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:normal;font-weight:700;font-size:clamp(3.8rem,12.5vw,7.2rem);line-height:1.12;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.14em}' +
       '.start-sub,.guest-chip{display:none!important}' +
       '.xies-start-search{display:flex;align-items:center;gap:12px;width:100%;max-width:620px;height:62px;margin:14px auto 36px;padding:0 22px;border-radius:22px;background:linear-gradient(180deg,rgba(56,34,92,.9),rgba(24,15,44,.92));border:1px solid rgba(192,132,252,.4);box-shadow:0 16px 44px rgba(76,29,149,.4),inset 0 1px 0 rgba(255,255,255,.09)}' +
       '.xies-start-search:focus-within{border-color:rgba(233,213,255,.9);box-shadow:0 0 0 4px rgba(168,85,247,.2),0 18px 48px rgba(76,29,149,.55)}' +
@@ -3961,11 +3962,14 @@
   function dailyHasKey() {
     return !!dailyKeyValue();
   }
+  function dailyLimitSet() {
+    const raw = String(storageGet('xies_daily_limit') || '').trim();
+    const n = Math.round(Number(raw));
+    if (raw && n >= 1 && n <= 500) return n;
+    return 0;
+  }
   function dailyMax() {
-    let n = Math.round(Number(storageGet('xies_daily_limit')));
-    if (!n || n < 1) n = dailyHasKey() ? 100 : 10;
-    if (n > 500) n = 500;
-    return n;
+    return dailyLimitSet();
   }
   function dailyUsed() {
     try {
@@ -3978,13 +3982,18 @@
     storageSet('xies_daily_used', JSON.stringify({ day: dailyDayStr(), n: Math.max(0, Math.round(n)) }));
   }
   function dailyLeft() {
-    return Math.max(0, dailyMax() - dailyUsed());
+    const max = dailyMax();
+    if (!max) return Infinity;
+    return Math.max(0, max - dailyUsed());
   }
   function dailyNoteText() {
-    const left = dailyLeft();
     const max = dailyMax();
+    const used = dailyUsed();
     const has = dailyHasKey();
-    let s = (has ? 'Personal API key is saved on this device. ' : 'No personal key \u2014 shared limit. ') + left + ' of ' + max + ' AI requests left today. Resets at midnight.';
+    const head = has ? 'Personal API key is saved on this device. ' : 'Xies AI is completely free \u2014 no key and no account needed. ';
+    if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 no daily limit, free forever.';
+    const left = Math.max(0, max - used);
+    let s = head + left + ' of ' + max + ' AI requests left today. Resets at midnight.';
     if (left <= 0) s += ' Daily limit reached \u2014 AI requests are stopped until midnight.';
     else if (left <= 2) s += ' Only ' + left + ' request' + (left === 1 ? '' : 's') + ' left today \u2014 almost at the limit.';
     return s;
@@ -4007,15 +4016,17 @@
     return { id: 'daily', name: 'Personal key', key: key, provider: provider, model: model, base: '' };
   }
   function dailyBlockedMessage() {
+    const max = dailyMax();
+    if (!max) return '';
     if (dailyLeft() > 0) return '';
-    return 'Daily AI limit reached (' + dailyMax() + ' requests today). It resets at midnight' +
-      (dailyHasKey() ? '.' : ', or paste your own API key in Settings for a higher limit.');
+    return 'Daily AI limit reached (' + max + ' requests today). It resets at midnight. Xies is still completely free \u2014 raise or clear the daily limit in Settings for more today.';
   }
   function dailyUse() {
     dailySetUsed(dailyUsed() + 1);
     paintDailyNote();
+    const max = dailyMax();
     const left = dailyLeft();
-    if (left > 0 && left <= 2) {
+    if (max && left > 0 && left <= 2) {
       aiMessages.push({ role: 'error', content: 'Only ' + left + ' AI request' + (left === 1 ? '' : 's') + ' left today. It resets at midnight.' });
       aiRender();
     }
@@ -4540,7 +4551,7 @@
     settingsPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     settingsBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
     if (open) {
-      settingsSub.textContent = 'Guest mode \u00b7 saved only on this device';
+      settingsSub.textContent = 'Completely free forever \u00b7 saved only on this device';
       if (aiOpen) aiSetOpen(false);
       syncSettings();
     }
@@ -6665,6 +6676,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v86', n: 'Xies is now completely free from top to bottom. The free AI has no daily limit anymore: use it as much as you want, with no key and no account, and the daily cap only applies if you type your own limit in Settings. The personal AI key and AI API keys panels now say they are optional, the daily limit message no longer asks you to paste a key, Settings says Xies is completely free forever, the home screen says free forever with $0 and no payments, the GeForce NOW card shows its free tier, and the app manifest says Xies is completely free. The glowing cursive Xies font now works on a Chromebook too: the Great Vibes script font is bundled with Xies, preloaded, added to the offline cache and used for the big home screen Xies logo, so the logo looks like real cursive writing on a Chromebook instead of falling back to a plain font.' },
     { v: 'v85', n: 'Xies can now be installed as a real Chromebook app: a new web app manifest gives Xies its own name, its glowing purple X app icon, a full-screen window without browser tabs, and offline support with the service worker, so the Xies icon sits on the Chromebook shelf and opens like a normal app. On an iPad, Add to Home Screen uses the same purple X icon, and the manifest and icon are stored in the offline cache too.' },
     { v: 'v84', n: 'Share screen and Upload screenshot now have their own thinking levels in Xies AI and FreeMilk AI: a new Screen help bar appears when you share your screen or upload a screenshot with Fast, Balanced and Deep thinking levels and a Short, Normal or Long time limit, and it shows the chosen level with how long it may wait. Deep waits longer and reads the screenshot with extra care, Fast answers quickly, and the choice is saved on the device.' },
     { v: 'v83', n: 'TikTok now looks and works like normal TikTok: a black TikTok page with the TikTok wordmark, a Search TikTok bar, creator circles, and a For You feed of real videos with real covers, view counts and descriptions loaded through the Xies Server. Creator pages are normal TikTok profiles: centred avatar, @handle, Following, Followers and Likes, bio, a Videos tab and a 3-column video grid that scrolls, and tapping any video plays it full screen with next and previous arrows, arrow keys or swipe-style up and down, and a close button, with no TikTok login needed. Roblox now opens the normal Roblox site through the Xies Server, with now.gg Roblox kept as the backup.' },
@@ -6786,7 +6798,7 @@
     { id: 'fnaf', name: 'FNAF', tag: 'Instant play in browser', art: 'FNAF', c1: '#4a1d96', c2: '#be123c', kind: 'url', url: 'https://fnaffree.io/', fast: true },
     { id: 'fnf', name: 'FNF', tag: 'Instant play in browser', art: 'FNF', c1: '#3b0764', c2: '#d946ef', kind: 'url', url: 'https://www.crazygames.com/embed/friday-night-funkin', fallback: 'https://www.crazygames.com/game/friday-night-funkin', fast: true },
     { id: 'ps5-mode', name: 'PS5 Mode', tag: 'Boot animation · tap to play', art: 'PS5', c1: '#1e1b4b', c2: '#2563eb', kind: 'ps5' },
-    { id: 'geforce-now', name: 'GeForce NOW', tag: 'Cloud gaming · real PC games', art: 'GFN', c1: '#1e1b4b', c2: '#16a34a', kind: 'url', url: 'https://play.geforcenow.com/' },
+    { id: 'geforce-now', name: 'GeForce NOW', tag: 'Free tier · play real PC games', art: 'GFN', c1: '#1e1b4b', c2: '#16a34a', kind: 'url', url: 'https://play.geforcenow.com/' },
     { id: 'valorant', name: 'VALORANT', tag: 'Tactical shooter · Riot Games', art: 'VAL', c1: '#4c1d95', c2: '#be185d', kind: 'url', url: 'https://playvalorant.com/en-us/' },
     { id: 'apex', name: 'Apex Legends', tag: 'Battle royale · EA', art: 'APEX', c1: '#312e81', c2: '#7c3aed', kind: 'url', url: 'https://www.ea.com/games/apex-legends/apex-legends' },
     { id: 'siege', name: 'Rainbow Six Siege', tag: 'Tactical shooter · Ubisoft', art: 'R6', c1: '#1e1b4b', c2: '#6d28d9', kind: 'url', url: 'https://www.ubisoft.com/en-us/game/rainbow-six/siege' },
@@ -8116,7 +8128,7 @@
 
   const startNoteEl = document.querySelector('.start-note');
   if (startNoteEl) {
-    startNoteEl.textContent = 'Ads and trackers are filtered out by default. Guest mode needs no account; some apps keep their own login. Tap AI for homework help.';
+    startNoteEl.textContent = 'Xies is completely free forever \u2014 $0, no account, no payments. Ads and trackers are filtered out by default. Tap AI for homework help.';
   }
 
   // ===== ReCloak, looper, daily access and Developer tools =====
@@ -10234,7 +10246,7 @@
     const rawLimit = li ? String(li.value || '').trim() : '';
     let lim = rawLimit ? Math.round(Number(rawLimit)) : 0;
     if (rawLimit && (!isFinite(lim) || lim < 1 || lim > 500)) {
-      if (note) note.textContent = 'Enter a daily limit between 1 and 500.';
+      if (note) note.textContent = 'Enter a daily limit between 1 and 500, or leave it blank for no limit (completely free).';
       return;
     }
     storageSet('xies_daily_key', key);

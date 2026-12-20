@@ -11,6 +11,7 @@
 <link rel="icon" id="favicon" href="data:,">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/ai/xies-icon.png">
+<link rel="preload" as="font" href="/ai/fonts/greatvibes.ttf" type="font/ttf" crossorigin>
 <style>
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -1469,7 +1470,7 @@
           <button class="explore-btn" id="exploreLooper" type="button">Looper</button>
           <button class="explore-btn" id="exploreCbMode" type="button">Chromebook mode</button>
         </div>
-        <p class="start-note">Ads and trackers are filtered out by default. Guest mode needs no account; \u2197 opens any site directly if an app asks for a login. Tap AI for homework help.</p>
+        <p class="start-note">Xies is completely free forever — $0, no account, no payments. Ads and trackers are filtered out by default. Tap AI for homework help.</p>
       </div>
     </div>
   </div>
@@ -1710,7 +1711,7 @@
       <header class="settings-head">
         <div>
           <h2>Settings</h2>
-          <span class="settings-sub" id="settingsSub">Guest mode · saved only on this device</span>
+          <span class="settings-sub" id="settingsSub">Completely free forever · saved only on this device</span>
         </div>
         <button class="ai-icon" id="settingsClose" type="button" aria-label="Close settings">×</button>
       </header>
@@ -1771,19 +1772,19 @@
           <span class="settings-badge">On</span>
         </div>
         <div class="setting-row">
-          <div><strong>AI API keys</strong><span class="setting-desc">Use your own API key and pick any AI model; keys stay on this device.</span></div>
+          <div><strong>AI API keys</strong><span class="setting-desc">Optional: use your own API key and pick any AI model; keys stay on this device. Xies AI is completely free without one.</span></div>
           <button class="settings-btn" id="apiKeyBtn" type="button">Open</button>
         </div>
         <div class="setting-row" style="display:block">
           <div>
-            <strong>Personal AI key &amp; daily limit</strong>
-            <span class="setting-desc">Paste your own AI API key (saved only on this device) and set how many AI requests you get today. Without a key, the shared limit is smaller.</span>
+            <strong>Personal AI key &amp; daily limit (optional)</strong>
+            <span class="setting-desc">Optional: paste your own AI API key (saved only on this device) or set a daily request limit. Xies AI is completely free — no key needed and no daily limit by default.</span>
           </div>
           <div class="bg-url-row" style="margin-top:8px">
             <input id="dailyKey" class="access-input" type="password" placeholder="Paste your own AI API key (optional)" autocomplete="off" autocapitalize="off" spellcheck="false">
           </div>
           <div class="bg-url-row" style="margin-top:8px">
-            <input id="dailyLimit" class="access-input" type="number" min="1" max="500" placeholder="Requests per day" inputmode="numeric">
+            <input id="dailyLimit" class="access-input" type="number" min="1" max="500" placeholder="Requests per day (blank = no limit)" inputmode="numeric">
             <button class="ai-send" id="dailySave" type="button">Save</button>
           </div>
           <p class="review-note" id="dailyNote">AI requests left today: —</p>
@@ -2019,11 +2020,11 @@
   <div class="settings" id="apiKeyPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="AI API keys">
       <header class="settings-head">
-        <div><h2>AI API keys</h2><span class="settings-sub">Add your own key and pick any model</span></div>
+        <div><h2>AI API keys</h2><span class="settings-sub">Optional · Xies AI is completely free without a key</span></div>
         <button class="ai-icon" id="apiKeyClose" type="button" aria-label="Close AI API keys">×</button>
       </header>
       <div class="settings-body">
-        <p class="review-note">Keys stay on this device. When a key is active, Xies AI uses it with the model you pick; without one, the free AI is used.</p>
+        <p class="review-note">Optional. Keys stay on this device; when a key is active, Xies AI uses it with the model you pick, and without one the completely free AI is used.</p>
         <div class="rc-field"><label for="akName">Key name</label><input id="akName" type="text" maxlength="40" placeholder="My key" autocomplete="off"></div>
         <div class="rc-field" style="margin-top:8px"><label for="akProvider">Provider</label>
           <select id="akProvider">
@@ -2102,6 +2103,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=85"></script>
+<script src="/ai/app.js?v=86"></script>
 </body>
 </html>
