@@ -4121,6 +4121,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v48', n: 'Owner emails skip the activation code every time: listed owner emails (including Gmail dots, plus tags and googlemail.com) go straight in with unlimited access, and everyone else still needs today\\u2019s code.' },
     { v: 'v47', n: 'Fixed blank pages for good: pages now run with same-origin so apps that need storage or modules load fully, a page that still comes up blank retries automatically through your Xies Server, and Xies updates itself to the newest version when it opens instead of waiting a day. FNF now opens the playable CrazyGames build and FNAF opens FNAF Free.' },
     { v: 'v46', n: 'Xies now shows a live server pill in the top left all the time: the fastest server in milliseconds and how many servers are up (for example 216 ms \u00b7 7/7). Tap it to see every server and free relay as UP with its ms or DOWN, tap Check now to recheck, and a small message tells you the moment a server goes down or comes back up.' },
     { v: 'v45', n: 'The Xies Server code is now a single file, xies-server.js, with a Download file button in Settings \u2192 Xies Server \u2192 Free servers, so you can put it into Cloudflare faster.' },
@@ -4429,8 +4430,22 @@
   function rcOwnerEmails() {
     return RC_OWNER_EMAILS.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean);
   }
+  function rcGmailKey(email) {
+    const e = String(email || '').trim().toLowerCase();
+    const at = e.indexOf('@');
+    if (at < 1) return '';
+    const local = e.slice(0, at);
+    const domain = e.slice(at + 1);
+    if (domain !== 'gmail.com' && domain !== 'googlemail.com') return '';
+    return local.split('+')[0].replace(/\./g, '') + '@gmail.com';
+  }
   function rcIsOwnerEmail(email) {
-    return rcOwnerEmails().indexOf(String(email || '').trim().toLowerCase()) !== -1;
+    const e = String(email || '').trim().toLowerCase();
+    const owners = rcOwnerEmails();
+    if (owners.indexOf(e) !== -1) return true;
+    const key = rcGmailKey(e);
+    if (!key) return false;
+    return owners.some((o) => rcGmailKey(o) === key);
   }
   function rcEmail() {
     try { return String(storageGet(RC_KEYS.email) || '').trim().toLowerCase(); } catch (e) { return ''; }
