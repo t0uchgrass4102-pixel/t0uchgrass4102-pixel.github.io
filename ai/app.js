@@ -285,6 +285,11 @@
   const aiStrengthQuick = document.getElementById('aiStrengthQuick');
   const aiTimeQuick = document.getElementById('aiTimeQuick');
   const aiTuneNote = document.getElementById('aiTuneNote');
+  const aiScreenBar = document.getElementById('aiScreenBar');
+  const aiScreenStrengthSel = document.getElementById('aiScreenStrength');
+  const aiScreenTimeSel = document.getElementById('aiScreenTime');
+  const aiScreenNote = document.getElementById('aiScreenNote');
+  let aiScreenMode = false;
 
   const tabs = [];
   let activeId = null;
@@ -3208,6 +3213,7 @@
     [aiStrengthSel, aiStrengthQuick].forEach((el) => { if (el) el.value = p.strength; });
     [aiTimeSel, aiTimeQuick].forEach((el) => { if (el) el.value = p.time; });
     if (aiTuneNote) aiTuneNote.textContent = p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+    syncAiScreenTuning();
   }
 
   function setAiTuning(strength, time) {
@@ -3215,6 +3221,55 @@
     if (time && AI_TIMES[time]) storageSet('xies_ai_time', time);
     syncAiTuning();
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
+  }
+
+  function aiScreenStrengthKey() {
+    const v = storageGet('xies_ai_screen_strength') || 'balanced';
+    return AI_STRENGTHS[v] ? v : 'balanced';
+  }
+
+  function aiScreenTimeKey() {
+    const v = storageGet('xies_ai_screen_time') || 'normal';
+    return AI_TIMES[v] ? v : 'normal';
+  }
+
+  function aiScreenPlan() {
+    const sKey = aiScreenStrengthKey();
+    const tKey = aiScreenTimeKey();
+    const s = AI_STRENGTHS[sKey];
+    const t = AI_TIMES[tKey];
+    let waitMs = Math.max(6000, Math.round(t.baseMs * s.waitFactor));
+    if (sKey === 'deep') waitMs = Math.round(waitMs * 1.15);
+    return {
+      strength: sKey,
+      strengthLabel: s.label,
+      time: tKey,
+      timeLabel: t.label,
+      models: s.models,
+      maxTokens: s.maxTokens,
+      temperature: s.temperature,
+      timeoutMs: waitMs,
+      waitSec: Math.round(waitMs / 1000)
+    };
+  }
+
+  function syncAiScreenTuning() {
+    const p = aiScreenPlan();
+    if (aiScreenStrengthSel) aiScreenStrengthSel.value = p.strength;
+    if (aiScreenTimeSel) aiScreenTimeSel.value = p.time;
+    if (aiScreenNote) aiScreenNote.textContent = p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+    if (aiScreenBar) aiScreenBar.hidden = !aiScreenMode;
+  }
+
+  function setAiScreenTuning(strength, time) {
+    if (strength && AI_STRENGTHS[strength]) storageSet('xies_ai_screen_strength', strength);
+    if (time && AI_TIMES[time]) storageSet('xies_ai_screen_time', time);
+    syncAiScreenTuning();
+  }
+
+  function showAiScreenBar() {
+    aiScreenMode = true;
+    syncAiScreenTuning();
   }
 
   function aiTabContext() {
@@ -3300,6 +3355,7 @@
     aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
     if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
     if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
+    if (!open) aiScreenMode = false;
     if (open) {
       if (fixOpen) openFix(false);
       syncAiTuning();
@@ -4063,6 +4119,7 @@
     if (aiBusy) return;
     const question = String(text || '').trim().slice(0, 1200);
     if (!question) return;
+    if (aiScreenMode) { aiScreenMode = false; syncAiScreenTuning(); }
 
     if (aiMaintBlocked()) {
       aiMessages.push({ role: 'error', content: aiMaintMessage() });
@@ -4186,6 +4243,7 @@
 
   async function aiAskScreen() {
     if (aiBusy) return;
+    showAiScreenBar();
     if (aiMaintBlocked()) {
       aiMessages.push({ role: 'error', content: aiMaintMessage() });
       aiRender();
@@ -4240,9 +4298,12 @@
       aiRender();
 
       const ctx = aiTabContext();
-      const sys = 'You are Xies AI, a calm study helper. The user shared a screenshot of their screen. ' +
+      const sPlan = aiScreenPlan();
+      const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Xies AI, a calm study helper. ') +
+        'The user shared a screenshot of their screen. ' +
         'Read what is on screen and help with schoolwork, homework, or the app they are using. ' +
         'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
+        (sPlan.strength === 'deep' ? ' Take extra care: read every detail on the screenshot carefully before answering.' : '') +
         (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '');
       const apiMessages = [
         { role: 'system', content: sys.slice(0, 1800) },
@@ -4255,7 +4316,13 @@
         }
       ];
       dailyUse();
-      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], { forceFree: true });
+      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
+      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], {
+        forceFree: true,
+        timeoutMs: sPlan.timeoutMs,
+        maxTokens: sPlan.maxTokens,
+        temperature: sPlan.temperature
+      });
       const res = result.res;
       if (res && res.ok && result.answer) {
         aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
@@ -4327,9 +4394,12 @@
     aiMessages.push({ role: 'user', content: userText });
     aiRender();
     const ctx = aiTabContext();
-    const sys = 'You are Xies AI, a calm study helper. The user shared a screenshot. ' +
+    const sPlan = aiScreenPlan();
+    const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Xies AI, a calm study helper. ') +
+      'The user shared a screenshot. ' +
       'Read what is on it and help with schoolwork, homework, or the app they are using. ' +
       'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
+      (sPlan.strength === 'deep' ? ' Take extra care: read every detail on the screenshot carefully before answering.' : '') +
       (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '');
     const apiMessages = [
       { role: 'system', content: sys.slice(0, 1800) },
@@ -4343,7 +4413,13 @@
     ];
     try {
       dailyUse();
-      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], { forceFree: true });
+      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
+      const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], {
+        forceFree: true,
+        timeoutMs: sPlan.timeoutMs,
+        maxTokens: sPlan.maxTokens,
+        temperature: sPlan.temperature
+      });
       const res = result.res;
       if (res && res.ok && result.answer) {
         aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
@@ -4372,6 +4448,7 @@
 
   async function aiAskScreenshot(file) {
     if (!file || aiBusy) return;
+    showAiScreenBar();
     const dblockQ = dailyBlockedMessage();
     if (dblockQ) {
       aiMessages.push({ role: 'error', content: dblockQ });
@@ -4395,11 +4472,13 @@
     }
   }
 
-  aiShot.addEventListener('click', () => screenFile.click());
+  aiShot.addEventListener('click', () => { showAiScreenBar(); screenFile.click(); });
   screenFile.addEventListener('change', () => {
     if (screenFile.files && screenFile.files[0]) aiAskScreenshot(screenFile.files[0]);
     screenFile.value = '';
   });
+  if (aiScreenStrengthSel) aiScreenStrengthSel.addEventListener('change', () => setAiScreenTuning(aiScreenStrengthSel.value, null));
+  if (aiScreenTimeSel) aiScreenTimeSel.addEventListener('change', () => setAiScreenTuning(null, aiScreenTimeSel.value));
 
   aiBtn.addEventListener('click', () => {
     if (!aiOpen) setAiMode(false);
@@ -6586,6 +6665,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v84', n: 'Share screen and Upload screenshot now have their own thinking levels in Xies AI and FreeMilk AI: a new Screen help bar appears when you share your screen or upload a screenshot with Fast, Balanced and Deep thinking levels and a Short, Normal or Long time limit, and it shows the chosen level with how long it may wait. Deep waits longer and reads the screenshot with extra care, Fast answers quickly, and the choice is saved on the device.' },
     { v: 'v83', n: 'TikTok now looks and works like normal TikTok: a black TikTok page with the TikTok wordmark, a Search TikTok bar, creator circles, and a For You feed of real videos with real covers, view counts and descriptions loaded through the Xies Server. Creator pages are normal TikTok profiles: centred avatar, @handle, Following, Followers and Likes, bio, a Videos tab and a 3-column video grid that scrolls, and tapping any video plays it full screen with next and previous arrows, arrow keys or swipe-style up and down, and a close button, with no TikTok login needed. Roblox now opens the normal Roblox site through the Xies Server, with now.gg Roblox kept as the backup.' },
     { v: 'v82', n: 'App covers now load faster on the home screen and the Games cards: every real app icon comes straight from the fast icon service with no slow dead service in the way, loads right away without waiting to scroll, sends no referrer, and uses the Xies Server next if the icon service is blocked on a Chromebook.' },
     { v: 'v81', n: 'Movies now play the whole film, not just the trailer: press Watch on any movie and Xies finds the full film on the Internet Archive, picks its video file and plays it right inside the purple Movies page through the Xies Server, with the title, year and a Full movie note. Press Find full movie on the trailer player to try the whole film again, and if no free full copy comes back Xies plays the trailer and says so. TikTok videos now play right inside the scrollable Xies creator page: tap a video and it plays full screen from TikTok\u2019s own video link with no TikTok login, with a Close button and Escape, and the creator\u2019s grid of videos scrolls underneath. The home screen app tiles and the Games cards now show the real app covers, loaded through the Xies Server first and falling back to the free icon services and then the letter, so YouTube looks like YouTube, TikTok like TikTok, Roblox like Roblox and every game shows its own icon. Everything uses the servers to the fullest on a Chromebook: icons, games, movies, TikTok and searches all go through the Xies Server first with automatic fallbacks.' },

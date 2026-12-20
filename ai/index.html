@@ -1312,6 +1312,9 @@
   .ai-tune label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .ai-tune select { appearance: none; height: 28px; padding: 0 22px 0 8px; border-radius: 9px; border: 1px solid #2a3650; background-color: #0c121d; background-image: linear-gradient(45deg, transparent 50%, #7c8aa5 50%), linear-gradient(135deg, #7c8aa5 50%, transparent 50%); background-position: calc(100% - 12px) 50%, calc(100% - 7px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; color: #dbe3f2; font: inherit; font-size: .72rem; font-weight: 600; }
   .ai-tune-note { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #6b7a93; font-size: .66rem; white-space: nowrap; }
+  .ai-screen-bar { background: rgba(37, 99, 235, .1); border-bottom-color: #1d3357; }
+  .ai-screen-bar[hidden] { display: none; }
+  .ai-screen-title { font-size: .68rem; font-weight: 700; color: #93c5fd; white-space: nowrap; }
   /* ReCloak, Looper, access and Developer tools */
   .joinlock { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 20px; background: radial-gradient(700px 420px at 50% 0%, #1c2740, #0b0e14 70%); overflow: auto; }
   .joincard { width: min(100%, 400px); padding: 24px 20px; border-radius: 22px; border: 1px solid #2a3650; background: #121925; box-shadow: 0 24px 60px rgba(0, 0, 0, .55); text-align: center; }
@@ -1507,6 +1510,24 @@
         </select>
       </label>
       <span class="ai-tune-note" id="aiTuneNote">Balanced · up to 25s</span>
+    </div>
+    <div class="ai-tune ai-screen-bar" id="aiScreenBar" aria-label="Screen help thinking settings" hidden>
+      <span class="ai-screen-title">Screen help</span>
+      <label>Think
+        <select id="aiScreenStrength" aria-label="Screen help thinking strength">
+          <option value="fast">Fast</option>
+          <option value="balanced">Balanced</option>
+          <option value="deep">Deep</option>
+        </select>
+      </label>
+      <label>Time
+        <select id="aiScreenTime" aria-label="Screen help time limit">
+          <option value="short">Short</option>
+          <option value="normal">Normal</option>
+          <option value="long">Long</option>
+        </select>
+      </label>
+      <span class="ai-tune-note" id="aiScreenNote">Balanced · up to 25s</span>
     </div>
     <div class="fm-anim" id="fmAnim" aria-hidden="true"><i></i><b></b><b></b><b></b></div>
     <div class="ai-chips study-chips">
@@ -2079,6 +2100,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=83"></script>
+<script src="/ai/app.js?v=84"></script>
 </body>
 </html>
