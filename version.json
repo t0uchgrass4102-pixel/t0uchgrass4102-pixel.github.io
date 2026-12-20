@@ -1,1 +1,1 @@
-{"version":"2026-12-20.135","notes":"Xies 135 update: the free AI answers again, Make image waits and retries by itself so pictures come out, and the server list only checks live relays with faster checks and preconnected servers"}
+{"version":"2026-12-20.136","notes":"Xies 136 update: the free AI now waits for the free text service when it says how long and asks again by itself, and Make image does the same, so the free AI and pictures really come out"}

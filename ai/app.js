@@ -5478,7 +5478,10 @@ viewEl.appendChild(body);}
     ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
       textAttempts.push({ url: r + encodeURIComponent(pollGet), model: 'pollinations', kind: 'text' });
     });
-    if (textAttempts.length) {
+    // The free text service makes one reply every 45 seconds. When it says how long to wait,
+    // wait and ask again by itself so the free AI still answers.
+    for (let round = 0; round < 3 && textAttempts.length; round++) {
+      let waitSec = 0;
       const raced = await new Promise((resolve) => {
         let left = textAttempts.length;
         let done = false;
@@ -5496,26 +5499,35 @@ viewEl.appendChild(body);}
                   resolve({ res: r, raw: t, answer: plain.slice(0, 4000), model: at.model });
                   return;
                 }
+              } else {
+                const m = String(t || '').match(/(?:retry after|wait)\s+(\d+)\s*s(?:econds)?/i);
+                if (m) waitSec = Math.max(waitSec, Math.min(60, Number(m[1]) || 0));
               }
               left--;
-              if (left === 0) resolve(null);
+              if (left === 0) resolve(waitSec > 0 ? { waitSec: waitSec } : null);
             }))
             .catch(() => {
               if (tm) clearTimeout(tm);
               if (done) return;
               left--;
-              if (left === 0) resolve(null);
+              if (left === 0) resolve(waitSec > 0 ? { waitSec: waitSec } : null);
             });
         });
       });
-      if (raced) return raced;
+      if (raced && raced.answer) return raced;
+      if (raced && raced.waitSec && round < 2) {
+        if (aiFoot) aiFoot.textContent = 'Free AI \u00b7 waiting ' + raced.waitSec + 's for the free text service\u2026';
+        await new Promise((r) => setTimeout(r, (raced.waitSec + 1) * 1000));
+        continue;
+      }
+      break;
     }
     const attempts = [];
+    (models || AI_MODELS).forEach((m) => attempts.push({ url: AI_ENDPOINT, model: m, kind: 'chat' }));
     AI_BACKENDS.forEach((b) => {
       if (b.url === AI_ENDPOINT) return;
       (b.models || []).forEach((m) => attempts.push({ url: b.url, model: m, kind: 'chat' }));
     });
-    if (!attempts.length) (models || AI_MODELS).forEach((m) => attempts.push({ url: AI_ENDPOINT, model: m, kind: 'chat' }));
 
     for (let attempt = 0; attempt < attempts.length; attempt++) {
       const remaining = deadline ? deadline - Date.now() : 0;
@@ -8751,6 +8763,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v136', n: 'Xies 136 makes the free AI wait and ask again: the free text service makes one reply every 45 seconds and says how long to wait, so Xies waits that time and asks again by itself (and Make image does the same), and the free AI also retries its own text model over the Xies Servers as another way in, so the free AI and pictures really come out instead of stopping on busy.' },
     { v: 'v135', n: 'Xies 135 fixes the free AI and makes pictures again, and makes the servers smoother with more of them up. The free text AI now works again: its prompt stays on one line (the free text service answers 404 to line breaks) and it uses model names the service still takes (openai-fast, openai-large, mistral, gpt-5-mini). Make image now waits for the free picture service when it says how long to wait and tries again by itself, so pictures really come out. The server list now only checks live relays (cors.dev, allorigins, allorigins get, jina reader), opens the connections early, keeps the best measured ms and checks again every 15 seconds while anything is down so servers come back fast.' },
     { v: 'v134', n: 'Xies 134 sends Roblox to the real Roblox page on now.gg again: the old Roblox app address moved to the now.gg games list, so the Roblox tile, typing roblox and the Games hub Roblox card now open the Roblox mini games page on now.gg through the Xies Servers.' },
     { v: 'v133', n: 'Xies 133 opens the Roblox app instead of the Roblox website and stops pages from taking over the whole Xies window. Tapping the Roblox tile or typing roblox now opens the playable Roblox app in the browser through the Xies Servers (now.gg), the same one the Games hub card opens, so Roblox starts instead of the Roblox sign-in page. Pages and games opened through the Xies Servers now run in a sandbox that cannot send the whole Xies page away, so opening Roblox or now.gg no longer turns the whole Xies window into Roblox.' },
