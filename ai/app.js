@@ -3709,10 +3709,10 @@
 
   const AI_ENDPOINT = 'https://text.pollinations.ai/openai';
   const AI_BACKENDS = [
-    { url: 'https://text.pollinations.ai/openai', models: ['openai-fast', 'openai'] },
+    { url: 'https://text.pollinations.ai/openai', models: ['openai'] },
     { url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', models: ['Qwen3.5-9B', 'Mistral-Small-3.2-24B-Instruct-2506', 'Meta-Llama-3_3-70B-Instruct', 'gpt-oss-20b'] }
   ];
-  const AI_MODELS = ['openai-fast', 'openai'];
+  const AI_MODELS = ['openai'];
   const AI_COOLDOWN = 12;
   let aiModelIndex = 0;
 
@@ -4656,6 +4656,11 @@
     const maxTokens = opts && opts.maxTokens ? Number(opts.maxTokens) : 700;
     const temperature = opts && opts.temperature !== undefined && opts.temperature !== null ? Number(opts.temperature) : 0.5;
     const attempts = [];
+    try {
+      healthyServers().slice(0, 2).forEach((srv) => {
+        attempts.push({ url: srv + '/p/https://text.pollinations.ai/openai', model: 'openai' });
+      });
+    } catch (e) {}
     AI_BACKENDS.forEach((b) => {
       (b.models || []).forEach((m) => attempts.push({ url: b.url, model: m }));
     });
@@ -7379,7 +7384,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v99', n: 'If a saved AI key stops answering, Xies AI now answers with the free AI instead of showing an error, so a broken key never blocks a prompt. Prompts stay in the text box when a request fails.' },
+    { v: 'v99', n: 'Xies AI works again: the free AI now goes through your Xies Servers to a free AI backend, with free direct and backup backends behind it, so prompts answer right away instead of getting stuck on "the AI is busy, wait 60 seconds". If a saved AI key stops answering, Xies AI answers with the free AI instead of an error, and prompts stay in the text box when a request fails so your work is not eaten. The microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
