@@ -2525,6 +2525,14 @@ viewEl.appendChild(body);}
       if (open) renderServerPanel();
     } catch (e) {}
   }
+  function xiesVersionLabel() {
+    try {
+      const tag = (document.querySelector('script[src*="app.js?v="]') || {}).src || '';
+      const m = tag.match(/app\.js\?v=([^&]+)/);
+      if (m && m[1]) return 'v' + m[1];
+    } catch (e) {}
+    return 'v0';
+  }
   function paintServerPill() {
     try {
       const pill = document.getElementById('srvPill');
@@ -2544,9 +2552,18 @@ viewEl.appendChild(body);}
       if (!known.length) txt.textContent = 'Servers\u2026';
       else if (!up.length) txt.textContent = '0/' + rows.length + ' up';
       else txt.textContent = fastest + ' ms \u00b7 ' + up.length + '/' + rows.length;
-      pill.title = up.length
-        ? 'Fastest server ' + fastest + ' ms \u00b7 ' + up.length + ' of ' + rows.length + ' servers up. Tap for every server.'
-        : known.length + ' servers checked, none are answering. Tap for details.';
+      const ver = xiesVersionLabel();
+      let vtag = pill.querySelector('#srvPillVer');
+      if (!vtag) {
+        vtag = document.createElement('span');
+        vtag.id = 'srvPillVer';
+        vtag.style.cssText = 'margin-left:6px;padding:2px 6px;border-radius:999px;background:rgba(167,139,250,.22);border:1px solid rgba(167,139,250,.42);color:#ddd6fe;font:800 .62rem/1 inherit;letter-spacing:.02em';
+        pill.appendChild(vtag);
+      }
+      vtag.textContent = 'Xies ' + ver;
+      pill.title = (up.length
+        ? 'Fastest server ' + fastest + ' ms \u00b7 ' + up.length + ' of ' + rows.length + ' servers up. '
+        : known.length + ' servers checked, none are answering. ') + 'You are on Xies ' + ver + '. Tap for every server.';
       if (srvPanel && srvPanel.style.display !== 'none') renderServerPanel();
     } catch (e) {}
   }
@@ -8355,6 +8372,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v116', n: 'Xies 116 shows the version you are on right in the top bar: next to the ms and the servers pill there is now a small badge that reads like Xies v116, on both the main link and the backup link. Tap the pill to see the full version in its title too.' },
     { v: 'v115', n: 'Xies 115 stops the AI from popping up a game that nobody asked for: when the free AI is busy, Xies no longer answers with a pretend game or an unrelated tip, it just says the AI is busy and keeps your prompt so you can tap Ask again. YouTube Error 153 now fixes itself: the player tells Xies when it is working, and if it does not answer in a few seconds Xies reloads the YouTube player by itself, up to three tries, until the video plays.' },
     { v: 'v114', n: 'Xies 114 puts the Xies logo font on the backup link too and adds a downloadable backup. The handwritten Xies font now loads from the main Xies address, so the start page logo looks right on the backup link as well. Settings has a new Download Xies backup button that packs the whole Xies app and its font into one file, xies-backup.html, so it opens straight from your Downloads even without internet.' },
     { v: 'v113', n: 'Xies 113 adds Chess.com to the Games hub: play chess against the computer inside Xies through the Xies Servers, right next to Lichess. The Xies Server code is more powerful too: text replies from /fetch (TikTok and YouTube data, AI answers, scripts and JSON) are now kept in Cloudflare\u2019s edge cache for two minutes and served instantly the next time, next to the one-day game page cache. It takes effect on the live Xies Servers the next time the server is deployed.' },
