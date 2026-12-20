@@ -1,4 +1,4 @@
-const CACHE = 'xies-shell-v62';
+const CACHE = 'xies-shell-v63';
 const SHELL = ['/ai/', '/ai/index.svg', '/ai/app.js', '/'];
 
 self.addEventListener('install', (e) => {

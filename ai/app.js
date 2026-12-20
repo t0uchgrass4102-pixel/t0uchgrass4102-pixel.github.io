@@ -1851,6 +1851,7 @@
       else if (hh === 'newgrounds.com' && /\/portal\/view\/770371/.test(hu.pathname)) url = 'https://www.crazygames.com/game/friday-night-funkin';
     } catch (e) {}
     const seq = ++tab.loadSeq;
+    tab.gameFrame = false;
     tab.loading = true;
     tab.rawHtml = null;
     tab.pageUrl = url;
@@ -2566,6 +2567,7 @@
     tab.history = [];
     tab.index = -1;
     tab.rawHtml = null;
+    tab.gameFrame = false;
     tab.pageUrl = '';
     tab.title = 'New tab';
     resetFrame(tab);
@@ -6078,6 +6080,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v63', n: 'Games now respond to the keyboard everywhere: Xies passes your key presses straight into the running game, so WASD, arrows, Space and E move, jump, shoot and build on a Chromebook even when the game page itself will not take focus, and Escape jumps back to the Games hub. Game keys stop while you type in the address bar or AI box, and everything is released when you switch away.' },
     { v: 'v62', n: 'The Games hub now shows every game card with its own purple cover art above the title, search, Cloud switch and count, and the whole Games page is usable with no mouse at all: arrow keys move between cards and Enter opens one, Space and Escape work too. Inside each game the keyboard is in charge, the page grabs the keyboard as soon as a game opens, Escape goes back to the Games hub, Factorio and Townscaper have an on-screen keyboard cursor so every single game can be played on a Chromebook with just the keys.' },
     { v: 'v61', n: 'The Games section is now a full-screen purple games hub like a launcher: a xies/games top bar, Search games, a Cloud switch and a live game count over a grid of cards, each with original cover art and a title bar. Every game on the list is playable inside Xies: VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft: Java Edition, Zelda: Breath of the Wild, Mario Kart 8 Deluxe and Astro Bot, plus Minecraft Bedrock, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight, Vampire Survivors and Townscaper. Games run right in Xies with keyboard, mouse or the on-screen pad, need no account or download, and FNAF and FNF stay in the hub too.' },
     { v: 'v60', n: 'Xies Music now finds and plays real songs right away: it searches Deezer first, then Apple Music, then free mirrors, so the song list shows up with cover art and plays with one tap; play and pause, next and previous, shuffle and the progress bar all work.' },
@@ -6311,6 +6314,7 @@
     const file = g.kind === 'arcade' ? 'games/arcade.html?g=' + encodeURIComponent(g.id) : (g.file || 'games/minecraft.html');
     const gameUrl = new URL(file, window.location.href).href;
     tab.loadSeq++;
+    tab.gameFrame = true;
     tab.loading = false;
     tab.title = g.name;
     tab.rawHtml = null;
@@ -6333,6 +6337,61 @@
   }
   if (gamesClose) gamesClose.addEventListener('click', () => openGames(false));
   if (gamesPanel) gamesPanel.addEventListener('click', (e) => { if (e.target === gamesPanel) openGames(false); });
+  // Keyboard bridge: send real key presses from the Xies page into the local game frame,
+  // so every game works on a Chromebook even when the frame itself does not take focus.
+  function activeGameFrame() {
+    const tab = activeTab();
+    if (!tab || !tab.gameFrame || !tab.frame || gamesHubOn) return null;
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return null;
+    return tab.frame;
+  }
+  function forwardGameKey(e, down) {
+    const frame = activeGameFrame();
+    if (!frame) return false;
+    let cw = null;
+    try { cw = frame.contentWindow; } catch (err) {}
+    if (!cw) return false;
+    const code = e.code || '';
+    if (!code) return false;
+    if (down && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(code) >= 0) {
+      if (e.preventDefault) e.preventDefault();
+    }
+    if (down && code === 'Escape') {
+      openGames(true);
+      return true;
+    }
+    try {
+      if (typeof cw.__arcadeKey === 'function') { cw.__arcadeKey(code, down); return true; }
+    } catch (err) {}
+    try {
+      const ev = new cw.KeyboardEvent(down ? 'keydown' : 'keyup', {
+        code: code,
+        key: e.key || code,
+        bubbles: true,
+        cancelable: true,
+        repeat: !!e.repeat
+      });
+      cw.dispatchEvent(ev);
+      return true;
+    } catch (err) {}
+    return false;
+  }
+  window.addEventListener('keydown', (e) => { forwardGameKey(e, true); }, true);
+  window.addEventListener('keyup', (e) => { forwardGameKey(e, false); }, true);
+  window.addEventListener('blur', () => {
+    const frame = activeGameFrame();
+    if (!frame) return;
+    let cw = null;
+    try { cw = frame.contentWindow; } catch (e) {}
+    if (!cw) return;
+    ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'KeyR', 'KeyC'].forEach((code) => {
+      try {
+        if (typeof cw.__arcadeKey === 'function') cw.__arcadeKey(code, false);
+        else cw.dispatchEvent(new cw.KeyboardEvent('keyup', { code: code, key: code, bubbles: true }));
+      } catch (err) {}
+    });
+  });
   if (ghSearch) ghSearch.addEventListener('input', () => renderGames(ghSearch.value));
   if (ghForm) ghForm.addEventListener('submit', (e) => { e.preventDefault(); renderGames(ghSearch ? ghSearch.value : ''); });
   if (ghCloud) ghCloud.addEventListener('click', () => {
