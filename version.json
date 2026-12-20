@@ -1,1 +1,1 @@
-{"version":"2026-12-19.44","notes":"Settings now includes a Free servers guide (Cloudflare Workers copy-code button, Oracle Cloud Always Free, Google Cloud always free) so Xies runs on free servers forever"}
+{"version":"2026-12-19.45","notes":"Xies Server code is now a single downloadable file, xies-server.js, with a Download file button in Settings for Cloudflare Workers"}

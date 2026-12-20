@@ -3195,7 +3195,7 @@
     copyWorkerBtn.textContent = 'Copying\u2026';
     let text = '';
     try {
-      const res = await fetch('../server/worker.js', { cache: 'no-store' });
+      const res = await fetch('/xies-server.js', { cache: 'no-store' });
       if (res.ok) text = await res.text();
     } catch (e) {}
     if (!text || text.length < 100) {
@@ -3897,6 +3897,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v45', n: 'The Xies Server code is now a single file, xies-server.js, with a Download file button in Settings \u2192 Xies Server \u2192 Free servers, so you can put it into Cloudflare faster.' },
     { v: 'v44', n: 'Settings now has a Free servers guide that costs $0: Cloudflare Workers (no card, 100,000 requests a day) with a one-tap Copy server code button, plus Oracle Cloud Always Free and Google Cloud always free steps for running Xies Server on a free VM.' },
     { v: 'v43', n: 'Fixed blank pages when pressing a website: Xies now skips relays that answer with a blank or error page and waits for a real page, and Chromebook mode no longer sends a site\u2019s own requests through relays or turns itself on just because another relay test was cancelled.' },
     { v: 'v42', n: 'Chromebook mode is smoother on Chromebooks: it turns on by itself when Linewize appears or any request gets blocked, uses your free servers first and retries another relay automatically when one stalls, hides more blocker overlays, and pauses the drifting background so pages scroll without lag.' },
