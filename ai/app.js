@@ -1064,6 +1064,73 @@
     return m ? { id: m[1] } : null;
   }
 
+  const TIKTOK_CREATORS = [
+    ['tiktok', 'TikTok'], ['charlidamelio', 'Charli D\u2019Amelio'], ['khaby.lame', 'Khaby Lame'], ['zachking', 'Zach King'],
+    ['addisonre', 'Addison Rae'], ['bellapoarch', 'Bella Poarch'], ['spencerx', 'Spencer X'], ['daviddobrik', 'David Dobrik'],
+    ['lorengray', 'Loren Gray'], ['its_me_peachy', 'Peachy'], ['therock', 'The Rock']
+  ];
+  function isTikTokUrl(rawUrl) {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+      return host === 'tiktok.com' || host.endsWith('.tiktok.com');
+    } catch (e) { return false; }
+  }
+  function tiktokProfileOf(rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      const m = u.pathname.match(/^\/@([A-Za-z0-9._]{2,30})\/?$/);
+      return m ? m[1] : '';
+    } catch (e) { return ''; }
+  }
+  function tiktokHubDoc(rawUrl) {
+    const chips = TIKTOK_CREATORS.map((c) => '<button class="chip" type="button" data-u="https://www.tiktok.com/@' + c[0] + '"><b>@' + c[0] + '</b><span>' + c[1] + '</span></button>').join('');
+    let q = '';
+    try { q = new URL(rawUrl).searchParams.get('q') || ''; } catch (e) {}
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok</title><style>' +
+      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
+      'body{background:radial-gradient(900px 600px at 50% -10%,#3a1250 0%,#170a2c 48%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(12,6,24,.75)}' +
+      'header strong{font-size:1rem;font-weight:900}' +
+      'header strong i{font-style:normal;color:#25f4ee}' +
+      'header strong b{color:#fe2c55}' +
+      'header span{font-size:.72rem;color:#c7b8ff}' +
+      'main{max-width:860px;margin:0 auto;padding:16px 14px 34px}' +
+      'form{display:flex;gap:8px;margin:0 0 12px}' +
+      'input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(10,5,20,.6);color:#fff;padding:0 14px;font:inherit;font-size:.9rem;outline:none}' +
+      'input:focus{border-color:#fe2c55;box-shadow:0 0 0 3px rgba(254,44,85,.2)}' +
+      'form button{appearance:none;border:0;border-radius:12px;height:46px;padding:0 18px;background:linear-gradient(135deg,#25f4ee,#fe2c55);color:#fff;font:800 .84rem/1 inherit;cursor:pointer}' +
+      'p.note{color:#c7b8ff;font-size:.78rem;line-height:1.5;margin:0 0 14px}' +
+      'h2{font-size:.86rem;margin:0 0 10px;color:#f7f3ff}' +
+      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}' +
+      '.chip{appearance:none;text-align:left;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(30,14,52,.75);color:#f7f3ff;cursor:pointer;display:flex;flex-direction:column;gap:3px}' +
+      '.chip:active{transform:scale(.98)}' +
+      '.chip b{font-size:.82rem;color:#25f4ee}' +
+      '.chip span{font-size:.7rem;color:#c7b8ff}' +
+      '.tip{margin-top:16px;padding:12px;border-radius:12px;border:1px dashed rgba(255,255,255,.16);font-size:.74rem;color:#c7b8ff;line-height:1.5}' +
+      '@media(max-width:420px){.grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr))}}' +
+      '</style></head><body>' +
+      '<header><strong><i>Xies</i> <b>TikTok</b></strong><span>Videos play inside Xies</span></header>' +
+      '<main>' +
+      '<form id="f"><input id="q" type="search" placeholder="@username, a TikTok link, or search words" value="' + escapeHtml(q) + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="TikTok"><button type="submit">Open</button></form>' +
+      '<p class="note">Type @username to open that creator\u2019s TikTok, paste any TikTok video link to play it, or type words to search in Xies. No TikTok login needed.</p>' +
+      '<h2>Popular creators on TikTok</h2>' +
+      '<div class="grid">' + chips + '</div>' +
+      '<p class="tip">TikTok\u2019s full home page is very heavy, so Xies shows this light page instead and loads each TikTok creator and video through the Xies Server.</p>' +
+      '</main>' +
+      '<script>(function(){' +
+      'var f=document.getElementById("f"),q=document.getElementById("q");' +
+      'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
+      'f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;' +
+      'var vm=v.match(/video\\/(\\d{10,})/);if(vm){go("https://www.tiktok.com/video/"+vm[1]);return;}' +
+      'if(/tiktok\\.com/i.test(v)){go(v.indexOf("http")===0?v:("https://"+v));return;}' +
+      'if(v.charAt(0)==="@"||/^[A-Za-z0-9._]{2,30}$/.test(v)){go("https://www.tiktok.com/@"+v.replace(/^@/,"")+"/");return;}' +
+      'go("https://www.youtube.com/results?search_query="+encodeURIComponent(v+" tiktok"));' +
+      '});' +
+      'Array.prototype.forEach.call(document.querySelectorAll(".chip[data-u]"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});' +
+      '})();<\/script></body></html>';
+  }
+
   function parseTwitch(rawUrl) {
     let u;
     try { u = new URL(rawUrl); } catch (e) { return null; }
@@ -1892,6 +1959,25 @@
       tab.rawHtml = null;
       tab.pageUrl = url;
       loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/v2/' + encodeURIComponent(tt.id)));
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
+
+    if (isTikTokUrl(url)) {
+      const prof = tiktokProfileOf(url);
+      tab.loading = false;
+      tab.rawHtml = null;
+      tab.pageUrl = url;
+      if (prof) {
+        tab.title = 'TikTok @' + prof;
+        loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/@' + encodeURIComponent(prof)));
+      } else {
+        tab.title = 'TikTok';
+        ensureSandboxFrame(tab);
+        tab.frame.srcdoc = tiktokHubDoc(url);
+      }
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -6113,6 +6199,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v73', n: 'TikTok now works on Chromebooks: tapping TikTok opens a light Xies TikTok page instead of TikTok\u2019s heavy home page that showed a blank error 1003. Type @username to open that creator\u2019s real TikTok videos, paste any TikTok link to play it, or type words to search; a grid of popular creators opens with one tap or click. Every creator and video opens through the Xies Server, the page works with keyboard only, and searching a movie or clip from the address bar stays inside Xies.' },
     { v: 'v72', n: 'Movies search drops comic-book character pages and keeps the actual films at the top, so searching Spider-Man lists Spider-Man, Spider-Man 2, Spider-Man 3, Homecoming, Into the Spider-Verse and the rest, with the right year on each one.' },
     { v: 'v71', n: 'Movies search now returns real films: typing a movie name lists the actual movies (no soundtracks, comics or lists), picks the right year from the movie title, Watch opens its trailer inside Xies and Find full movie opens the whole film search. Trending and the Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy rows keep loading popular movies with official trailers that play right in the purple cinema.' },
     { v: 'v70', n: 'Movies gets its rows working: Trending plus Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy all fill with real popular movies from the iTunes Store, each with poster, trailer, year and genre. The Movies search now works too: typing any movie name finds it and shows its poster and story, Watch opens its trailer inside Xies, and Find full movie searches the whole film inside Xies. Every genre chip loads that genre\u2019s popular movies, and everything goes through the Xies Server first with a direct fallback so nothing is slow.' },
