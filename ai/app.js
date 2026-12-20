@@ -1679,19 +1679,23 @@
     }
   }
 
+  function ytReferrer() {
+    try { return window.location.origin + window.location.pathname; } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/ai/'; }
+  }
   function youtubeEmbedUrl(yt) {
     const params = new URLSearchParams();
     params.set('rel', '0');
     params.set('modestbranding', '1');
     params.set('playsinline', '1');
+    params.set('widget_referrer', ytReferrer());
     if (yt.start) params.set('start', yt.start);
     if (yt.id) {
       if (yt.list) params.set('list', yt.list);
-      return 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
+      return 'https://www.youtube.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
     }
     params.set('list', yt.list);
     params.set('listType', 'playlist');
-    return 'https://www.youtube-nocookie.com/embed/videoseries?' + params.toString();
+    return 'https://www.youtube.com/embed/videoseries?' + params.toString();
   }
 
   function resetFrame(tab) {
@@ -1727,15 +1731,16 @@
     params.set('rel', '0');
     params.set('modestbranding', '1');
     params.set('playsinline', '1');
+    params.set('widget_referrer', ytReferrer());
     if (yt.start) params.set('start', yt.start);
     let src;
     if (yt.id) {
       if (yt.list) params.set('list', yt.list);
-      src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
+      src = 'https://www.youtube.com/embed/' + encodeURIComponent(yt.id) + '?' + params.toString();
     } else {
       params.set('list', yt.list);
       params.set('listType', 'playlist');
-      src = 'https://www.youtube-nocookie.com/embed/videoseries?' + params.toString();
+      src = 'https://www.youtube.com/embed/videoseries?' + params.toString();
     }
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -7466,7 +7471,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails.' },
+    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now uses the normal YouTube embed with the Xies referrer attached.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
