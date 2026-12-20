@@ -2598,7 +2598,7 @@
         return;
       }
       if (btn.id === 'exploreEffects') {
-        openBGPanel(true);
+        openSound(true);
         return;
       }
       if (btn.id === 'exploreReviews') {
@@ -6676,6 +6676,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v88', n: 'The Effects button on the home screen now opens the Effects soundboard like it should. Before, tapping Effects opened the Background picker instead, so the soundboard never appeared; now Effects is the soundboard, and Background still opens from its own button in the top bar. Everything else in the top bar and on the home screen was checked and already opens its right panel.' },
     { v: 'v87', n: 'Xies now turns on Chromebook mode by itself on any Chromebook, even without Linewize on the screen: on a Chromebook, Chromebook mode switches on in the first second after opening Xies, hiding blocker pop-ups, cloaking app requests as relay requests and loading pages faster, and it stays on for every page, game, movie and TikTok. If you turn Chromebook mode off yourself, it stays off, and the CB button still turns it on and off any time.' },
     { v: 'v86', n: 'Xies is now completely free from top to bottom. The free AI has no daily limit anymore: use it as much as you want, with no key and no account, and the daily cap only applies if you type your own limit in Settings. The personal AI key and AI API keys panels now say they are optional, the daily limit message no longer asks you to paste a key, Settings says Xies is completely free forever, the home screen says free forever with $0 and no payments, the GeForce NOW card shows its free tier, and the app manifest says Xies is completely free. The glowing cursive Xies font now works on a Chromebook too: the Great Vibes script font is bundled with Xies, preloaded, added to the offline cache and used for the big home screen Xies logo, so the logo looks like real cursive writing on a Chromebook instead of falling back to a plain font.' },
     { v: 'v85', n: 'Xies can now be installed as a real Chromebook app: a new web app manifest gives Xies its own name, its glowing purple X app icon, a full-screen window without browser tabs, and offline support with the service worker, so the Xies icon sits on the Chromebook shelf and opens like a normal app. On an iPad, Add to Home Screen uses the same purple X icon, and the manifest and icon are stored in the offline cache too.' },
