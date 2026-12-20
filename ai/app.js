@@ -1438,7 +1438,8 @@
   function checkServer(quiet) { return checkServers(quiet); }
   function serverUsable() {
     const up = healthyServers();
-    return up[0] || '';
+    if (!up.length) return '';
+    return up.slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999))[0];
   }
 
   // Live server status pill (top left): estimated ms + up count, and a panel with every server.
@@ -1886,12 +1887,12 @@
 
     const srv = serverUsable();
     const appHost = appHostOf(url);
-    if (appHost && srv) {
+    if (srv) {
       tab.loading = false;
-      tab.title = APP_NAMES[appHost] || appHost;
+      tab.title = APP_NAMES[appHost] || (function () { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'Page'; } })();
       tab.rawHtml = null;
       tab.pageUrl = url;
-      loadEmbed(tab, srv + '/page?url=' + encodeURIComponent(url));
+      loadEmbed(tab, srv + '/p/' + url);
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -2422,6 +2423,14 @@
         renderTabs();
         syncChrome();
       }
+    } else if (data.type === 'proxy-url' && typeof data.url === 'string') {
+      const u = data.url;
+      tab.pageUrl = u;
+      tab.title = String(data.title || '').trim() || (function () { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Page'; } })();
+      tab.loading = false;
+      if (tab.history && tab.history[tab.index] !== u) tab.history[tab.index] = u;
+      renderTabs();
+      if (tab.id === activeId) syncChrome();
     } else if (data.type === 'popup') {
       showSlash();
     }
@@ -4121,6 +4130,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v49', n: 'Real proxy engine on your free servers: every page now loads through your Xies Server /p/ address with all scripts, styles, images, fetch and XHR routed through the server, links rewritten, WebSockets passed through, and blocker overlays hidden. Chromebook mode uses it automatically, so games and apps load fully and smoother on a Chromebook.' },
     { v: 'v48', n: 'Owner emails skip the activation code every time: listed owner emails (including Gmail dots, plus tags and googlemail.com) go straight in with unlimited access, and everyone else still needs today\\u2019s code.' },
     { v: 'v47', n: 'Fixed blank pages for good: pages now run with same-origin so apps that need storage or modules load fully, a page that still comes up blank retries automatically through your Xies Server, and Xies updates itself to the newest version when it opens instead of waiting a day. FNF now opens the playable CrazyGames build and FNAF opens FNAF Free.' },
     { v: 'v46', n: 'Xies now shows a live server pill in the top left all the time: the fastest server in milliseconds and how many servers are up (for example 216 ms \u00b7 7/7). Tap it to see every server and free relay as UP with its ms or DOWN, tap Check now to recheck, and a small message tells you the moment a server goes down or comes back up.' },

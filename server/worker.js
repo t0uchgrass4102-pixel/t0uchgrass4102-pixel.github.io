@@ -99,6 +99,138 @@ function injectPage(html, target) {
   return '<!DOCTYPE html><html><head>' + inject + '</head><body>' + html + '</body></html>';
 }
 
+function proxyUrl(raw, base, origin) {
+  if (!raw) return raw;
+  const s = String(raw).trim();
+  if (!s || s.charAt(0) === '#' || /^(data|blob|javascript|mailto|tel|about):/i.test(s)) return raw;
+  let abs;
+  try { abs = new URL(s, base).href; } catch (e) { return raw; }
+  if (!/^https?:/i.test(abs)) return raw;
+  if (abs.indexOf(origin + '/p/') === 0) return abs.slice(origin.length);
+  return '/p/' + abs;
+}
+
+function rewriteCss(css, base, origin) {
+  return String(css)
+    .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (m, q, u) => (/^data:/i.test(u) ? m : 'url(' + q + proxyUrl(u, base, origin) + q + ')'))
+    .replace(/@import\s+(['"])([^'"]+)\1/gi, (m, q, u) => '@import ' + q + proxyUrl(u, base, origin) + q);
+}
+
+function clientScript(base, origin) {
+  const b = JSON.stringify(base).replace(/</g, '\\u003c');
+  const o = JSON.stringify(origin).replace(/</g, '\\u003c');
+  return '<script>(function(){' +
+    'var BASE=' + b + ',ORIGIN=' + o + ';' +
+    'function toProxy(u){try{if(!u)return u;var s=String(u);if(s.indexOf(ORIGIN+"/p/")===0)return s;if(/^(data|blob|javascript|about|mailto|tel):/i.test(s))return s;var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/")===0)return abs.slice(ORIGIN.length);return "/p/"+abs}catch(e){return u}}' +
+    'var of=window.fetch;if(of){window.fetch=function(input,init){try{if(typeof input==="string")input=toProxy(input);else if(input&&input.url){var nu=toProxy(input.url);if(nu!==input.url)input=new Request(new URL(nu,location.href).href,input)}}catch(e){}return of.call(this,input,init)}}' +
+    'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{arguments[1]=toProxy(u)}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
+    'var W=window.WebSocket;if(W){var PW=function(url,protocols){try{var abs=new URL(url,BASE).href;var httpAbs=abs.replace(/^ws/i,"http");var ws=ORIGIN.replace(/^http/i,"ws")+"/p/"+httpAbs;return protocols?new W(ws,protocols):new W(ws)}catch(e){return protocols?new W(url,protocols):new W(url)}};PW.prototype=W.prototype;PW.CONNECTING=W.CONNECTING;PW.OPEN=W.OPEN;PW.CLOSING=W.CLOSING;PW.CLOSED=W.CLOSED;window.WebSocket=PW}' +
+    'try{var ow=window.open;window.open=function(u){try{arguments[0]=toProxy(u)}catch(e){}return ow?ow.apply(window,arguments):null}}catch(e){}' +
+    'try{var p=history.pushState;if(p)history.pushState=function(s,t,u){try{if(u)arguments[2]=toProxy(u)}catch(e){}return p.apply(this,arguments)};var rp=history.replaceState;if(rp)history.replaceState=function(s,t,u){try{if(u)arguments[2]=toProxy(u)}catch(e){}return rp.apply(this,arguments)}}catch(e){}' +
+    'function report(){try{parent.postMessage({source:"xies",type:"proxy-url",url:BASE,title:document.title},"*")}catch(e){}}' +
+    'report();window.addEventListener("load",report);setTimeout(report,1200);setTimeout(report,3000);' +
+    'document.addEventListener("click",function(){setTimeout(report,350)},true);' +
+    '})();<\/script>';
+}
+
+function rewriteHtml(html, target, origin) {
+  html = html
+    .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?\s*content-security-policy\s*["']?[^>]*>/gi, '')
+    .replace(/\s+integrity\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  html = html.replace(/(\s(?:src|href|action|poster|data-src|data-href|background)\s*=\s*)(["'])([^"']*)\2/gi, (m, pre, q, u) => {
+    if (/^#/.test(u) || /^(javascript|data|mailto|tel):/i.test(u)) return m;
+    return pre + q + proxyUrl(u, target.href, origin) + q;
+  });
+  html = html.replace(/(\ssrcset\s*=\s*)(["'])([^"']*)\2/gi, (m, pre, q, val) => {
+    const parts = val.split(',').map((p) => {
+      const t = p.trim().split(/\s+/);
+      if (!t[0]) return p;
+      t[0] = proxyUrl(t[0], target.href, origin);
+      return t.join(' ');
+    });
+    return pre + q + parts.join(', ') + q;
+  });
+  html = html.replace(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi, (m, attrs, css) => '<style' + attrs + '>' + rewriteCss(css, target.href, origin) + '</style>');
+  html = html.replace(/(\sstyle\s*=\s*)(["'])([^"']*)\2/gi, (m, pre, q, css) => pre + q + rewriteCss(css, target.href, origin).replace(/"/g, '&quot;') + q);
+  const words = ['lightspeed', 'light-speed', 'linewize', 'linewise', 'qoria', 'goguardian', 'go-guardian', 'blocksi', 'securly', 'hapara', 'impero', 'contentkeeper', 'classroom-relay', 'gaggle', 'lanschool'];
+  let defCss = '';
+  words.forEach((w) => { defCss += '[id*="' + w + '" i],[class*="' + w + '" i],iframe[src*="' + w + '" i]{display:none!important}'; });
+  defCss += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade{display:none!important}';
+  const inject = '<style>' + defCss + '</style>' + clientScript(target.href, origin);
+  if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, (m) => m + inject);
+  if (/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i, (m) => m + '<head>' + inject + '</head>');
+  return inject + html;
+}
+
+async function handleProxy(request, here) {
+  const raw = here.pathname.slice(3) + here.search;
+  let target;
+  try { target = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); } catch (e) { return new Response('Bad proxy URL', { status: 400 }); }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') return new Response('Bad proxy URL', { status: 400 });
+  const upgrade = String(request.headers.get('Upgrade') || '').toLowerCase();
+  if (upgrade === 'websocket') {
+    try {
+      const wh = new Headers(request.headers);
+      wh.set('Host', target.host);
+      return await fetch(target.href, { method: 'GET', headers: wh });
+    } catch (err) {
+      return new Response('WebSocket failed', { status: 502 });
+    }
+  }
+  const headers = new Headers();
+  headers.set('User-Agent', request.headers.get('User-Agent') || 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36');
+  headers.set('Accept', request.headers.get('Accept') || 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
+  headers.set('Accept-Language', 'en-US,en;q=0.9');
+  ['Cookie', 'Range', 'If-None-Match', 'If-Modified-Since', 'Content-Type'].forEach((k) => {
+    const v = request.headers.get(k);
+    if (v) headers.set(k, v);
+  });
+  const init = { method: request.method, headers: headers, redirect: 'manual' };
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    try { init.body = await request.arrayBuffer(); } catch (e) {}
+  }
+  let upstream;
+  try {
+    upstream = await fetch(target.href, init);
+  } catch (err) {
+    return new Response('Bad gateway: ' + String((err && err.message) || err || ''), { status: 502 });
+  }
+  const out = new Headers();
+  const ct = upstream.headers.get('content-type') || 'application/octet-stream';
+  out.set('Content-Type', ct);
+  ['Content-Range', 'Accept-Ranges', 'Cache-Control'].forEach((k) => {
+    const v = upstream.headers.get(k);
+    if (v) out.set(k, v);
+  });
+  const loc = upstream.headers.get('Location');
+  if (loc) {
+    try { out.set('Location', '/p/' + new URL(loc, target.href).href); } catch (e) {}
+  }
+  let cookies = [];
+  try {
+    if (typeof upstream.headers.getSetCookie === 'function') cookies = upstream.headers.getSetCookie();
+    else if (typeof upstream.headers.getAll === 'function') cookies = upstream.headers.getAll('set-cookie');
+  } catch (e) {}
+  cookies.forEach((c) => {
+    const clean = String(c).replace(/;\s*Domain=[^;]*/gi, '').replace(/;\s*Path=[^;]*/gi, '; Path=/').replace(/;\s*Secure/gi, '').replace(/;\s*SameSite=[^;]*/gi, '; SameSite=Lax');
+    out.append('Set-Cookie', clean);
+  });
+  if (upstream.status >= 300 && upstream.status < 400) {
+    return new Response(null, { status: upstream.status, headers: out });
+  }
+  if (/text\/html|application\/xhtml\+xml/i.test(ct)) {
+    const html = rewriteHtml(await upstream.text(), target, here.origin);
+    out.delete('Cache-Control');
+    out.set('Cache-Control', 'no-store');
+    return new Response(request.method === 'HEAD' ? null : html, { status: upstream.status, headers: out });
+  }
+  if (/text\/css/i.test(ct)) {
+    const css = rewriteCss(await upstream.text(), target.href, here.origin);
+    return new Response(request.method === 'HEAD' ? null : css, { status: upstream.status, headers: out });
+  }
+  return new Response(request.method === 'HEAD' ? null : upstream.body, { status: upstream.status, headers: out });
+}
+
 export default {
   async fetch(request) {
     const here = new URL(request.url);
@@ -107,11 +239,15 @@ export default {
       return new Response(null, { status: 204, headers: cors() });
     }
 
+    if (here.pathname.indexOf('/p/') === 0) {
+      return handleProxy(request, here);
+    }
+
     if (here.pathname === '/' || here.pathname === '/health') {
       return json({
         ok: true,
         name: 'Xies Server',
-        endpoints: ['/fetch?url=', '/api?url=', '/page?url=', '/game?url=', '/people', '/accounts', '/blacklist', '/rejoin']
+        endpoints: ['/p/<url>', '/fetch?url=', '/api?url=', '/page?url=', '/game?url=', '/people', '/accounts', '/blacklist', '/rejoin']
       });
     }
 

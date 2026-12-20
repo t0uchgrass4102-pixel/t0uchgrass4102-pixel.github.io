@@ -1,1 +1,1 @@
-{"version":"2026-12-19.48","notes":"Owner emails always skip the activation code (Gmail dots, plus tags and googlemail.com count too); everyone else still needs today's code"}
+{"version":"2026-12-19.49","notes":"Real proxy engine: every page loads through your Xies Server /p/ address with all assets, fetch, XHR and WebSocket passthrough, rewritten links and blocker hiding; Chromebook mode uses it automatically"}
