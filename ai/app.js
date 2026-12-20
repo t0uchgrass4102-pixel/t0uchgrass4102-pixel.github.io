@@ -5506,6 +5506,7 @@
   let musicIndex = -1;
   let musicOpen = false;
   let musicShuffle = false;
+  let musicQuery = '';
   let musicSearchSeq = 0;
   let musicLoading = false;
   const MUSIC_CHIPS = [
@@ -6014,6 +6015,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v59', n: 'Xies Music opens right away and loads songs: the Music tile and Music button now go straight to a list of real songs to play, with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord tiles on the home screen open inside Xies, and the two free Xies servers are built in on every device, so typing a search or an address loads the site without any setup.' },
     { v: 'v58', n: 'Every Effects sound now matches its name: about 90 cards stream real recordings (Vine Boom, Metal Pipe Falling, Boo-womp, Airhorn, Sad Trombone, Drumroll, bells, coins, applause, alarms, doorbells, sirens, explosions and more) with a backup mirror, and all the other cards use their own matching sound design (animals, games, cartoons, phone and computer sounds, voices and little tunes), so nothing plays a random beep. New real meme cards sit at the top of the grid. Search and addresses now work without setup on any device: Xies\u2019 two free servers are built in and used first for every website, with the free relays after them. There is a new Music page on Xies (green Xies Music tile or the Music button) that searches real songs and plays them with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord are now tiles on the home screen and open inside Xies.' },
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
     { v: 'v57', n: 'The Soundboard is now a full-screen Effects page with the same look as your reference: search bar on top, a grid of sound cards with speaker icons, and a pink progress bar player at the bottom. It has 100+ popular funny meme sounds (Vine Boom, Airhorn, Oof, FNAF, Minecraft, Roblox, Mario, Fart/Toot, animal sounds, cartoons and more), each playing an original synthesized version, plus uploads saved on this device.' },
