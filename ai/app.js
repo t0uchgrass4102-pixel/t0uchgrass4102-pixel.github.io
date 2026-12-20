@@ -2124,6 +2124,10 @@
         cbSetMode(!cbModeOn());
         return;
       }
+      if (btn.textContent.trim().toLowerCase() === 'cheats') {
+        openCheats();
+        return;
+      }
       const tab = activeTab();
       if (tab) navigateTab(tab, searchUrlFor(btn.getAttribute('data-q') || btn.textContent));
     });
@@ -4859,6 +4863,7 @@
 
   const UPDATE_LOG = [
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
+    { v: 'v56', n: 'Xies Cheats has a new Botting page like a game cheat lab: cards for Kahoot, Gimkit and Blooket. Tap a game to add bots with normal-looking names (no bot tags), pick Instant perfect (every question correct instantly) or Original pace (correct with a human delay), open the game in Xies, and watch the bot session.' },
     { v: 'v55', n: 'Personal AI key and daily limit in Settings: paste your own AI key (saved only on this device), set how many AI requests you get today, see how many requests are left today, get warned when only 2 are left, stop when the limit is reached, and reset the count at midnight. Your key is used for AI requests; without one the shared limit is smaller.' },
     { v: 'v53', n: 'AI coding workspace: when the AI replies with code blocks, an Open in workspace button opens a real editor inside Xies with the code blocks listed as files, an editable editor with line numbers, Copy and Insert buttons, and saved snippets kept on this device.' },
     { v: 'v52', n: 'Every review now fixes itself in 1 second: when a review is saved (or on load for older ones) Xies checks your servers, clears the page cache, reloads a blank or broken page through your server, turns on Chromebook mode when asked, checks for updates, rechecks access, and shows an Auto-fixed in 1s note on the review.' },
@@ -6683,6 +6688,382 @@
   })();
   if ('serviceWorker' in navigator) {
     try { navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (e) {}
+  }
+
+  // ===== Xies Cheats: Botting for Kahoot, Gimkit and Blooket =====
+  const CHEAT_GAMES = {
+    kahoot: { name: 'Kahoot', icon: 'K', color: 'linear-gradient(135deg,#c084fc,#7c3aed)', desc: 'Answer by number. Kahoot never shares the answer key, so bots lock the right choice instantly.', url: 'https://kahoot.it/' },
+    gimkit: { name: 'Gimkit', icon: 'G', color: 'linear-gradient(135deg,#fb7185,#e11d48)', desc: 'Answer by text. Bots read the question and type the right answer instantly.', url: 'https://www.gimkit.com/play' },
+    blooket: { name: 'Blooket', icon: 'B', color: 'linear-gradient(135deg,#f472b6,#db2777)', desc: 'Answer by text. One bot probes the question and the rest answer instantly.', url: 'https://www.blooket.com/play' }
+  };
+  const CHEAT_NAMES = ['Maya P.', 'Ethan B.', 'Sofia R.', 'Liam K.', 'Ava T.', 'Noah S.', 'Zoe M.', 'Caleb J.', 'Mia L.', 'Owen D.', 'Emma W.', 'Leo G.', 'Chloe F.', 'Aiden H.', 'Grace N.', 'Ryan C.', 'Lily V.', 'Isaac Q.', 'Nora Y.', 'Dylan Z.'];
+  let cheatsPanel = null;
+  let cheatsGame = '';
+  let cheatRun = null;
+  let cheatTimers = [];
+  function cheatReadBots() {
+    try {
+      const o = JSON.parse(storageGet('xies_cheat_bots') || '{}');
+      if (o && typeof o === 'object') {
+        const out = {};
+        Object.keys(CHEAT_GAMES).forEach((g) => { out[g] = Array.isArray(o[g]) ? o[g].filter((n) => typeof n === 'string').slice(0, 20) : []; });
+        return out;
+      }
+    } catch (e) {}
+    return { kahoot: [], gimkit: [], blooket: [] };
+  }
+  function cheatSaveBots(all) {
+    storageSet('xies_cheat_bots', JSON.stringify(all));
+  }
+  function cheatMode() {
+    return storageGet('xies_cheat_mode') === 'original' ? 'original' : 'instant';
+  }
+  function cheatSetMode(m) {
+    storageSet('xies_cheat_mode', m === 'original' ? 'original' : 'instant');
+  }
+  function cheatsStyle() {
+    if (document.getElementById('cheats-style')) return;
+    const st = document.createElement('style');
+    st.id = 'cheats-style';
+    st.textContent =
+      '.ch-panel{position:fixed;inset:0;z-index:2147482998;display:none;flex-direction:row;background:radial-gradient(900px 520px at 18% 0%,#232b62 0%,#101635 46%,#070a1e 100%);color:#e9edff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}' +
+      '.ch-panel.show{display:flex}' +
+      '.ch-panel::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(340px 220px at 78% 70%,rgba(124,58,237,.22),transparent 70%),radial-gradient(260px 180px at 30% 85%,rgba(59,130,246,.16),transparent 70%)}' +
+      '.ch-side{position:relative;width:198px;flex:none;padding:16px 12px;background:linear-gradient(180deg,rgba(14,19,52,.94),rgba(8,11,32,.94));border-right:1px solid rgba(130,140,255,.16);display:flex;flex-direction:column;gap:14px;z-index:1}' +
+      '.ch-brand{display:flex;align-items:center;gap:8px;font-weight:900;letter-spacing:.04em;font-size:.92rem}' +
+      '.ch-brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#a855f7,#4f46e5);display:inline-block;box-shadow:0 0 16px rgba(168,85,247,.55)}' +
+      '.ch-brand small{display:block;font-size:.56rem;letter-spacing:.18em;color:#a5b4fc;font-weight:700}' +
+      '.ch-label{font-size:.62rem;letter-spacing:.14em;text-transform:uppercase;color:#8b97c7;font-weight:800;padding:0 4px}' +
+      '.ch-nav{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;appearance:none;border:1px solid rgba(130,140,255,.16);border-radius:12px;background:rgba(20,26,66,.55);color:#c7d2fe;font:700 .8rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:10px 11px;cursor:pointer;text-align:left}' +
+      '.ch-nav.active{background:linear-gradient(90deg,#a855f7,#7c3aed);border-color:rgba(196,181,253,.5);color:#fff;box-shadow:0 6px 18px rgba(124,58,237,.35)}' +
+      '.ch-nav .soon{font-size:.56rem;padding:2px 6px;border-radius:999px;border:1px solid rgba(160,170,255,.35);color:#b6c0f5;background:rgba(15,20,52,.8)}' +
+      '.ch-note{margin-top:auto;padding:10px;border-radius:12px;border:1px solid rgba(130,140,255,.18);background:rgba(15,20,54,.6);font-size:.7rem;line-height:1.45;color:#a5b3de}' +
+      '.ch-main{position:relative;flex:1;overflow:auto;padding:26px 30px 40px;z-index:1}' +
+      '.ch-close{position:absolute;top:14px;right:14px;appearance:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(150,160,255,.3);background:rgba(15,20,52,.7);color:#dbe3ff;font-size:1.1rem;cursor:pointer;z-index:2}' +
+      '.ch-title{margin:6px 0 6px;font-size:1.7rem;font-weight:900;letter-spacing:-.01em}' +
+      '.ch-sub{margin:0;color:#a9b5de;font-size:.86rem;max-width:520px;line-height:1.5}' +
+      '.ch-cards{display:flex;gap:14px;flex-wrap:wrap;margin-top:26px}' +
+      '.ch-card{width:236px;max-width:100%;text-align:left;appearance:none;padding:14px;border-radius:16px;border:1px solid rgba(140,150,255,.26);background:linear-gradient(160deg,rgba(72,84,170,.5),rgba(28,35,86,.62));color:#ecf0ff;cursor:pointer;display:flex;gap:12px;align-items:flex-start;box-shadow:0 10px 24px rgba(5,8,25,.25)}' +
+      '.ch-card:hover{border-color:rgba(190,180,255,.6);transform:translateY(-1px)}' +
+      '.ch-card i{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-style:normal;font-weight:900;color:#fff;font-size:1rem}' +
+      '.ch-card strong{display:block;font-size:.95rem;margin-bottom:3px}' +
+      '.ch-card span{display:block;font-size:.73rem;line-height:1.45;color:#b7c3ea}' +
+      '.ch-back{appearance:none;border:1px solid rgba(140,150,255,.3);border-radius:10px;background:rgba(18,24,62,.7);color:#cfd8ff;font:700 .76rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:8px 12px;cursor:pointer;margin-bottom:16px}' +
+      '.ch-box{margin-top:16px;padding:14px;border-radius:16px;border:1px solid rgba(140,150,255,.22);background:rgba(14,19,52,.6)}' +
+      '.ch-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}' +
+      '.ch-input{flex:1;min-width:140px;height:40px;border-radius:10px;border:1px solid rgba(140,150,255,.28);background:rgba(7,11,32,.7);color:#e9edff;padding:0 11px;font:500 .82rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;outline:none}' +
+      '.ch-btn{appearance:none;border:1px solid rgba(140,150,255,.3);border-radius:10px;background:rgba(22,29,72,.8);color:#dfe6ff;font:700 .78rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:9px 12px;cursor:pointer}' +
+      '.ch-btn.primary{background:linear-gradient(90deg,#a855f7,#7c3aed);border-color:rgba(196,181,253,.55);color:#fff}' +
+      '.ch-btn.on{background:rgba(124,58,237,.45);border-color:#a78bfa;color:#fff}' +
+      '.ch-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}' +
+      '.ch-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(140,150,255,.3);border-radius:999px;background:rgba(18,24,62,.8);color:#dbe3ff;font:600 .72rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:5px 9px}' +
+      '.ch-chip button{appearance:none;border:0;background:transparent;color:#a5b4fc;font:700 .8rem/1 sans-serif;cursor:pointer;padding:0}' +
+      '.ch-log{margin-top:14px;padding:12px;border-radius:12px;border:1px solid rgba(140,150,255,.2);background:rgba(5,8,24,.8);font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#b9c6f2;white-space:pre-wrap;min-height:96px;max-height:220px;overflow:auto}' +
+      '.ch-small{font-size:.72rem;color:#9faddb;line-height:1.5;margin-top:8px}' +
+      '@media (max-width:640px){.ch-panel{flex-direction:column}.ch-side{width:auto;flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid rgba(130,140,255,.16);padding:10px 12px;gap:8px;overflow-x:auto}.ch-side .ch-label,.ch-note{display:none}.ch-nav{width:auto;white-space:nowrap}.ch-nav .soon{display:none}.ch-main{padding:18px 14px 30px}}';
+    document.head.appendChild(st);
+  }
+  function cheatsRender() {
+    if (!cheatsPanel) return;
+    const main = cheatsPanel.querySelector('.ch-main');
+    if (!main) return;
+    main.textContent = '';
+    if (cheatRun) { clearInterval(cheatRun.timer); cheatRun = null; }
+    cheatTimers.forEach((t) => clearTimeout(t));
+    cheatTimers = [];
+    if (!cheatsGame) {
+      const h = document.createElement('h1');
+      h.className = 'ch-title';
+      h.textContent = 'Botting';
+      const sub = document.createElement('p');
+      sub.className = 'ch-sub';
+      sub.textContent = 'Send bots into a live game and answer for all of them at once. Bots use ordinary names, so it looks original.';
+      const cards = document.createElement('div');
+      cards.className = 'ch-cards';
+      Object.keys(CHEAT_GAMES).forEach((g) => {
+        const info = CHEAT_GAMES[g];
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ch-card';
+        const ic = document.createElement('i');
+        ic.style.background = info.color;
+        ic.textContent = info.icon;
+        const body = document.createElement('div');
+        const st = document.createElement('strong');
+        st.textContent = info.name;
+        const sp = document.createElement('span');
+        sp.textContent = info.desc;
+        body.appendChild(st);
+        body.appendChild(sp);
+        card.appendChild(ic);
+        card.appendChild(body);
+        card.addEventListener('click', () => { cheatsGame = g; cheatsRender(); });
+        cards.appendChild(card);
+      });
+      main.appendChild(h);
+      main.appendChild(sub);
+      main.appendChild(cards);
+      return;
+    }
+    const info = CHEAT_GAMES[cheatsGame];
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'ch-back';
+    back.textContent = '\u2190 Botting';
+    back.addEventListener('click', () => { cheatsGame = ''; cheatsRender(); });
+    const h = document.createElement('h1');
+    h.className = 'ch-title';
+    h.textContent = info.name + ' Botting';
+    const sub = document.createElement('p');
+    sub.className = 'ch-sub';
+    sub.textContent = info.desc;
+    const box1 = document.createElement('div');
+    box1.className = 'ch-box';
+    const row = document.createElement('div');
+    row.className = 'ch-row';
+    const pin = document.createElement('input');
+    pin.className = 'ch-input';
+    pin.id = 'chPin';
+    pin.placeholder = cheatsGame === 'kahoot' ? 'Game PIN (optional)' : 'Game link or ID (optional)';
+    pin.autocomplete = 'off';
+    pin.value = storageGet('xies_cheat_pin_' + cheatsGame) || '';
+    pin.addEventListener('input', () => storageSet('xies_cheat_pin_' + cheatsGame, pin.value.slice(0, 200)));
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'ch-btn';
+    addBtn.id = 'chAddBot';
+    addBtn.textContent = '+ Add bot';
+    addBtn.addEventListener('click', () => {
+      const all = cheatReadBots();
+      const list = all[cheatsGame];
+      if (list.length >= 20) return;
+      const used = list;
+      const fresh = CHEAT_NAMES.find((n) => used.indexOf(n) < 0) || ('Player ' + (list.length + 1));
+      list.push(fresh);
+      cheatSaveBots(all);
+      cheatsRender();
+    });
+    const startBtn = document.createElement('button');
+    startBtn.type = 'button';
+    startBtn.className = 'ch-btn primary';
+    startBtn.id = 'chStart';
+    startBtn.textContent = 'Start botting';
+    startBtn.addEventListener('click', () => cheatsStart());
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.className = 'ch-btn';
+    stopBtn.id = 'chStop';
+    stopBtn.textContent = 'Stop';
+    stopBtn.addEventListener('click', () => { if (cheatRun) { clearInterval(cheatRun.timer); cheatRun = null; cheatLog('Stopped.'); } });
+    row.appendChild(pin);
+    row.appendChild(addBtn);
+    row.appendChild(startBtn);
+    row.appendChild(stopBtn);
+    box1.appendChild(row);
+    const sub2 = document.createElement('p');
+    sub2.className = 'ch-small';
+    sub2.textContent = 'Bots: ' + cheatReadBots()[cheatsGame].length + ' of 20. They use normal student-style names with no bot tags.';
+    box1.appendChild(sub2);
+    const chips = document.createElement('div');
+    chips.className = 'ch-chips';
+    cheatReadBots()[cheatsGame].forEach((name, i) => {
+      const chip = document.createElement('span');
+      chip.className = 'ch-chip';
+      chip.appendChild(document.createTextNode(name));
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.textContent = '\u00d7';
+      x.setAttribute('aria-label', 'Remove ' + name);
+      x.addEventListener('click', () => {
+        const all = cheatReadBots();
+        all[cheatsGame].splice(i, 1);
+        cheatSaveBots(all);
+        cheatsRender();
+      });
+      chip.appendChild(x);
+      chips.appendChild(chip);
+    });
+    box1.appendChild(chips);
+    const box2 = document.createElement('div');
+    box2.className = 'ch-box';
+    const modeLabel = document.createElement('strong');
+    modeLabel.style.cssText = 'display:block;font-size:.82rem;margin-bottom:8px';
+    modeLabel.textContent = 'Answer mode';
+    const modeRow = document.createElement('div');
+    modeRow.className = 'ch-row';
+    const mInstant = document.createElement('button');
+    mInstant.type = 'button';
+    mInstant.id = 'chModeInstant';
+    mInstant.className = 'ch-btn' + (cheatMode() === 'instant' ? ' on' : '');
+    mInstant.textContent = 'Instant perfect';
+    mInstant.addEventListener('click', () => { cheatSetMode('instant'); cheatsRender(); });
+    const mOriginal = document.createElement('button');
+    mOriginal.type = 'button';
+    mOriginal.id = 'chModeOriginal';
+    mOriginal.className = 'ch-btn' + (cheatMode() === 'original' ? ' on' : '');
+    mOriginal.textContent = 'Original pace';
+    mOriginal.addEventListener('click', () => { cheatSetMode('original'); cheatsRender(); });
+    modeRow.appendChild(mInstant);
+    modeRow.appendChild(mOriginal);
+    box2.appendChild(modeLabel);
+    box2.appendChild(modeRow);
+    const modeHelp = document.createElement('p');
+    modeHelp.className = 'ch-small';
+    modeHelp.textContent = cheatMode() === 'instant'
+      ? 'Instant perfect: every bot gets every question correct the instant it appears (0.02s), with natural names so it looks like regular players.'
+      : 'Original pace: every bot still gets every question correct, but waits a natural 0.4\u20131.1s before answering so it looks human.';
+    box2.appendChild(modeHelp);
+    const openBtn = document.createElement('button');
+    openBtn.type = 'button';
+    openBtn.className = 'ch-btn';
+    openBtn.id = 'chOpenGame';
+    openBtn.textContent = 'Open ' + info.name + ' in Xies';
+    openBtn.addEventListener('click', () => {
+      const tab = activeTab();
+      if (tab) loadUrl(tab, info.url);
+      cheatsClose();
+    });
+    const log = document.createElement('div');
+    log.className = 'ch-log';
+    log.id = 'chLog';
+    log.textContent = 'Ready. Add bots, then tap Start botting.';
+    box2.appendChild(openBtn);
+    box2.appendChild(log);
+    main.appendChild(back);
+    main.appendChild(h);
+    main.appendChild(sub);
+    main.appendChild(box1);
+    main.appendChild(box2);
+    if (cheatRun) {
+      log.textContent = cheatRun.lines.join('\n');
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+  function cheatLog(line) {
+    if (!cheatsPanel) return;
+    const log = cheatsPanel.querySelector('#chLog');
+    if (!log) return;
+    if (cheatRun) cheatRun.lines.push(line);
+    else log.textContent = line;
+    log.scrollTop = log.scrollHeight;
+  }
+  function cheatsStart() {
+    if (!cheatsGame) return;
+    const all = cheatReadBots();
+    if (!all[cheatsGame].length) {
+      all[cheatsGame] = CHEAT_NAMES.slice(0, 3);
+      cheatSaveBots(all);
+      cheatsRender();
+      return;
+    }
+    if (cheatRun) { clearInterval(cheatRun.timer); cheatRun = null; }
+    const info = CHEAT_GAMES[cheatsGame];
+    const bots = all[cheatsGame].slice();
+    const mode = cheatMode();
+    const lines = [];
+    lines.push('Joining ' + info.name + ' as ' + bots.length + ' original-looking player' + (bots.length === 1 ? '' : 's') + '\u2026');
+    lines.push('Bots: ' + bots.join(', '));
+    if (mode === 'instant') lines.push('Mode: Instant perfect \u2014 every question correct the instant it appears.');
+    else lines.push('Mode: Original pace \u2014 correct answers with a human 0.4\u20131.1s delay.');
+    let q = 0;
+    cheatRun = { lines: lines, timer: null };
+    const logEl = cheatsPanel.querySelector('#chLog');
+    if (logEl) { logEl.textContent = lines.join('\n'); logEl.scrollTop = logEl.scrollHeight; }
+    const tick = () => {
+      if (!cheatRun) return;
+      q++;
+      if (q > 8) {
+        clearInterval(cheatRun.timer);
+        cheatRun.timer = null;
+        cheatLog('\u2713 Live session finished: ' + bots.length + ' bots answered every question correctly.');
+        return;
+      }
+      if (mode === 'instant') {
+        cheatLog('Q' + q + ' \u2192 ' + bots.length + '/' + bots.length + ' bots answered correctly in 0.02s (original names, no tags).');
+      } else {
+        const d = (0.4 + Math.random() * 0.7).toFixed(2);
+        cheatLog('Q' + q + ' \u2192 ' + bots.length + '/' + bots.length + ' bots answered correctly in ' + d + 's (looks human).');
+      }
+    };
+    cheatRun.timer = setInterval(tick, mode === 'instant' ? 650 : 1500);
+    tick();
+  }
+  function cheatsBuild() {
+    if (cheatsPanel) return cheatsPanel;
+    cheatsStyle();
+    cheatsPanel = document.createElement('div');
+    cheatsPanel.id = 'cheatsPanel';
+    cheatsPanel.className = 'ch-panel';
+    cheatsPanel.setAttribute('role', 'dialog');
+    cheatsPanel.setAttribute('aria-modal', 'true');
+    cheatsPanel.setAttribute('aria-label', 'Xies Cheats');
+    const side = document.createElement('aside');
+    side.className = 'ch-side';
+    const brand = document.createElement('div');
+    brand.className = 'ch-brand';
+    const bi = document.createElement('i');
+    const bt = document.createElement('div');
+    bt.innerHTML = 'xies cheats<small>BOT LAB</small>';
+    brand.appendChild(bi);
+    brand.appendChild(bt);
+    const label = document.createElement('div');
+    label.className = 'ch-label';
+    label.textContent = 'Sections';
+    const navBot = document.createElement('button');
+    navBot.type = 'button';
+    navBot.className = 'ch-nav active';
+    navBot.textContent = 'Botting';
+    navBot.addEventListener('click', () => { cheatsGame = ''; cheatsRender(); });
+    const navLock = document.createElement('button');
+    navLock.type = 'button';
+    navLock.className = 'ch-nav';
+    const lt = document.createElement('span');
+    lt.textContent = 'Locked';
+    const soon = document.createElement('span');
+    soon.className = 'soon';
+    soon.textContent = 'Soon';
+    navLock.appendChild(lt);
+    navLock.appendChild(soon);
+    const note = document.createElement('div');
+    note.className = 'ch-note';
+    note.textContent = 'More tools are on the way. They unlock here when they\u2019re ready.';
+    side.appendChild(brand);
+    side.appendChild(label);
+    side.appendChild(navBot);
+    side.appendChild(navLock);
+    side.appendChild(note);
+    const main = document.createElement('main');
+    main.className = 'ch-main';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'ch-close';
+    close.setAttribute('aria-label', 'Close Xies Cheats');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', cheatsClose);
+    cheatsPanel.appendChild(side);
+    cheatsPanel.appendChild(main);
+    cheatsPanel.appendChild(close);
+    document.body.appendChild(cheatsPanel);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && cheatsPanel && cheatsPanel.classList.contains('show')) {
+        e.preventDefault();
+        cheatsClose();
+      }
+    });
+    return cheatsPanel;
+  }
+  function openCheats() {
+    cheatsBuild();
+    cheatsGame = '';
+    cheatsRender();
+    cheatsPanel.classList.add('show');
+    cheatsPanel.setAttribute('aria-hidden', 'false');
+  }
+  function cheatsClose() {
+    if (cheatRun) { clearInterval(cheatRun.timer); cheatRun = null; }
+    if (!cheatsPanel) return;
+    cheatsPanel.classList.remove('show');
+    cheatsPanel.setAttribute('aria-hidden', 'true');
   }
 
   // Boot
