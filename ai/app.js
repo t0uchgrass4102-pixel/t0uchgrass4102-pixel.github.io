@@ -3817,6 +3817,9 @@ viewEl.appendChild(body);}
       if (tab.id === activeId) syncChrome();
     } else if (data.type === 'open-games') {
       openGames(true);
+    } else if (data.type === 'eaglercraft-retry') {
+      const ecg = XIES_GAMES.filter((x) => x.id === 'eaglercraft')[0];
+      if (ecg) openEaglercraft(tab, ecg);
     } else if (data.type === 'popup') {
       showSlash();
     }
@@ -7760,7 +7763,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
-    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
+    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The Games hub now has the real Eaglercraft: tapping Eaglercraft downloads the official Eaglercraft 1.8.8 game from eaglercraft.com through your Xies Servers, unpacks it inside Xies and runs it in the tab with keyboard, mouse, touch, fullscreen and WebGL working, and the game is kept on the device so it opens offline next time. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
     { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. Searching YouTube now uses a clean normal YouTube search page inside Xies that shows real results through the Xies Servers and plays any video in the YouTube player, because the proxied youtube.com page itself showed You are offline, and TikTok opens the TikTok feed inside Xies with scrolling and the in-page player working.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
@@ -7889,6 +7892,7 @@ viewEl.appendChild(body);}
   updatesPanel.addEventListener('click', (e) => { if (e.target === updatesPanel) openUpdates(false); });
   // ===== Xies Games hub (purple launchpad that opens the real games) =====
   const XIES_GAMES = [
+    { id: 'eaglercraft', name: 'Eaglercraft', tag: 'Play Minecraft in your browser · official 1.8.8', art: 'EC', c1: '#3b1d6e', c2: '#16a34a', kind: 'eaglercraft', url: 'https://eaglercraft.com/play' },
     { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Official browser Classic · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/' },
     { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'Newest Minecraft 26.4 · play in browser', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://minecraftweb.pages.dev/', fallback: 'https://minecraftweb.pages.dev/play/gaius-26.4/' },
     { id: 'townscaper', name: 'Townscaper', tag: 'Play now in browser · Oskar St\u00e5lberg', art: 'TOWN', c1: '#4c1d95', c2: '#a855f7', kind: 'url', url: 'https://oskarstalberg.com/Townscaper/' },
@@ -8073,6 +8077,188 @@ viewEl.appendChild(body);}
     urls.forEach((u) => add(u));
     return list;
   }
+  function ecLoadingDoc(pct, msg, retry) {
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Eaglercraft</title><style>' +
+      '*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#0b1020;color:#e8eefc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center;padding:20px}' +
+      '.box{max-width:360px;width:100%}.logo{font-size:1.45rem;font-weight:900;letter-spacing:-.02em;color:#fff;margin-bottom:8px}.logo span{color:#7c3aed}' +
+      '.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:16px 0 10px}.bar i{display:block;height:100%;width:' + (pct || 0) + '%;border-radius:999px;background:linear-gradient(90deg,#7c3aed,#22c55e);transition:width .25s}' +
+      '.m{font-size:.82rem;color:#b9c6e0;line-height:1.45}button{margin-top:16px;appearance:none;border:0;border-radius:10px;padding:10px 16px;background:#7c3aed;color:#fff;font:800 .85rem/1 inherit;cursor:pointer}' +
+      '</style></head><body><div class="box"><div class="logo"><span>\u2588</span> Eaglercraft 1.8.8</div><div class="bar"><i></i></div><div class="m">' + escapeHtml(msg || 'Loading Eaglercraft\u2026') + '</div>' +
+      (retry ? '<button type="button" onclick="parent.postMessage({source:\'xies\',type:\'eaglercraft-retry\'},\'*\')">Try again</button>' : '<div class="m" style="margin-top:12px;font-size:.72rem;opacity:.75">Official Eaglercraft game \u00b7 first load is 13 MB, then it opens offline</div>') +
+      '</div></body></html>';
+  }
+  function ecIdbOpen() {
+    return new Promise((resolve) => {
+      try {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = indexedDB.open('xies_eaglercraft', 1);
+        req.onupgradeneeded = () => { try { req.result.createObjectStore('files'); } catch (e) {} };
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => resolve(req.result);
+      } catch (e) { resolve(null); }
+    });
+  }
+  async function ecIdbGet() {
+    const db = await ecIdbOpen();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get('ec188');
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => resolve(req.result || null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  async function ecIdbPut(blob) {
+    const db = await ecIdbOpen();
+    if (!db) return;
+    try {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').put(blob, 'ec188');
+    } catch (e) {}
+  }
+  async function ecFetchZip(url, onProgress) {
+    const r = await fetch(url, { cache: 'force-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = Number(r.headers.get('content-length') || 0);
+    if (!r.body || !r.body.getReader) {
+      const b = await r.blob();
+      if (onProgress) onProgress(1);
+      return await b.arrayBuffer();
+    }
+    const reader = r.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const step = await reader.read();
+      if (step.done) break;
+      chunks.push(step.value);
+      got += step.value.length;
+      if (onProgress) onProgress(total ? Math.min(1, got / total) : 0);
+    }
+    const all = new Uint8Array(got);
+    let off = 0;
+    chunks.forEach((ch) => { all.set(ch, off); off += ch.length; });
+    return all.buffer;
+  }
+  async function ecUnzipHtml(buf) {
+    const dv = new DataView(buf);
+    const len = buf.byteLength;
+    let eocd = -1;
+    for (let i = len - 22; i >= Math.max(0, len - 65558); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('Not a zip file');
+    const count = dv.getUint16(eocd + 10, true);
+    const cdOff = dv.getUint32(eocd + 16, true);
+    let p = cdOff;
+    let entry = null;
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const method = dv.getUint16(p + 10, true);
+      const csize = dv.getUint32(p + 20, true);
+      const nlen = dv.getUint16(p + 28, true);
+      const elen = dv.getUint16(p + 30, true);
+      const clen = dv.getUint16(p + 32, true);
+      const lho = dv.getUint32(p + 42, true);
+      const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nlen));
+      if (!entry && /\.html?$/i.test(name)) entry = { name: name, method: method, csize: csize, lho: lho };
+      p += 46 + nlen + elen + clen;
+    }
+    if (!entry) throw new Error('No game file in zip');
+    const lnlen = dv.getUint16(entry.lho + 26, true);
+    const lelen = dv.getUint16(entry.lho + 28, true);
+    const dataStart = entry.lho + 30 + lnlen + lelen;
+    const slice = buf.slice(dataStart, dataStart + entry.csize);
+    if (entry.method === 0) return new Blob([slice], { type: 'text/html' });
+    if (typeof DecompressionStream !== 'function') throw new Error('This browser cannot unpack the game');
+    const stream = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(stream).blob();
+  }
+  function ecShow(tab, blob) {
+    if (tab.ecUrl) { try { URL.revokeObjectURL(tab.ecUrl); } catch (e) {} }
+    const url = URL.createObjectURL(blob.type === 'text/html' ? blob : new Blob([blob], { type: 'text/html' }));
+    tab.ecUrl = url;
+    tab.gameFrame = true;
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.removeAttribute('sandbox');
+    frame.setAttribute('allow', 'autoplay; fullscreen; gamepad; clipboard-write; encrypted-media; picture-in-picture');
+    frame.setAttribute('allowfullscreen', '');
+    frame.allowFullscreen = true;
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.src = url;
+    tab.title = 'Eaglercraft';
+    tab.loading = false;
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+    setTimeout(() => { try { frame.focus(); } catch (e) {} }, 600);
+    setTimeout(() => { try { frame.focus(); } catch (e) {} }, 1800);
+  }
+  async function openEaglercraft(tab, g) {
+    const seq = ++tab.loadSeq;
+    tab.gameFrame = false;
+    tab.loading = false;
+    tab.rawHtml = null;
+    tab.pageUrl = (g && g.url) || 'https://eaglercraft.com/play';
+    tab.history = [tab.pageUrl];
+    tab.index = 0;
+    tab.title = 'Eaglercraft';
+    ensureSandboxFrame(tab);
+    tab.frame.removeAttribute('src');
+    tab.frame.srcdoc = ecLoadingDoc(0, 'Starting Eaglercraft\u2026');
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+    const existing = await ecIdbGet();
+    if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+    if (existing && existing.size > 100000) {
+      ecShow(tab, existing);
+      return;
+    }
+    const zips = [
+      'https://cdn.eaglercraft.net/objects/dl/1.8.8-wasm/1.8.8-wasm-4f737b4a.zip',
+      'https://cdn.eaglercraft.net/objects/dl/1.8.8/1.8.8-b22437bf.zip',
+      'https://cdn.eaglercraft.net/objects/dl/1.5.2/Eaglercraft_1.5.2-sp2.01_Offline.zip'
+    ];
+    const candidates = (u) => {
+      const list = [];
+      try {
+        healthyServers().slice(0, 2).forEach((s) => list.push(s + '/fetch?' + gameQuery(u)));
+      } catch (e) {}
+      list.push(u);
+      return list;
+    };
+    let blob = null;
+    for (const z of zips) {
+      if (blob) break;
+      const urls = candidates(z);
+      for (const u of urls) {
+        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+        try {
+          const buf = await ecFetchZip(u, (p) => {
+            if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+            tab.frame.srcdoc = ecLoadingDoc(Math.min(92, Math.round(p * 92)), p >= 1 ? 'Unpacking Eaglercraft\u2026' : 'Downloading Eaglercraft\u2026 ' + Math.round(p * 100) + '%');
+          });
+          if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+          tab.frame.srcdoc = ecLoadingDoc(96, 'Unpacking Eaglercraft\u2026');
+          const html = await ecUnzipHtml(buf);
+          blob = new Blob([html], { type: 'text/html' });
+          break;
+        } catch (err) {}
+      }
+    }
+    if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+    if (!blob) {
+      ensureSandboxFrame(tab);
+      tab.frame.srcdoc = ecLoadingDoc(0, 'Eaglercraft could not download. Check the internet and tap Try again.', true);
+      return;
+    }
+    ecIdbPut(blob);
+    ecShow(tab, blob);
+  }
   function openXiesGame(g) {
     if (!g) return;
     if (g.kind === 'ps5') {
@@ -8092,6 +8278,10 @@ viewEl.appendChild(body);}
     tab.history = [g.url];
     tab.index = 0;
     const tries = gameLoadList(g);
+    if (g.kind === 'eaglercraft') {
+      openEaglercraft(tab, g);
+      return;
+    }
     let idx = 0;
     const loadNext = () => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
@@ -8161,6 +8351,7 @@ viewEl.appendChild(body);}
       if (typeof cw.__arcadeKey === 'function') { cw.__arcadeKey(code, down); return true; }
     } catch (err) {}
     try {
+      const target = (cw.document && cw.document.body) ? cw.document : cw;
       const ev = new cw.KeyboardEvent(down ? 'keydown' : 'keyup', {
         code: code,
         key: e.key || code,
@@ -8168,7 +8359,7 @@ viewEl.appendChild(body);}
         cancelable: true,
         repeat: !!e.repeat
       });
-      cw.dispatchEvent(ev);
+      target.dispatchEvent(ev);
       return true;
     } catch (err) {}
     try {
