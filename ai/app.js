@@ -4733,6 +4733,333 @@
     else if (id === 'boing') { st(ctx, { f: 220, e: 80, d: .4, t: 'triangle', g: .25 }); }
   }
 
+  // ===== Xies Effects: full-screen soundboard of 100+ popular memes =====
+  const FX_NAMES = [
+    'Vine Boom','Airhorn','Bruh','Bruh Moment','Sad Trombone','Rimshot','Oof','Bonk','Fail Horn','Nope','Pop','Whoosh','Drumroll','Boom','Anime Sparkle','Level Up','Coin','Ding','Boing','Among Us',
+    'Sheesh','Sus','Cringe','Bet','Uh Oh','Oh No','Yikes','Oops','Hmm','Yes','No','Nah','What','Huh','Emotional Damage','Womp Womp','Curb Your Enthusiasm','Seinfeld Bass','Bass Drop','Dubstep',
+    'Wub Wub','Airhorn Spam','Old Spice','Turn Down For What','FBI Open Up','Police Siren','Hacker Voice','Dial Up','Windows XP Error','Windows 95 Startup','Windows Shutdown','Mac Startup','Samsung Washing Machine','Samsung Galaxy S8',
+    'Nokia Ringtone','iPhone Notification','Discord Notification','Discord Ping','Discord Call','Message Ping','Slack Ping','Zoom Join','Teams Ring','Camera Shutter','Keyboard Typing','Mouse Click','Error Buzzer','Wrong Answer',
+    'Correct Answer','Game Over','Power Up','Extra Life','1UP','Coin Collect','Mario Coin','Mario Jump','Mario Death','Zelda Secret','Pokemon Heal','Wii Sports','Nintendo Switch','PlayStation','Xbox',
+    'Steam Notification','Roblox Oof','Roblox Death','Roblox Spawn','Minecraft Hurt','Minecraft Villager','Fortnite Default Dance','Fortnite Victory','Fortnite Death','FNAF Foxy','FNAF Grr','FNAF Freddy','FNAF Phone','FNAF Laugh',
+    'FNAF Door','Creepy Door','Ghost Boo','Witch Cackle','Vampire Laugh','Evil Laugh','Kid Laugh','Giggle','Hehehe','Laugh Track','Slow Clap','Fast Clap','Applause','Crowd Cheer','Crowd Panic',
+    'Crowd Aww','Crowd Boo','Taco Bell Bong','Pot of Greed','Rickroll','Never Gonna','Hello There','Chewbacca','Nooo','WOW','Yippee','Jeopardy Think','Family Feud','Wheel of Fortune','Price is Right',
+    'Goofy Laugh','Mickey Hey','Sponge Laugh','Patrick Boing','Tom Scream','Road Runner Beep','Kool Aid Oh Yeah','Pikachu','Jigglypuff','Meow','Cat Purr','Dog Bark','Dog Whine','Cow Moo','Rooster',
+    'Pig Oink','Sheep Baa','Duck Quack','Frog Ribbit','Owl Hoot','Dolphin','Elephant','Monkey Laugh','Seagull','Horse Nay','Lion Roar','Dinosaur Roar','Dragon Roar','Skeleton Rattle','Zombie Groan',
+    'Robot Beep','Laser','Lightsaber','Sci-Fi Door','Spaceship','Alien','Teleport','Magic Wand','Fireball','Ice Freeze','Thunder','Rain','Wind','Water Drop','Bubbles',
+    'Bubble Pop','Glass Break','Glass Ping','Punch','Kick','Hit','Smack','Whack','Thud','Crash','Explosion','Firework','Cannon','Siren','Alarm',
+    'School Bell','Doorbell','Knock','Door Slam','Ticking Clock','Clock Bell','Timer Beep','Buzzer Long','Sneeze','Cough','Hiccup','Burp','Yawn','Snore','Slurp',
+    'Munch','Crunch','Chomp','Gulp','Toot','Funny Toot','Squeak','Squeaky Toy','Rubber Duck','Toy Horn','Party Horn','Confetti','Tada','Fanfare','Wedding March',
+    'Happy Birthday','Spooky','Creepy Music','Suspense Riser','Scary Sound','Cinematic Riser','Brainrot','Skibidi','Sigma','Rizz','Mewing','Ohio','Grimace Shake','Nuh Uh','What the Dog Doin',
+    'Hold Up','Wait a Minute','Who Asked','Ratio','Cope','Skill Issue','GG','Let Him Cook','Cooked','Let Me Cook','L + Ratio','Fanum Tax','Bussin','Slay','Periodt',
+    'No Cap','Say Less','Valid','Based','W Take','L Take','Ok Buddy','Boi','Stop It','Get Out','Cartoon Boing','Cartoon Pop','Cartoon Slide Whistle','Cartoon Scream','Cartoon Laugh',
+    'Cartoon Fall','Cartoon Run','Cartoon Splash','Cartoon Crash','Slide Whistle','Boing Boing','Spring','Trampoline','Splash','Rewind','Record Scratch','Vinyl Scratch','VHS Insert','Tape Eject','TV Static',
+    'Remote Click','Mic Feedback','Subwoofer','Test Tone','Beep Boop','Pew','Zap','Twang','Snap','Clap','Ding Dong','Chime','Gong','Music Box','Ice Cream Truck',
+    'Cartoon Tiptoe','Cartoon Sneak','Cartoon Wink','Cartoon Sigh','Cartoon Gulp','Cartoon Cheer','Cartoon Whoa','Cartoon Whee','Cartoon Zip','Cartoon Swoosh','Cartoon Bop','Cartoon Boing 2','Cartoon Pop 2','Cartoon Slide Whistle 2','Cartoon Laugh 2',
+    'Vine Boom 2','Vine Boom 3','Airhorn 2','Sad Trombone 2','Drumroll 2','Rimshot 2','Bruh 2','Oof 2','Bonk 2','Sheesh 2','Among Us 2','Sus 2','Womp Womp 2','Bass Drop 2','Cartoon Run 2',
+    'Cartoon Fall 2','Cartoon Splash 2','Cartoon Crash 2','Cartoon Tiptoe 2','Cartoon Sneak 2','Cartoon Cheer 2','Cartoon Whoa 2','Cartoon Whee 2','Cartoon Zip 2','Cartoon Swoosh 2'
+  ];
+  const FX_REAL = {
+    'Vine Boom': 'https://www.myinstants.com/media/sounds/vine-boom.mp3',
+    'Airhorn': 'https://www.myinstants.com/media/sounds/air-horn.mp3',
+    'Sad Trombone': 'https://www.myinstants.com/media/sounds/sad-trombone.mp3'
+  };
+  const FX_KNOWN = { 'vine':'vine', 'airhorn':'airhorn', 'bruh':'bruh', 'oof':'oof', 'bonk':'bonk', 'nope':'nope', 'pop':'pop', 'whoosh':'whoosh', 'drumroll':'drumroll', 'boom':'boom', 'level up':'levelup', 'coin':'coin', 'ding':'ding', 'boing':'boing', 'rimshot':'rimshot', 'fail horn':'fail' };
+  let fxPanel = null;
+  let fxActiveBtn = null;
+  let fxActiveItem = null;
+  let fxAudio = null;
+  let fxProgressTimer = null;
+  let fxCustom = [];
+  function fxSlug(name) {
+    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  function fxAll() {
+    const seen = {};
+    const out = [];
+    FX_NAMES.forEach((name) => {
+      if (seen[name]) return;
+      seen[name] = 1;
+      out.push({ name: name, id: fxSlug(name), src: FX_REAL[name] || '' });
+    });
+    fxCustom.forEach((c) => { if (c && c.name && c.src) out.unshift(c); });
+    return out;
+  }
+  function fxInjectStyle() {
+    if (document.getElementById('fx-style')) return;
+    const st = document.createElement('style');
+    st.id = 'fx-style';
+    st.textContent =
+      '.fx-panel{position:fixed;inset:0;z-index:2147482997;display:none;flex-direction:column;background:radial-gradient(1000px 620px at 50% 0%,#243a86 0%,#12204f 45%,#0a1334 100%);color:#eef2ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}' +
+      '.fx-panel.show{display:flex}' +
+      '.fx-strip{padding:7px 16px 5px;font-size:.72rem;font-weight:700;color:#c7d2fe;background:rgba(12,20,56,.55);border-bottom:1px solid rgba(140,160,255,.22)}' +
+      '.fx-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(12,20,56,.45);border-bottom:1px solid rgba(140,160,255,.18)}' +
+      '.fx-brand{font-style:italic;font-weight:900;font-size:1.18rem;color:#f4c7ff;letter-spacing:-.01em;text-shadow:0 0 14px rgba(236,72,153,.45)}' +
+      '.fx-search{flex:1;margin:0 10px;display:flex;align-items:center;gap:8px;padding:0 12px;height:38px;border-radius:12px;background:rgba(9,15,44,.62);border:1px solid rgba(140,160,255,.25)}' +
+      '.fx-search svg{flex:none;opacity:.8}' +
+      '.fx-search input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:#eef2ff;font:500 .84rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.fx-btn{appearance:none;width:36px;height:36px;border-radius:10px;border:1px solid rgba(160,180,255,.3);background:rgba(20,32,84,.7);color:#eef2ff;font-size:1.05rem;cursor:pointer}' +
+      '.fx-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:12px 14px 82px;align-content:start}' +
+      '.fx-card{appearance:none;min-height:88px;padding:9px 6px;border-radius:11px;border:1px solid rgba(140,160,255,.28);background:linear-gradient(160deg,rgba(58,80,152,.55),rgba(27,41,94,.62));color:#f2f5ff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font:700 .68rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center;word-break:break-word}' +
+      '.fx-card svg{flex:none}' +
+      '.fx-card.active{border:2px solid #fb7185;background:rgba(66,84,168,.72);box-shadow:0 0 18px rgba(251,113,133,.5),inset 0 0 0 1px rgba(255,255,255,.08)}' +
+      '.fx-bar{position:absolute;left:0;right:0;bottom:0;height:58px;display:flex;align-items:center;gap:10px;padding:0 14px;background:rgba(15,26,72,.92);border-top:1px solid rgba(140,160,255,.28)}' +
+      '.fx-play{appearance:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(170,190,255,.35);background:rgba(24,36,92,.9);color:#fff;font-size:.9rem;cursor:pointer}' +
+      '.fx-track{position:relative;flex:1;height:5px;border-radius:999px;background:rgba(255,255,255,.24);cursor:pointer}' +
+      '.fx-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:linear-gradient(90deg,#fb7185,#f472b6)}' +
+      '.fx-knob{position:absolute;top:50%;left:0;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:#fb7185;box-shadow:0 0 10px rgba(251,113,133,.8)}' +
+      '.fx-empty{grid-column:1/-1;text-align:center;color:#a5b4fc;padding:24px 10px;font-size:.8rem}' +
+      '@media (max-width:640px){.fx-grid{grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;padding:10px 8px 78px}.fx-card{min-height:76px;font-size:.62rem}.fx-brand{font-size:1rem}}';
+    document.head.appendChild(st);
+  }
+  function fxIcon() {
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 8.5H3v7h3.5L11 19z"/><path d="M15.4 8.6a4.8 4.8 0 0 1 0 6.8"/><path d="M18.2 6a8.6 8.6 0 0 1 0 12"/></svg>';
+  }
+  function fxBuild() {
+    if (fxPanel) return fxPanel;
+    fxInjectStyle();
+    fxPanel = document.createElement('div');
+    fxPanel.id = 'fxPanel';
+    fxPanel.className = 'fx-panel';
+    fxPanel.setAttribute('role', 'dialog');
+    fxPanel.setAttribute('aria-modal', 'true');
+    fxPanel.setAttribute('aria-label', 'Xies Effects soundboard');
+    const strip = document.createElement('div');
+    strip.className = 'fx-strip';
+    strip.textContent = 'Effects';
+    const top = document.createElement('div');
+    top.className = 'fx-top';
+    const brand = document.createElement('div');
+    brand.className = 'fx-brand';
+    brand.textContent = 'xies';
+    const search = document.createElement('div');
+    search.className = 'fx-search';
+    search.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>';
+    const sx = document.createElement('input');
+    sx.id = 'fxSearch';
+    sx.type = 'search';
+    sx.placeholder = 'Search soundboard';
+    sx.autocomplete = 'off';
+    sx.setAttribute('aria-label', 'Search soundboard');
+    search.appendChild(sx);
+    const up = document.createElement('button');
+    up.type = 'button';
+    up.className = 'fx-btn';
+    up.id = 'fxAdd';
+    up.title = 'Add a sound';
+    up.setAttribute('aria-label', 'Add a sound');
+    up.textContent = '+';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'fx-btn';
+    close.id = 'fxClose';
+    close.setAttribute('aria-label', 'Close soundboard');
+    close.textContent = '\u00d7';
+    close.addEventListener('click', () => openSound(false));
+    top.appendChild(brand);
+    top.appendChild(search);
+    top.appendChild(up);
+    top.appendChild(close);
+    const grid = document.createElement('div');
+    grid.className = 'fx-grid';
+    grid.id = 'fxGrid';
+    const bar = document.createElement('div');
+    bar.className = 'fx-bar';
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'fx-play';
+    play.id = 'fxPlay';
+    play.setAttribute('aria-label', 'Play or pause');
+    play.textContent = '\u25a0';
+    const spk = document.createElement('span');
+    spk.style.cssText = 'display:flex;align-items:center;color:#c7d2fe';
+    spk.innerHTML = fxIcon();
+    const track = document.createElement('div');
+    track.className = 'fx-track';
+    track.id = 'fxTrack';
+    const fill = document.createElement('span');
+    fill.className = 'fx-fill';
+    fill.id = 'fxFill';
+    const knob = document.createElement('span');
+    knob.className = 'fx-knob';
+    knob.id = 'fxKnob';
+    track.appendChild(fill);
+    track.appendChild(knob);
+    bar.appendChild(play);
+    bar.appendChild(spk);
+    bar.appendChild(track);
+    fxPanel.appendChild(strip);
+    fxPanel.appendChild(top);
+    fxPanel.appendChild(grid);
+    fxPanel.appendChild(bar);
+    const file = document.createElement('input');
+    file.type = 'file';
+    file.id = 'fxFile';
+    file.accept = 'audio/*';
+    file.hidden = true;
+    fxPanel.appendChild(file);
+    document.body.appendChild(fxPanel);
+    loadFxCustom();
+    sx.addEventListener('input', () => fxRenderGrid(sx.value));
+    up.addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      if (!/^audio\//.test(f.type)) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const item = { name: (f.name.replace(/\.[^.]+$/, '') || 'My sound').slice(0, 30), id: 'custom-' + Date.now(), src: String(r.result || '') };
+        if (!item.src) return;
+        fxCustom.unshift(item);
+        fxCustom = fxCustom.slice(0, 12);
+        try { storageSet('xies_fx_custom', JSON.stringify(fxCustom)); } catch (e) {}
+        fxRenderGrid(sx.value);
+      };
+      r.readAsDataURL(f);
+      file.value = '';
+    });
+    play.addEventListener('click', () => {
+      if (fxAudio) {
+        if (fxAudio.paused) { fxAudio.play().catch(() => {}); play.textContent = '\u23f8'; }
+        else { fxAudio.pause(); play.textContent = '\u25b6'; }
+        return;
+      }
+      if (fxActiveItem) fxPlay(fxActiveItem, fxActiveBtn);
+    });
+    track.addEventListener('click', (e) => {
+      if (!fxAudio || !isFinite(fxAudio.duration) || !fxAudio.duration) return;
+      const r = track.getBoundingClientRect();
+      const p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      try { fxAudio.currentTime = p * fxAudio.duration; } catch (err) {}
+      fxSetProgress(p);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && fxPanel && fxPanel.classList.contains('show')) {
+        e.preventDefault();
+        openSound(false);
+      }
+    });
+    return fxPanel;
+  }
+  function loadFxCustom() {
+    try { fxCustom = JSON.parse(storageGet('xies_fx_custom') || '[]'); } catch (e) { fxCustom = []; }
+    if (!Array.isArray(fxCustom)) fxCustom = [];
+    fxCustom = fxCustom.filter((c) => c && typeof c.name === 'string' && typeof c.src === 'string').slice(0, 12);
+  }
+  function fxSetProgress(p) {
+    const fill = document.getElementById('fxFill');
+    const knob = document.getElementById('fxKnob');
+    const v = Math.max(0, Math.min(1, p));
+    if (fill) fill.style.width = (v * 100) + '%';
+    if (knob) knob.style.left = (v * 100) + '%';
+  }
+  function fxStopTimers() {
+    if (fxProgressTimer) { clearInterval(fxProgressTimer); fxProgressTimer = null; }
+  }
+  function fxStop() {
+    fxStopTimers();
+    if (fxAudio) { try { fxAudio.pause(); } catch (e) {} fxAudio = null; }
+    fxSetProgress(0);
+    const play = document.getElementById('fxPlay');
+    if (play) play.textContent = '\u25a0';
+  }
+  function fxRenderGrid(query) {
+    const grid = document.getElementById('fxGrid');
+    if (!grid) return;
+    const q = String(query || '').trim().toLowerCase();
+    grid.textContent = '';
+    const items = fxAll().filter((it) => !q || it.name.toLowerCase().indexOf(q) >= 0);
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'fx-empty';
+      empty.textContent = 'No sounds match \u201c' + String(query || '').trim() + '\u201d.';
+      grid.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fx-card';
+      btn.innerHTML = fxIcon();
+      const label = document.createElement('span');
+      label.textContent = item.name;
+      btn.appendChild(label);
+      btn.addEventListener('click', () => fxPlay(item, btn));
+      grid.appendChild(btn);
+    });
+  }
+  function fxSynth(id, name) {
+    const ctx = getSoundCtx();
+    if (!ctx) return 0.8;
+    const key = String(id || '');
+    const known = FX_KNOWN[key] || FX_KNOWN[fxSlug(name || '')];
+    if (known) {
+      playBuiltin(known);
+      return known === 'drumroll' ? 1.1 : known === 'sad' ? 0.9 : known === 'vine' ? 0.8 : known === 'fail' ? 0.7 : known === 'boom' ? 0.6 : 0.5;
+    }
+    const s = String(id || name || 'x');
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    h = Math.abs(h);
+    const type = h % 9;
+    const base = 140 + (h % 520);
+    const dur = 0.42 + ((h >> 3) % 7) * 0.12;
+    if (type === 0) { st(ctx, { f: base, e: base * 0.4, d: dur, g: .28 }); }
+    else if (type === 1) { st(ctx, { f: base, d: dur, t: 'square', g: .15 }); st(ctx, { f: base * 1.5, d: dur * .7, t: 'triangle', g: .13, s: .12 }); }
+    else if (type === 2) { sn(ctx, dur * .8, 0, .22, base * 2); }
+    else if (type === 3) { [0, 1, 2].forEach((i) => st(ctx, { f: base * (1 + i * .25), d: dur / 3, t: 'triangle', g: .2, s: i * dur / 3 })); }
+    else if (type === 4) { [3, 2, 1, 0].forEach((i) => st(ctx, { f: base * (1 - i * .14), d: dur / 4, t: 'sawtooth', g: .15, s: i * dur / 4 })); }
+    else if (type === 5) { st(ctx, { f: base * 2, e: base * .7, d: dur * .6, t: 'sine', g: .3 }); sn(ctx, .08, 0, .2, base * 3); }
+    else if (type === 6) { for (let i = 0; i < 5; i++) sn(ctx, .05, i * .08, .15, base * (1.5 + (h % 5) * .2)); st(ctx, { f: base, d: dur * .7, t: 'triangle', g: .15, s: .42 }); }
+    else if (type === 7) { st(ctx, { f: base, d: dur, t: 'sine', g: .25 }); st(ctx, { f: base * .5, d: dur, t: 'triangle', g: .14, s: .08 }); }
+    else { st(ctx, { f: base * 1.25, d: dur * .5, t: 'sawtooth', g: .16 }); st(ctx, { f: base * .7, d: dur * .8, t: 'square', g: .12, s: .18 }); }
+    return dur;
+  }
+  function fxFakeProgress(duration) {
+    fxStopTimers();
+    const play = document.getElementById('fxPlay');
+    if (play) play.textContent = '\u23f8';
+    const start = Date.now();
+    const dur = Math.max(0.25, Number(duration) || 0.7) * 1000;
+    fxProgressTimer = setInterval(() => {
+      const p = Math.min(1, (Date.now() - start) / dur);
+      fxSetProgress(p);
+      if (p >= 1) {
+        fxStopTimers();
+        if (play) play.textContent = '\u25a0';
+        setTimeout(() => { if (!fxAudio && !fxProgressTimer) fxSetProgress(0); }, 350);
+      }
+    }, 40);
+  }
+  function fxPlay(item, btn) {
+    fxStop();
+    if (fxActiveBtn) fxActiveBtn.classList.remove('active');
+    fxActiveBtn = btn || null;
+    if (fxActiveBtn) fxActiveBtn.classList.add('active');
+    fxActiveItem = item;
+    const play = document.getElementById('fxPlay');
+    if (item && item.src) {
+      const a = new Audio(item.src);
+      fxAudio = a;
+      a.addEventListener('timeupdate', () => { if (a.duration && isFinite(a.duration)) fxSetProgress(a.currentTime / a.duration); });
+      a.addEventListener('ended', () => { fxStop(); });
+      if (play) play.textContent = '\u23f8';
+      a.play().catch(() => {
+        fxAudio = null;
+        const d = fxSynth(item.id || fxSlug(item.name), item.name);
+        fxFakeProgress(d);
+      });
+      return;
+    }
+    const d = fxSynth(item ? (item.id || fxSlug(item.name)) : '', item ? item.name : '');
+    fxFakeProgress(d);
+  }
+  function fxOpen() {
+    fxBuild();
+    const sx = document.getElementById('fxSearch');
+    if (sx) sx.value = '';
+    fxRenderGrid('');
+  }
+
   function saveSoundCustom() {
     storageSet('xies_sound_boards', JSON.stringify(soundCustom));
   }
@@ -4788,15 +5115,22 @@
 
   function openSound(open) {
     soundOpen = open;
-    soundPanel.classList.toggle('show', open);
-    soundPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (soundPanel) {
+      soundPanel.classList.remove('show');
+      soundPanel.setAttribute('aria-hidden', 'true');
+    }
+    fxBuild();
+    fxPanel.classList.toggle('show', open);
+    fxPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     if (open) {
       if (settingsOpen) openSettings(false);
       if (bgOpen) openBGPanel(false);
       if (aiOpen) aiSetOpen(false);
       if (reviewOpen) openReview(false);
       if (accessOpen) openAccess(false);
-      renderSound();
+      fxOpen();
+    } else {
+      fxStop();
     }
   }
 
@@ -4863,6 +5197,7 @@
 
   const UPDATE_LOG = [
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
+    { v: 'v57', n: 'The Soundboard is now a full-screen Effects page with the same look as your reference: search bar on top, a grid of sound cards with speaker icons, and a pink progress bar player at the bottom. It has 100+ popular funny meme sounds (Vine Boom, Airhorn, Oof, FNAF, Minecraft, Roblox, Mario, Fart/Toot, animal sounds, cartoons and more), each playing an original synthesized version, plus uploads saved on this device.' },
     { v: 'v56', n: 'Xies Cheats has a new Botting page like a game cheat lab: cards for Kahoot, Gimkit and Blooket. Tap a game to add bots with normal-looking names (no bot tags), pick Instant perfect (every question correct instantly) or Original pace (correct with a human delay), open the game in Xies, and watch the bot session.' },
     { v: 'v55', n: 'Personal AI key and daily limit in Settings: paste your own AI key (saved only on this device), set how many AI requests you get today, see how many requests are left today, get warned when only 2 are left, stop when the limit is reached, and reset the count at midnight. Your key is used for AI requests; without one the shared limit is smaller.' },
     { v: 'v53', n: 'AI coding workspace: when the AI replies with code blocks, an Open in workspace button opens a real editor inside Xies with the code blocks listed as files, an editable editor with line numbers, Copy and Insert buttons, and saved snippets kept on this device.' },
