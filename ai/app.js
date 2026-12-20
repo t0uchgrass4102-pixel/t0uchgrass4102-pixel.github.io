@@ -2907,7 +2907,15 @@
       '.ws-saved-row button{appearance:none;border:1px solid #2a3650;border-radius:8px;background:#121826;color:#dbe3f2;font:600 .72rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:6px 8px;cursor:pointer}' +
       '.ws-saved-row .ws-saved-open{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.ws-note{font-size:.7rem;color:#8b99b0;padding:4px 0}' +
-      '.ws-open-btn{display:block;margin-top:8px;appearance:none;border:1px solid #2563eb;border-radius:10px;padding:8px 12px;background:#1d4ed8;color:#fff;font:700 .78rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}';
+      '.ws-open-btn{display:block;margin-top:8px;appearance:none;border:1px solid #2563eb;border-radius:10px;padding:8px 12px;background:#1d4ed8;color:#fff;font:700 .78rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '.ws-preview-wrap{display:none;flex-direction:column;margin:0 12px 8px;border:1px solid #1c2536;border-radius:12px;background:#0b101a;overflow:hidden;max-height:44vh;min-height:150px}' +
+      '.ws-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-bottom:1px solid #1c2536;font-size:.72rem;color:#cbd5e1}' +
+      '.ws-preview-head button{appearance:none;border:1px solid #2a3650;border-radius:8px;background:#121826;color:#dbe3f2;font:600 .68rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:4px 8px;cursor:pointer}' +
+      '.ws-preview-frame{flex:1;width:100%;min-height:160px;border:0;background:#fff}' +
+      '.ws-preview-note{padding:12px;font-size:.8rem;line-height:1.45;color:#cbd5e1;background:#0b101a}' +
+      '.ws-console{max-height:120px;overflow:auto;border-top:1px solid #1c2536;padding:6px 8px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#070b12;color:#cbd5e1}' +
+      '.ws-console-line{padding:1px 0;word-break:break-word;white-space:pre-wrap}' +
+      '.ws-console-line.error{color:#fca5a5}.ws-console-line.warn{color:#fcd34d}.ws-console-line.note{color:#94a3b8}';
     document.head.appendChild(st);
   }
   function wsBuild() {
@@ -2951,13 +2959,52 @@
       if (primary) b.className = 'primary';
       return b;
     };
+    const runBtn = mkTool('wsRun', 'Run', true);
+    const previewBtn = mkTool('wsPreview', 'Preview');
     const copyBtn = mkTool('wsCopy', 'Copy');
     const insertBtn = mkTool('wsInsert', 'Insert');
-    const saveBtn = mkTool('wsSave', 'Save snippet', true);
+    const saveBtn = mkTool('wsSave', 'Save snippet');
+    tools.appendChild(runBtn);
+    tools.appendChild(previewBtn);
     tools.appendChild(copyBtn);
     tools.appendChild(insertBtn);
     tools.appendChild(saveBtn);
     wsPanel.appendChild(tools);
+    const prevWrap = document.createElement('div');
+    prevWrap.className = 'ws-preview-wrap';
+    prevWrap.id = 'wsPreviewWrap';
+    const prevHead = document.createElement('div');
+    prevHead.className = 'ws-preview-head';
+    const prevLabel = document.createElement('span');
+    prevLabel.id = 'wsPreviewLabel';
+    prevLabel.textContent = 'Preview';
+    const prevClear = document.createElement('button');
+    prevClear.type = 'button';
+    prevClear.textContent = 'Clear console';
+    prevClear.addEventListener('click', () => {
+      const c = document.getElementById('wsConsole');
+      if (c) c.textContent = '';
+      wsConsoleLine('Console cleared. Tap Run to try the code again.', 'note');
+    });
+    prevHead.appendChild(prevLabel);
+    prevHead.appendChild(prevClear);
+    const prevFrame = document.createElement('iframe');
+    prevFrame.id = 'wsPreviewFrame';
+    prevFrame.className = 'ws-preview-frame';
+    prevFrame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
+    prevFrame.setAttribute('title', 'Code preview');
+    const prevNote = document.createElement('div');
+    prevNote.id = 'wsPreviewNote';
+    prevNote.className = 'ws-preview-note';
+    prevNote.style.display = 'none';
+    const wsConsoleEl = document.createElement('div');
+    wsConsoleEl.id = 'wsConsole';
+    wsConsoleEl.className = 'ws-console';
+    prevWrap.appendChild(prevHead);
+    prevWrap.appendChild(prevFrame);
+    prevWrap.appendChild(prevNote);
+    prevWrap.appendChild(wsConsoleEl);
+    wsPanel.appendChild(prevWrap);
     const editor = document.createElement('div');
     editor.className = 'ws-editor';
     const lines = document.createElement('pre');
@@ -3001,9 +3048,18 @@
         code.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
+    runBtn.addEventListener('click', () => wsRunCode());
+    previewBtn.addEventListener('click', () => wsRunCode());
     copyBtn.addEventListener('click', () => wsCopy());
     insertBtn.addEventListener('click', () => wsInsert());
     saveBtn.addEventListener('click', () => wsSaveSnippet());
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || typeof d !== 'object' || d.source !== 'xies-ws') return;
+      const fr = document.getElementById('wsPreviewFrame');
+      if (!fr || e.source !== fr.contentWindow) return;
+      wsConsoleLine(String(d.text || ''), d.type === 'error' ? 'error' : d.type === 'warn' ? 'warn' : 'log');
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && wsPanel && wsPanel.classList.contains('show')) {
         e.preventDefault();
@@ -3021,6 +3077,92 @@
     for (let i = 1; i <= count; i++) out += (i === 1 ? '' : '\n') + i;
     lines.textContent = out;
     lines.scrollTop = code.scrollTop;
+  }
+  function wsFileKind(f) {
+    const n = String(f.name || '').toLowerCase();
+    const l = String(f.lang || '').toLowerCase();
+    if (n.endsWith('.html') || n.endsWith('.htm') || l === 'html' || l === 'htm') return 'html';
+    if (n.endsWith('.css') || l === 'css') return 'css';
+    if (n.endsWith('.js') || n.endsWith('.mjs') || l === 'js' || l === 'javascript') return 'js';
+    return 'other';
+  }
+  function wsEscScript(code) { return String(code || '').replace(/<\/script/gi, '<\\/script'); }
+  function wsEscStyle(code) { return String(code || '').replace(/<\/style/gi, '<\\/style'); }
+  function wsRegEsc(s) { return String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function wsConsoleLine(text, kind) {
+    const el = document.getElementById('wsConsole');
+    if (!el) return;
+    const row = document.createElement('div');
+    row.className = 'ws-console-line ' + (kind || 'log');
+    row.textContent = kind === 'error' ? 'Error: ' + text : kind === 'warn' ? 'Warn: ' + text : String(text);
+    el.appendChild(row);
+    el.scrollTop = el.scrollHeight;
+  }
+  function wsConsoleBridge() {
+    return '(function(){' +
+      'function fmt(a){try{if(typeof a==="object"&&a!==null)return JSON.stringify(a);return String(a)}catch(e){return String(a)}}' +
+      'function send(t,args){try{var s=[];for(var i=0;i<args.length;i++)s.push(fmt(args[i]));parent.postMessage({source:"xies-ws",type:t,text:s.join(" ")},"*")}catch(e){}}' +
+      'try{var c=window.console||(window.console={});["log","info","warn","error"].forEach(function(k){var o=c[k];c[k]=function(){send(k==="error"?"error":k==="warn"?"warn":"log",arguments);try{if(o)o.apply(c,arguments)}catch(e){}}})}catch(e){}' +
+      'window.addEventListener("error",function(e){send("error",[String(e.message||"Script error")+(e.lineno?" (line "+e.lineno+")":"")])});' +
+      'window.addEventListener("unhandledrejection",function(e){var r=e&&e.reason;send("error",["Uncaught (in promise) "+String(r&&r.message?r.message:r)])});' +
+      '})();';
+  }
+  function wsRunCode() {
+    if (!wsState || !wsState.files.length) return;
+    const wrap = document.getElementById('wsPreviewWrap');
+    if (!wrap) return;
+    wrap.style.display = 'flex';
+    const frame = document.getElementById('wsPreviewFrame');
+    const note = document.getElementById('wsPreviewNote');
+    const consoleEl = document.getElementById('wsConsole');
+    const label = document.getElementById('wsPreviewLabel');
+    if (consoleEl) consoleEl.textContent = '';
+    const files = wsState.files;
+    const htmlFiles = files.filter((f) => wsFileKind(f) === 'html');
+    const cssFiles = files.filter((f) => wsFileKind(f) === 'css');
+    const jsFiles = files.filter((f) => wsFileKind(f) === 'js');
+    if (!htmlFiles.length && !cssFiles.length && !jsFiles.length) {
+      const first = files[0];
+      const lang = first.lang || (first.name.indexOf('.') >= 0 ? first.name.split('.').pop() : 'this language');
+      if (frame) frame.style.display = 'none';
+      if (note) {
+        note.style.display = 'block';
+        note.textContent = 'Preview only runs HTML, CSS and JavaScript inside Xies. ' + first.name + ' is ' + lang + ' \u2014 edit the code above, then use Copy or Insert. Other languages show this clear note instead of running.';
+      }
+      if (label) label.textContent = 'Preview \u00b7 ' + first.name + ' (' + lang + ')';
+      wsConsoleLine('Not run: ' + first.name + ' is ' + lang + '. Preview runs HTML, CSS and JavaScript.', 'note');
+      return;
+    }
+    if (note) note.style.display = 'none';
+    if (frame) frame.style.display = 'block';
+    let doc = htmlFiles.length ? String(htmlFiles[0].code || '') : '';
+    if (!doc) {
+      doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Preview</title></head><body></body></html>';
+    }
+    cssFiles.forEach((f) => {
+      const inline = '<style>' + wsEscStyle(f.code) + '</style>';
+      const re = new RegExp('<link\\b[^>]*href=["\']' + wsRegEsc(f.name) + '["\'][^>]*>', 'i');
+      if (re.test(doc)) doc = doc.replace(re, inline);
+      else if (/<\/head>/i.test(doc)) doc = doc.replace(/<\/head>/i, inline + '</head>');
+      else doc = inline + doc;
+    });
+    jsFiles.forEach((f) => {
+      const inline = '<script>' + wsEscScript(f.code) + '<\/script>';
+      const re = new RegExp('<script\\b[^>]*src=["\']' + wsRegEsc(f.name) + '["\'][^>]*>\\s*<\\/script>', 'i');
+      if (re.test(doc)) doc = doc.replace(re, inline);
+      else if (/<\/body>/i.test(doc)) doc = doc.replace(/<\/body>/i, inline + '</body>');
+      else doc = doc + inline;
+    });
+    const bridge = '<script>' + wsConsoleBridge() + '<\/script>';
+    if (/<head\b[^>]*>/i.test(doc)) doc = doc.replace(/<head\b[^>]*>/i, (m) => m + bridge);
+    else doc = bridge + doc;
+    frame.srcdoc = doc;
+    if (label) {
+      const name = htmlFiles[0] ? htmlFiles[0].name : (cssFiles[0] ? cssFiles[0].name : jsFiles[0].name);
+      label.textContent = 'Preview \u00b7 ' + name + ' \u00b7 tap Run again after editing';
+    }
+    const count = htmlFiles.length + cssFiles.length + jsFiles.length;
+    wsConsoleLine('Running ' + count + ' file' + (count === 1 ? '' : 's') + '\u2026', 'note');
   }
   function wsCopy() {
     if (!wsState || !wsState.files[wsState.active]) return;
@@ -3207,7 +3349,7 @@
     wsPanel.classList.remove('show');
     wsPanel.setAttribute('aria-hidden', 'true');
   }
-  try { window.xiesWorkspace = { open: wsOpenFromText, openFiles: wsOpenFromFiles }; } catch (e) {}
+  try { window.xiesWorkspace = { open: wsOpenFromText, openFiles: wsOpenFromFiles, run: wsRunCode }; } catch (e) {}
 
   function updateAiCooldown() {
     const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
@@ -4615,6 +4757,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
     { v: 'v53', n: 'AI coding workspace: when the AI replies with code blocks, an Open in workspace button opens a real editor inside Xies with the code blocks listed as files, an editable editor with line numbers, Copy and Insert buttons, and saved snippets kept on this device.' },
     { v: 'v52', n: 'Every review now fixes itself in 1 second: when a review is saved (or on load for older ones) Xies checks your servers, clears the page cache, reloads a blank or broken page through your server, turns on Chromebook mode when asked, checks for updates, rechecks access, and shows an Auto-fixed in 1s note on the review.' },
     { v: 'v51', n: 'Loading now depends on your Xies Servers, not the free relays: pages, embeds (YouTube, TikTok, Twitch, Kick, movies) and search load through your two servers first and only use relays if both go down, the server switches automatically when one does not answer, links and forms inside pages stay on your server, and dynamic links, images, scripts, history, fetch, XHR, WebSockets and cookies are all rewritten like a full proxy site.' },
