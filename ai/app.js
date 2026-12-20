@@ -5960,7 +5960,13 @@ viewEl.appendChild(body);}
     });
   });
   document.querySelectorAll('#aiFmChips .ai-chip').forEach((chip) => {
-    chip.addEventListener('click', () => aiAsk(chip.getAttribute('data-prompt') || chip.textContent));
+    chip.addEventListener('click', () => {
+      if (chip.id === 'aiImgFm') {
+        aiAskImage(aiInput.value);
+        return;
+      }
+      aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
+    });
   });
 
   // ===== Quiz helper (Blooket, Gimkit and Kahoot) =====
@@ -8433,6 +8439,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v119', n: 'Xies 119 adds the Make image chip to FreeMilk AI too: open FreeMilk AI (the Xies website helper), type what the picture should show and tap Make image. The picture is made through the Xies Servers, checked to be a real image and shown right in the chat, just like in Xies AI. One small limit stays: the free picture service makes one free image every 45 seconds and says so when it is busy.' },
     { v: 'v118', n: 'Xies 118 fixes the small bug where the version next to the ms and servers pill got cut off and only showed a tiny circle: the Xies version badge and the next update countdown now sit beside the pill instead of inside it, so the full text like "Xies v118· next update in 11h 24m" shows on phones and Chromebooks.' },
     { v: 'v117', n: 'Xies 117 fixes YouTube Error 153 on the backup link: on the backup link the video now plays inside a small Xies player page on the main Xies address, so YouTube gets a known Xies referrer and the video plays instead of showing Error 153. Next to the version in the top bar there is now a countdown to the next daily update, like next update in 5h 12m, so you know when the next update lands.' },
     { v: 'v116', n: 'Xies 116 shows the version you are on right in the top bar: next to the ms and the servers pill there is now a small badge that reads like Xies v116, on both the main link and the backup link. Tap the pill to see the full version in its title too.' },
