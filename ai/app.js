@@ -7253,6 +7253,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v95', n: 'Xies AI opens ready to answer right away after maintenance ends: the old AI is on maintenance welcome text is gone even on a device that already had the maintenance message saved.' },
     { v: 'v94', n: 'Xies AI is out of maintenance and available again for everyone, with no key and no daily limit. Open AI from the top bar and ask about homework or this page. The owner can still turn maintenance on or off any time from Developer tools.' },
     { v: 'v93', n: 'YouTube search works again on a Chromebook: the YouTube tile and every YouTube search now open the fast YouTube page inside Xies, with the search bar at the top, real YouTube results for anything you type, and every video playing right inside Xies. Results and thumbnails load through your Xies Servers, so searching never sends you to a blank page or an Unknown endpoint error, and the search bar stays on every results page.' },
     { v: 'v92', n: 'The home screen now scrolls right away with touch, trackpad, mouse wheel and the keyboard, so the new Recently opened row and all the app tiles are always easy to reach.' },
@@ -10350,6 +10351,8 @@
     if (storageGet('xies_ai_maint_ver') !== '94') {
       storageSet('xies_ai_maintenance', '0');
       storageSet('xies_ai_maint_ver', '94');
+      if (typeof aiRender === 'function') aiRender();
+      if (typeof setAiMode === 'function') setAiMode(fmMode);
     }
   } catch (e) {}
   if (setCbMode) setCbMode.addEventListener('click', () => cbSetMode(!cbModeOn()));
