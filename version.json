@@ -1,1 +1,1 @@
-{"version":"2026-12-20.142","notes":"Xies 142 update: pages now race the Xies Servers and free relays together, stop waiting once a page has loaded and retry faster, so pages, YouTube, TikTok and games open instead of staying blank"}
+{"version":"2026-12-20.143","notes":"Xies 143 update: Google's robot check page now opens the clean Xies results page with the search it was checking, using DuckDuckGo and Bing results when Google blocks Xies"}

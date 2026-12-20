@@ -1078,12 +1078,23 @@
     let u;
     try { u = new URL(rawUrl); } catch (e) { return null; }
     const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'google.com' && u.pathname.indexOf('/sorry') === 0) {
+      // Google's robot check page: read the search it was checking and open the clean results page.
+      const cont = u.searchParams.get('continue') || '';
+      let q = '';
+      try { q = new URL(cont).searchParams.get('q') || ''; } catch (e) { q = ''; }
+      if (!q) {
+        const m2 = String(cont).match(/[?&]q=([^&#]+)/);
+        if (m2) { try { q = decodeURIComponent(m2[1].replace(/\+/g, ' ')); } catch (e) { q = m2[1]; } }
+      }
+      if (q) return { name: 'Google', query: q };
+    }
     let name = '';
     if (host === 'bing.com' && u.pathname.indexOf('/search') === 0) name = 'Bing';
     else if (host === 'duckduckgo.com' && (u.pathname === '/html' || u.pathname === '/html/')) name = 'DuckDuckGo';
     else if (host === 'lite.duckduckgo.com' && u.pathname.indexOf('/lite') === 0) name = 'DuckDuckGo';
-    else if (host === 'google.com' && u.pathname === '/search') name = 'Google';
-    else if (host === 'search.brave.com' && u.pathname === '/search') name = 'Brave';
+    else if (host === 'google.com' && u.pathname.indexOf('/search') === 0) name = 'Google';
+    else if (host === 'search.brave.com' && u.pathname.indexOf('/search') === 0) name = 'Brave';
     else return null;
     const query = u.searchParams.get('q') || u.searchParams.get('query') || '';
     if (!query) return null;
@@ -8797,6 +8808,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v143', n: 'Xies 143 fixes the Google robot check page for good: if you land on Google\'s "unusual traffic" /sorry page, Xies reads the search it was checking and opens the clean Xies results page (with DuckDuckGo and Bing results when Google blocks the Xies Servers), and a Google search link with extra bits or a trailing slash still opens the results page.' },
     { v: 'v142', n: 'Xies 142 makes pages load again, faster and with a backup: every page now races the Xies Servers and the free relays together so it loads from whichever answers first, a page that has already loaded from a Xies Server no longer waits and retries needlessly, and the wait per server is shorter, so pages, YouTube, TikTok and games open instead of staying blank.' },
     { v: 'v141', n: 'Xies 141 makes search work even when the engine itself is blocked: if Google (or Bing or DuckDuckGo) cannot be fetched at all, Xies now still asks the other search engines and shows their results in the clean Xies results page instead of an error.' },
     { v: 'v140', n: 'Xies 140 makes the Google search fix work with the Xies Servers on: search pages now always open the clean Xies results page (Google, Bing, DuckDuckGo or Brave), so Google results are read and shown there, and when Google sends its unusual traffic robot check Xies shows DuckDuckGo and Bing results instead of the broken reCAPTCHA page.' },
