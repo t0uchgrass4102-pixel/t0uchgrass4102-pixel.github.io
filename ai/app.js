@@ -5651,6 +5651,34 @@
     });
     return p;
   }
+  function musicViaServer(q) {
+    const srv = serverUsable();
+    if (!srv) return Promise.reject(new Error('no server'));
+    const dz = 'https://api.deezer.com/search?q=' + encodeURIComponent(q) + '&limit=30';
+    const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(q);
+    const get = (u) => fetch(srv + '/fetch?url=' + encodeURIComponent(u), { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error('bad');
+      return r.json();
+    });
+    return get(dz).then((data) => {
+      const rows = data && data.data ? data.data : [];
+      const songs = rows.filter((r) => r && r.preview && r.title).map((r) => ({
+        id: 'dz' + r.id, title: r.title, artist: r.artist && r.artist.name ? r.artist.name : 'Unknown artist',
+        album: r.album && r.album.title ? r.album.title : '', art: r.album && r.album.cover_small ? r.album.cover_small : '',
+        ms: (r.duration || 0) * 1000, src: r.preview
+      }));
+      if (songs.length) return songs;
+      throw new Error('empty');
+    }).catch(() => get(it).then((data) => {
+      const rows = data && data.results ? data.results : [];
+      const songs = rows.filter((r) => r && r.previewUrl && r.trackName).map((r) => ({
+        id: 'it' + (r.trackId || r.previewUrl), title: r.trackName, artist: r.artistName || 'Unknown artist',
+        album: r.collectionName || '', art: r.artworkUrl100 || r.artworkUrl60 || '', ms: r.trackTimeMillis || 0, src: r.previewUrl
+      }));
+      if (!songs.length) throw new Error('empty');
+      return songs;
+    }));
+  }
   function musicLoad(term) {
     const q = String(term || '').trim();
     if (!q) return;
@@ -5684,7 +5712,7 @@
         else tryNext(list);
       }).catch(() => tryNext(list));
     };
-    tryNext([() => musicDeezer(q), () => musicItunes(q), () => musicProxy(q)]);
+    tryNext([() => musicViaServer(q), () => musicDeezer(q), () => musicItunes(q), () => musicProxy(q)]);
   }
   function musicTime(ms) {
     const s = Math.max(0, Math.round((ms || 0) / 1000));
@@ -6085,6 +6113,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v68', n: 'Everything now goes through the Xies servers so nothing is slow: Movies loads its film lists and every poster through the Xies Server before anything else, the Trending row shows real feature films instead of stock clip batches, and Music searches through the Xies Server first. The server keeps its cached answers, and if it is ever down Xies falls back to the old route on its own.' },
     { v: 'v67', n: 'The Movies section is now a full-screen purple cinema like a streaming home: xies/movies top bar, Search movies and shows, a big featured banner with backdrop, poster, year and rating badges, description, Watch button and slide dots, genre chips, and rows of posters for Trending, Action & Adventure, Comedy, Sci-Fi & Horror and Animation. It searches almost every film on the Internet Archive, so typing a title finds it, and pressing a poster or Watch plays the full movie inside Xies through the Xies Server player. Escape closes it and everything works with keyboard or mouse.' },
     { v: 'v66', n: 'Server-loaded games are balanced so they play fair: VALORANT defenders guard Site A instead of shooting you at the spawn, Rainbow Six defenders cannot shoot through walls, and Apex and Fortnite bots fire at a human pace. Cloud on loads every card through the Xies Server (the hub shows which server), Cloud off loads games from this device and full sites from the free relays, and keys work in both modes.' },
     { v: 'v65', n: 'The Cloud switch in the Games hub now really uses the Xies servers: with Cloud on, every game card opens through the Xies Server /game endpoint and its day cache (the hub shows the server address), so a game opens instantly the next time, and if the server does not answer Xies falls back to the local copy on its own. FNAF and FNF load through the server proxy. With Cloud off, games run straight from this device and full sites use the free relays. Keys now reach games loaded through the server too, and Minecraft Block World can be played with the keyboard alone: arrows or WASD move the cursor, Space places, E erases and 1-7 pick a block.' },
@@ -6510,8 +6539,12 @@
     ['All', ''], ['Action', 'action'], ['Comedy', 'comedy'], ['Drama', 'drama'], ['Sci-Fi', 'scifi'], ['Horror', 'horror'],
     ['Animation', 'animation'], ['Romance', 'romance'], ['Mystery', 'mystery'], ['Western', 'western'], ['Classic', 'classic'], ['Documentary', 'documentary']
   ];
-  const MH_COLL = '(collection:feature_films OR collection:moviesandfilms OR collection:classic_films OR collection:SciFi_Horror OR collection:film_noir OR collection:comedy_films OR collection:animationandcartoons OR collection:silent_films OR collection:western_films OR collection:documentary_films OR collection:short_films)';
-  const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn) AND -subject:(sex OR erotic OR nude OR xxx OR porn)';
+  const MH_COLL = '(collection:feature_films OR collection:classic_films OR collection:SciFi_Horror OR collection:film_noir OR collection:comedy_films OR collection:animationandcartoons OR collection:silent_films OR collection:western_films OR collection:documentary_films)';
+  const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn OR publicvideos OR batch OR "stock footage" OR "stock clips" OR trailer OR teaser) AND -subject:(sex OR erotic OR nude OR xxx OR porn OR "stock footage" OR "stock clips")';
+  function serverUrlFor(url) {
+    const srv = serverUsable();
+    return srv ? srv + '/fetch?url=' + encodeURIComponent(url) : '';
+  }
   let moviesHubOn = false;
   let mhSeq = 0;
   let mhGenre = '';
@@ -6578,7 +6611,7 @@
   function mhBuildQuery(q, genre) {
     if (q) return 'mediatype:movies AND (title:(' + q + ') OR description:(' + q + '))' + MH_SAFE;
     let g = '';
-    if (genre === 'action') g = ' AND (subject:(action OR adventure OR war) OR collection:SciFi_Horror)';
+    if (genre === 'action') g = ' AND (subject:(action OR adventure OR war))';
     else if (genre === 'comedy') g = ' AND (subject:comedy OR collection:comedy_films)';
     else if (genre === 'drama') g = ' AND (subject:drama OR collection:feature_films)';
     else if (genre === 'scifi') g = ' AND (subject:"science fiction" OR collection:SciFi_Horror)';
@@ -6589,6 +6622,7 @@
     else if (genre === 'western') g = ' AND (subject:(western OR cowboy) OR collection:western_films)';
     else if (genre === 'classic') g = ' AND (collection:classic_films OR collection:silent_films OR year:[1900 TO 1965])';
     else if (genre === 'documentary') g = ' AND (collection:documentary_films OR subject:documentary)';
+    if (!g) return 'mediatype:movies AND collection:feature_films' + MH_SAFE;
     return 'mediatype:movies AND ' + MH_COLL + g + MH_SAFE;
   }
   function mhArchiveUrl(q, rows, sort) {
@@ -6597,10 +6631,17 @@
       encodeURIComponent(sort || 'downloads desc') + '&rows=' + (rows || 20) + '&page=1&output=json';
   }
   function mhFetch(url) {
-    return fetch(url, { cache: 'no-store' }).then((r) => {
+    const onServer = serverUrlFor(url);
+    const direct = () => fetch(url, { cache: 'no-store' }).then((r) => {
       if (!r.ok) throw new Error('bad');
       return r.json();
-    }).catch(() => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(url)).then((r) => r.json()));
+    });
+    const relay = () => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(url)).then((r) => r.json());
+    if (!onServer) return direct().catch(relay);
+    return fetch(onServer, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error('bad');
+      return r.json();
+    }).catch(direct).catch(relay);
   }
   function mhDocs(data) {
     const arr = data && data.response && data.response.docs ? data.response.docs : [];
@@ -6651,7 +6692,7 @@
     else syncChrome();
     if (mhNote) mhNote.textContent = 'Playing ' + m.title + ' \u00b7 streamed inside Xies from the Internet Archive';
   }
-  function mhPosterCard(m) {
+  function mhPosterCard(m, eager) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'mh-card';
@@ -6659,10 +6700,14 @@
     const thumb = document.createElement('div');
     thumb.className = 'mh-thumb';
     const img = document.createElement('img');
-    img.loading = 'lazy';
+    img.loading = eager ? 'eager' : 'lazy';
     img.alt = '';
-    img.src = m.img;
-    img.addEventListener('error', () => { img.style.display = 'none'; });
+    const onServerImg = serverUrlFor(m.img);
+    img.src = onServerImg || m.img;
+    img.addEventListener('error', () => {
+      if (onServerImg && img.src !== m.img) { img.src = m.img; return; }
+      img.style.display = 'none';
+    });
     thumb.appendChild(img);
     if (m.rating) {
       const rb = document.createElement('span');
@@ -6694,7 +6739,7 @@
     const m = mhFeatured[mhFeatureIdx % mhFeatured.length];
     const back = document.createElement('div');
     back.className = 'mh-backdrop';
-    back.style.backgroundImage = 'url("' + m.img + '")';
+    back.style.backgroundImage = 'url("' + (serverUrlFor(m.img) || m.img) + '")';
     const shade = document.createElement('div');
     shade.className = 'mh-shade';
     const inr = document.createElement('div');
@@ -6702,8 +6747,11 @@
     const poster = document.createElement('img');
     poster.className = 'mh-poster';
     poster.alt = '';
-    poster.src = m.img;
-    poster.addEventListener('error', () => { poster.style.visibility = 'hidden'; });
+    poster.src = serverUrlFor(m.img) || m.img;
+    poster.addEventListener('error', () => {
+      if (poster.src !== m.img) { poster.src = m.img; return; }
+      poster.style.visibility = 'hidden';
+    });
     const txtw = document.createElement('div');
     txtw.className = 'mh-hero-txt';
     const meta = document.createElement('div');
@@ -6763,7 +6811,7 @@
   function mhRenderRows(rows) {
     if (!mhRows) return;
     mhRows.textContent = '';
-    rows.forEach((r) => {
+    rows.forEach((r, ri) => {
       if (!r.items.length) return;
       const sec = document.createElement('section');
       const title = document.createElement('h3');
@@ -6771,7 +6819,7 @@
       title.textContent = r.title;
       const strip = document.createElement('div');
       strip.className = r.grid ? 'mh-grid' : 'mh-strip';
-      r.items.forEach((m) => strip.appendChild(mhPosterCard(m)));
+      r.items.forEach((m, mi) => strip.appendChild(mhPosterCard(m, ri === 0 && !r.grid && mi < 10)));
       sec.appendChild(title);
       sec.appendChild(strip);
       mhRows.appendChild(sec);
