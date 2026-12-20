@@ -4631,10 +4631,22 @@
 
   async function aiRequest(apiMessages, models, opts) {
     if (!(opts && opts.forceFree) && !fmMode) {
+      const keyOpts = Object.assign({}, opts || {});
+      keyOpts.timeoutMs = Math.min(opts && opts.timeoutMs ? Number(opts.timeoutMs) : 12000, 8000);
       const dcfg = dailyKeyConfig();
-      if (dcfg) return await akRequest(apiMessages, dcfg, opts);
+      if (dcfg) {
+        try {
+          const r = await akRequest(apiMessages, dcfg, keyOpts);
+          if (r && r.res && r.res.ok && r.answer) return r;
+        } catch (e) {}
+      }
       const cfg = akActive();
-      if (cfg) return await akRequest(apiMessages, cfg, opts);
+      if (cfg) {
+        try {
+          const r2 = await akRequest(apiMessages, cfg, keyOpts);
+          if (r2 && r2.res && r2.res.ok && r2.answer) return r2;
+        } catch (e) {}
+      }
     }
     let lastRes = null;
     let lastRaw = '';
@@ -7367,6 +7379,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v99', n: 'If a saved AI key stops answering, Xies AI now answers with the free AI instead of showing an error, so a broken key never blocks a prompt. Prompts stay in the text box when a request fails.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
