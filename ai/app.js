@@ -4646,7 +4646,7 @@
   async function aiRequest(apiMessages, models, opts) {
     if (!(opts && opts.forceFree) && !fmMode) {
       const keyOpts = Object.assign({}, opts || {});
-      keyOpts.timeoutMs = Math.min(opts && opts.timeoutMs ? Number(opts.timeoutMs) : 12000, 8000);
+      keyOpts.timeoutMs = Math.min(opts && opts.timeoutMs ? Number(opts.timeoutMs) : 12000, 3500);
       const dcfg = dailyKeyConfig();
       if (dcfg) {
         try {
@@ -4678,23 +4678,20 @@
       else if (m.role === 'assistant') flatParts.push('Assistant: ' + c.slice(0, 260));
     });
     const flatQ = encodeURIComponent(flatParts.join('\n').slice(0, 1350));
-    const pollGet = 'https://text.pollinations.ai/' + flatQ + '?model=openai';
+    const pollGet = 'https://text.pollinations.ai/' + flatQ;
     const attempts = [];
+    attempts.push({ url: pollGet, model: 'pollinations', kind: 'text' });
     try {
       healthyServers().slice(0, 2).forEach((srv) => {
-        attempts.push({ url: srv + '/p/https://text.pollinations.ai/openai', model: 'openai', kind: 'chat' });
+        attempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ, model: 'pollinations', kind: 'text' });
       });
     } catch (e) {}
-    attempts.push({ url: 'https://text.pollinations.ai/openai', model: 'openai', kind: 'chat' });
-    attempts.push({ url: pollGet, model: 'openai', kind: 'text' });
     ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
-      attempts.push({ url: r + encodeURIComponent(pollGet), model: 'openai', kind: 'text' });
+      attempts.push({ url: r + encodeURIComponent(pollGet), model: 'pollinations', kind: 'text' });
     });
     AI_BACKENDS.forEach((b) => {
-      (b.models || []).forEach((m) => {
-        if (b.url === AI_ENDPOINT) return;
-        attempts.push({ url: b.url, model: m, kind: 'chat' });
-      });
+      if (b.url === AI_ENDPOINT) return;
+      (b.models || []).forEach((m) => attempts.push({ url: b.url, model: m, kind: 'chat' }));
     });
     if (!attempts.length) (models || AI_MODELS).forEach((m) => attempts.push({ url: AI_ENDPOINT, model: m, kind: 'chat' }));
 
