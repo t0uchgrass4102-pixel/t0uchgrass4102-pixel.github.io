@@ -2874,6 +2874,31 @@ viewEl.appendChild(body);}
       return;
     }
 
+    // Fortnite.com loops its Epic login redirects when a server fetches it (Cloudflare error),
+    // so Fortnite opens straight in the browser where its own login works.
+    try {
+      const fh = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      if (fh === 'fortnite.com' || fh.endsWith('.fortnite.com')) {
+        tab.loading = false;
+        tab.title = 'Fortnite';
+        tab.rawHtml = null;
+        tab.gameFrame = false;
+        ensureSandboxFrame(tab);
+        const f = tab.frame;
+        f.removeAttribute('srcdoc');
+        f.removeAttribute('sandbox');
+        f.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+        f.setAttribute('allowfullscreen', '');
+        f.allowFullscreen = true;
+        f.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
+        f.src = url;
+        renderTabs();
+        if (tab.id === activeId) activateTab(tab.id);
+        else syncChrome();
+        return;
+      }
+    } catch (e) {}
+
     const yh = parseYouTubeHome(url);
     if (yh) {
       loadYouTubeHub(tab, yh.query);
@@ -8439,6 +8464,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v120', n: 'Xies 120 makes Fortnite work: Fortnite.com loops its own Epic login redirects when a server fetches it, so Fortnite now opens straight in the browser on your Chromebook instead of stopping on an error code 1042 page. Minecraft Classic and Minecraft: Java Edition are now under maintenance while they get fixed: tapping their cards shows a clean Minecraft is under maintenance page instead of a broken game.' },
     { v: 'v119', n: 'Xies 119 adds the Make image chip to FreeMilk AI too: open FreeMilk AI (the Xies website helper), type what the picture should show and tap Make image. The picture is made through the Xies Servers, checked to be a real image and shown right in the chat, just like in Xies AI. One small limit stays: the free picture service makes one free image every 45 seconds and says so when it is busy.' },
     { v: 'v118', n: 'Xies 118 fixes the small bug where the version next to the ms and servers pill got cut off and only showed a tiny circle: the Xies version badge and the next update countdown now sit beside the pill instead of inside it, so the full text like "Xies v118· next update in 11h 24m" shows on phones and Chromebooks.' },
     { v: 'v117', n: 'Xies 117 fixes YouTube Error 153 on the backup link: on the backup link the video now plays inside a small Xies player page on the main Xies address, so YouTube gets a known Xies referrer and the video plays instead of showing Error 153. Next to the version in the top bar there is now a countdown to the next daily update, like next update in 5h 12m, so you know when the next update lands.' },
@@ -8588,8 +8614,8 @@ viewEl.appendChild(body);}
   // ===== Xies Games hub (purple launchpad that opens the real games) =====
   const XIES_GAMES = [
     { id: 'eaglercraft', name: 'Eaglercraft', tag: 'Play Minecraft in your browser · official 1.8.8', art: 'EC', c1: '#3b1d6e', c2: '#16a34a', kind: 'eaglercraft', url: 'https://eaglercraft.com/play' },
-    { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Official browser Classic · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/' },
-    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'MinecraftWeb launcher 26.3 · play in browser', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://minecraftweb.pages.dev/' },
+    { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Official browser Classic · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/', maint: 'Minecraft Classic is getting fixed and will be back very soon.' },
+    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'MinecraftWeb launcher 26.3 · play in browser', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://minecraftweb.pages.dev/', maint: 'Minecraft: Java Edition is getting fixed and will be back very soon.' },
     { id: 'roblox', name: 'Roblox', tag: 'Real Roblox in the browser · now.gg', art: 'RBX', c1: '#3b0764', c2: '#e2231a', kind: 'url', url: 'https://now.gg/apps/roblox-corporation/5349/roblox.html' },
     { id: 'brookhaven', name: 'Brookhaven RP', tag: 'Roblox roleplay in the browser · now.gg', art: 'BRK', c1: '#312e81', c2: '#f472b6', kind: 'url', url: 'https://now.gg/apps/mini-games-rb/19905/Brookhaven.html' },
     { id: 'bloxd', name: 'Bloxd.io', tag: 'Voxel sandbox · play with friends', art: 'BLX', c1: '#3b0764', c2: '#16a34a', kind: 'url', url: 'https://bloxd.io/' },
@@ -9013,8 +9039,39 @@ viewEl.appendChild(body);}
     ecCachePut(blob);
     ecShow(tab, blob);
   }
+  function maintDoc(name, note) {
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtml(name) + '</title><style>' +
+      '*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;place-items:center;background:radial-gradient(700px 460px at 50% 0%,#3d1c7e 0%,#1b0f3a 60%,#0d0820 100%);color:#efe9ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center;padding:22px}' +
+      '.box{max-width:340px;width:100%}.ic{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;display:grid;place-items:center;font-size:1.8rem;background:linear-gradient(135deg,#a855f7,#6366f1);box-shadow:0 12px 30px rgba(124,58,237,.45)}' +
+      'h1{margin:0 0 8px;font-size:1.35rem;font-weight:900;letter-spacing:-.01em}p{margin:0;color:#c4b5fd;font-size:.86rem;line-height:1.5}' +
+      '.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:16px 0 0}.bar i{display:block;height:100%;width:40%;border-radius:999px;background:linear-gradient(90deg,#a855f7,#22c55e);animation:m 1.6s ease-in-out infinite alternate}' +
+      '@keyframes m{from{margin-left:0}to{margin-left:60%}}' +
+      '</style></head><body><div class="box"><div class="ic">\u2699\ufe0f</div><h1>' + escapeHtml(name) + ' is under maintenance</h1>' +
+      '<p>' + escapeHtml(note || 'We are fixing this game and it will be back very soon. Try again in a little while.') + '</p><div class="bar"><i></i></div></div></body></html>';
+  }
   function openXiesGame(g) {
     if (!g) return;
+    if (g.maint) {
+      closeGamesHub();
+      const tab = activeTab();
+      if (!tab) return;
+      const seq = ++tab.loadSeq;
+      tab.gameFrame = false;
+      tab.loading = false;
+      tab.rawHtml = null;
+      tab.pageUrl = g.url || '';
+      tab.history = [tab.pageUrl];
+      tab.index = 0;
+      tab.title = g.name;
+      ensureSandboxFrame(tab);
+      tab.frame.removeAttribute('src');
+      tab.frame.srcdoc = maintDoc(g.name, g.maint);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
     if (g.kind === 'ps5') {
       closeGamesHub();
       playPs5Mode();
