@@ -1306,7 +1306,7 @@
     for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
     return cols[h % cols.length];
   }
-  function tiktokHubDoc(rawUrl) {
+  function tiktokHubDocOld(rawUrl) {
     let q = '';
     try { q = new URL(rawUrl).searchParams.get('q') || ''; } catch (e) {}
     const chips = TIKTOK_CREATORS.map((c) =>
@@ -1572,8 +1572,149 @@
     return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, cbModeOn() ? 8000 : 10000)
       .then((t) => { ttHtmlCache = { target: target, t: Date.now(), html: t }; return t; });
   }
-  const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik'];
+  function tiktokHubDoc(rawUrl) {
+    const chips = TIKTOK_CREATORS.map((c) =>
+      '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
+      '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
+      '<span class="cnm">' + escapeHtml(c[1]) + '</span></button>').join('');
+    const css = `
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{overflow:hidden}
+.top{position:fixed;left:0;right:0;top:0;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:linear-gradient(180deg,rgba(0,0,0,.62),transparent)}
+.top .lg{appearance:none;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);color:#fff;border-radius:9px;padding:6px 10px;font:700 .74rem/1 inherit;cursor:pointer}
+.ftabs{display:flex;gap:14px;align-items:center}
+.ftabs button{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.62);font:800 .95rem/1 inherit;padding:6px 2px;cursor:pointer;position:relative}
+.ftabs button.on{color:#fff}
+.ftabs button.on:after{content:"";position:absolute;left:26%;right:26%;bottom:0;height:2px;border-radius:2px;background:#fff}
+.sbtn{appearance:none;border:0;background:transparent;color:#fff;font-size:1.2rem;cursor:pointer;padding:4px 6px}
+.feed{position:fixed;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.card{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
+.card video{width:100%;height:100%;object-fit:contain;background:#000}
+.card img.poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.45);transform:scale(1.15)}
+.ov{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.3),transparent 22%,transparent 55%,rgba(0,0,0,.72))}
+.cap{position:absolute;left:12px;right:90px;bottom:calc(80px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.cap b{display:block;font-size:.92rem;font-weight:800;margin-bottom:4px}
+.cap p{margin:0;font-size:.82rem;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.8);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cap span{display:block;margin-top:5px;font-size:.72rem;color:rgba(255,255,255,.8)}
+.rail{position:absolute;right:8px;bottom:calc(86px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:14px}
+.rail button{appearance:none;border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;font:700 .66rem/1.1 inherit;cursor:pointer;text-shadow:0 1px 4px rgba(0,0,0,.8);padding:0}
+.rail .ico{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-size:1.35rem;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.16)}
+.rail button.on .ico{background:rgba(254,44,85,.28);color:#fe2c55;border-color:rgba(254,44,85,.5)}
+.rail .av{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font:800 .9rem/1 inherit;color:#fff;border:2px solid #fff}
+.sound{position:absolute;left:12px;top:calc(58px + env(safe-area-inset-top,0px));border:0;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font:700 .68rem/1 inherit;padding:7px 10px;cursor:pointer;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{position:fixed;left:0;right:0;top:45%;text-align:center;color:rgba(255,255,255,.72);font-size:.86rem;padding:0 24px}
+.bottom{position:fixed;left:0;right:0;bottom:0;z-index:9;display:flex;align-items:center;justify-content:space-around;height:calc(54px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:rgba(0,0,0,.86);border-top:1px solid rgba(255,255,255,.1)}
+.bottom button{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.62);font:700 .66rem/1.1 inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.bottom button.on{color:#fff}
+.bottom i{font-style:normal;font-size:1.15rem}
+.view{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;background:#0b0b0f;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+.view.on{display:flex}
+.vhead{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;border-bottom:1px solid rgba(255,255,255,.1)}
+.vhead button{appearance:none;border:0;background:transparent;color:#fff;font-size:1.25rem;cursor:pointer}
+.vhead strong{font-size:1rem}
+.vbody{padding:14px 14px 30px}
+.pcard{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pav{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:800 1.6rem/1 inherit;background:linear-gradient(135deg,#fe2c55,#25f4ee);color:#fff}
+.pcard b{display:block;font-size:1.05rem}
+.pcard span{font-size:.8rem;color:rgba(255,255,255,.65)}
+.pbtn{appearance:none;border:0;border-radius:9px;padding:10px 14px;background:#fe2c55;color:#fff;font:800 .8rem/1 inherit;cursor:pointer;margin:0 8px 8px 0}
+.pbtn.ghost{background:rgba(255,255,255,.14)}
+.field{width:100%;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;padding:0 12px;font:500 .92rem/1 inherit;margin:6px 0 10px;outline:none}
+.shead{font-size:.9rem;font-weight:800;margin:18px 0 8px}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.sitem{position:relative;border:0;background:#111;padding:0;cursor:pointer;display:block;overflow:hidden;border-radius:4px}
+.sitem img{display:block;width:100%;aspect-ratio:9/14;object-fit:cover;background:#1a1a1a}
+.sitem span{position:absolute;left:6px;bottom:5px;font:700 .68rem/1 inherit;text-shadow:0 1px 3px #000}
+.chips{display:flex;gap:10px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.cr{appearance:none;border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto;width:66px;cursor:pointer;padding:0}
+.cav{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:800 1rem/1 inherit;color:#fff}
+.cnm{font-size:.66rem;font-weight:700;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:.76rem;color:rgba(255,255,255,.65);margin:8px 0;line-height:1.45}
+@media (min-width:720px){.feed{max-width:480px;margin:0 auto}.bottom{max-width:480px;margin:0 auto}.top{max-width:480px;margin:0 auto}}
+`;
+    const js = `
+(function(){
+function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),"*");}catch(e){}}
+function go(u){send({type:"navigate",url:u});}
+var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view");
+var items=[],filterTab="foryou",searchText="",io=null;
+function acc(){try{var a=JSON.parse(localStorage.getItem("xies_tt_account")||"null");if(a&&typeof a==="object")return {name:String(a.name||"You"),user:String(a.user||"you"),likes:Array.isArray(a.likes)?a.likes:[],following:Array.isArray(a.following)?a.following:[],history:Array.isArray(a.history)?a.history:[]};}catch(e){}return {name:"You",user:"you",likes:[],following:[],history:[]};}
+function saveAcc(a){try{localStorage.setItem("xies_tt_account",JSON.stringify(a));}catch(e){}}
+function liked(a,id){return a.likes.some(function(v){return v.id===id;});}
+function following(a,who){return a.following.indexOf(who)>=0;}
+function hueFor(n){var h=0,s=String(n||"");for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return "hsl("+h+",65%,45%)";}
+function toggleLike(it){var a=acc();if(liked(a,it.id))a.likes=a.likes.filter(function(v){return v.id!==it.id;});else{a.likes.unshift({id:it.id,coverRaw:it.coverRaw||it.cover||"",playRaw:it.playRaw||it.play||"",author:it.author,desc:it.desc,views:it.views});a.likes=a.likes.slice(0,60);}saveAcc(a);renderFeed();}
+function toggleFollow(who){var a=acc();if(following(a,who))a.following=a.following.filter(function(v){return v!==who;});else a.following.unshift(who);saveAcc(a);renderFeed();}
+function addHistory(it){var a=acc();a.history=[{id:it.id,author:it.author,desc:it.desc,coverRaw:it.coverRaw||it.cover||""}].concat(a.history.filter(function(v){return v.id!==it.id;})).slice(0,40);saveAcc(a);}
+function visibleList(){var a=acc();return items.filter(function(it){if(filterTab==="following"&&!following(a,it.author))return false;if(searchText){var q=searchText.toLowerCase();if((it.desc+" @"+it.author).toLowerCase().indexOf(q)<0)return false;}return true;});}
+function renderFeed(){var list=visibleList();if(io)io.disconnect();feedEl.innerHTML="";emptyEl.style.display=list.length?"none":"block";if(!list.length){var a=acc();emptyEl.textContent=filterTab==="following"&&!a.following.length?"Follow creators to see them here. Tap Follow on a video.":"No videos to show yet. Scroll or search @username.";return;}
+list.forEach(function(it){var a=acc();var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
+var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
+var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";if(src)v.src=src;
+v.onerror=function(){if(it.playRaw&&v.src!==it.playRaw){v.src=it.playRaw;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".sound");if(sb){sb.style.display="block";sb.textContent="Video is not available";}}};card.appendChild(v);
+var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
+var sb=document.createElement("button");sb.type="button";sb.className="sound";sb.style.display="none";sb.textContent="Tap for sound";sb.addEventListener("click",function(){try{v.muted=!v.muted;if(v.paused)v.play();sb.style.display=v.muted?"block":"none";}catch(e){}});card.appendChild(sb);
+var cap=document.createElement("div");cap.className="cap";var b=document.createElement("b");b.textContent="@"+it.author;var p=document.createElement("p");p.textContent=it.desc||"TikTok video";var sp=document.createElement("span");sp.textContent=(it.views?it.views+" views":"TikTok")+" · Tap the video to pause";cap.appendChild(b);cap.appendChild(p);cap.appendChild(sp);card.appendChild(cap);
+var rail=document.createElement("div");rail.className="rail";
+var av=document.createElement("button");av.type="button";av.setAttribute("aria-label","Creator @"+it.author);var avc=document.createElement("span");avc.className="av";avc.style.background=it.author===a.user?"#fe2c55":hueFor(it.author);avc.textContent=String(it.author||"t").charAt(0).toUpperCase();av.appendChild(avc);av.addEventListener("click",function(){go("https://www.tiktok.com/@"+it.author);});rail.appendChild(av);
+function railBtn(ico,txt,on,fn){var bt=document.createElement("button");bt.type="button";if(on)bt.className="on";var ic=document.createElement("span");ic.className="ico";ic.textContent=ico;var tt=document.createElement("span");tt.textContent=txt;bt.appendChild(ic);bt.appendChild(tt);bt.addEventListener("click",fn);rail.appendChild(bt);return bt;}
+railBtn("♥",liked(a,it.id)?"Liked":"Like",liked(a,it.id),function(){toggleLike(it);});
+railBtn("💬","Caption",false,function(){p.style.webkitLineClamp="unset";p.style.overflow="visible";sb.style.display="block";sb.textContent="@"+it.author+" · "+(it.desc||"")+" · "+(it.views||"")+" views";});
+railBtn("↗","Share",false,function(){var u=it.url||("https://www.tiktok.com/@"+it.author+"/video/"+it.id);try{if(navigator.share)navigator.share({title:"TikTok",url:u});else if(navigator.clipboard)navigator.clipboard.writeText(u);}catch(e){}sb.style.display="block";sb.textContent="Link: "+u;});
+railBtn(following(a,it.author)?"✓":"+",following(a,it.author)?"Following":"Follow",following(a,it.author),function(){toggleFollow(it.author);});
+card.appendChild(rail);
+v.addEventListener("click",function(){try{if(v.paused){v.muted=false;v.play();}else v.pause();}catch(e){}});
+card.addEventListener("dblclick",function(){toggleLike(it);});
+feedEl.appendChild(card);});
+if("IntersectionObserver" in window){io=new IntersectionObserver(function(es){es.forEach(function(en){var card=en.target;var v=card.querySelector("video");if(!v)return;if(en.isIntersecting&&en.intersectionRatio>0.55){if(card._played)return;card._played=true;try{v.muted=false;}catch(e){}var pr=v.play();if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".sound");if(sb){sb.style.display="block";sb.textContent="Tap for sound";}}catch(e){}});var id=card.getAttribute("data-id");for(var k=0;k<items.length;k++)if(items[k].id===id){addHistory(items[k]);break;}}else if(!en.isIntersecting&&card._played){card._played=false;try{v.pause();}catch(e){}}});},{threshold:[0,0.55]});feedEl.querySelectorAll(".card").forEach(function(c){io.observe(c);});}
+}
+feedEl.addEventListener("scroll",function(){if(feedEl.scrollTop+feedEl.clientHeight>feedEl.scrollHeight-260)send({type:"more"});},{passive:true});
+document.addEventListener("keydown",function(e){var ae=document.activeElement;if(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA"))return;var dy=0;if(e.key==="ArrowDown")dy=innerHeight*0.85;else if(e.key==="ArrowUp")dy=-innerHeight*0.85;else if(e.key==="PageDown")dy=innerHeight*0.85;else if(e.key==="PageUp")dy=-innerHeight*0.85;else if(e.key===" ")dy=e.shiftKey?-innerHeight*0.85:innerHeight*0.85;if(dy){e.preventDefault();feedEl.scrollBy({top:dy,behavior:"smooth"});}});
+window.xiesFeed=function(list,append){if(!Array.isArray(list))return;items=append?items.concat(list):list;renderFeed();};
+window.xiesFeedFail=function(){if(!items.length){emptyEl.style.display="block";emptyEl.textContent="TikTok is busy right now. Reload to try again.";}};
+var qtabs=document.querySelectorAll(".ft");Array.prototype.forEach.call(qtabs,function(t){t.addEventListener("click",function(){filterTab=t.getAttribute("data-f");Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x===t);});closeView();renderFeed();});});
+document.getElementById("login").addEventListener("click",function(){go("https://www.tiktok.com/login");});
+document.getElementById("sbtn").addEventListener("click",showSearch);
+Array.prototype.forEach.call(document.querySelectorAll(".bottom button"),function(b){b.addEventListener("click",function(){var tab=b.getAttribute("data-tab");Array.prototype.forEach.call(document.querySelectorAll(".bottom button"),function(x){x.classList.toggle("on",x===b);});if(tab==="search")showSearch();else if(tab==="profile")showProfile();else{closeView();filterTab="foryou";searchText="";Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x.getAttribute("data-f")==="foryou");});renderFeed();}});});
+function closeView(){viewEl.classList.remove("on");viewEl.innerHTML="";}
+function showSearch(){viewEl.classList.add("on");viewEl.innerHTML="";var h=document.createElement("div");h.className="vhead";var st=document.createElement("strong");st.textContent="Search TikTok";var x=document.createElement("button");x.type="button";x.textContent="×";x.addEventListener("click",closeView);h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";var inp=document.createElement("input");inp.className="field";inp.placeholder="Search videos or type @username";inp.value=searchText||"";body.appendChild(inp);
+var row=document.createElement("div");var gs=document.createElement("button");gs.type="button";gs.className="pbtn";gs.textContent="Search videos";var gu=document.createElement("button");gu.type="button";gu.className="pbtn ghost";gu.textContent="Open @user";gs.addEventListener("click",function(){searchText=inp.value.trim();closeView();renderFeed();});gu.addEventListener("click",function(){var v=inp.value.trim().replace(/^@/,"");if(v)go("https://www.tiktok.com/@"+v);});row.appendChild(gs);row.appendChild(gu);body.appendChild(row);
+inp.addEventListener("keydown",function(e){if(e.key!=="Enter")return;e.preventDefault();var v=inp.value.trim();if(!v)return;if(v.charAt(0)==="@"||(v.indexOf(" ")<0&&/^[A-Za-z0-9._]{2,30}$/.test(v)))go("https://www.tiktok.com/@"+v.replace(/^@/,""));else{searchText=v;closeView();renderFeed();}});
+var note=document.createElement("p");note.className="note";note.textContent="Type @username to open that account, or type words to search the videos.";body.appendChild(note);
+var sh=document.createElement("div");sh.className="shead";sh.textContent="Suggested creators";body.appendChild(sh);
+var chips=document.createElement("div");chips.className="chips";chips.innerHTML=__CHIPS__;body.appendChild(chips);
+Array.prototype.forEach.call(chips.querySelectorAll(".cr"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});
+viewEl.appendChild(body);}
+function showProfile(){viewEl.classList.add("on");viewEl.innerHTML="";var a=acc();var h=document.createElement("div");h.className="vhead";var x=document.createElement("button");x.type="button";x.textContent="×";x.addEventListener("click",closeView);var st=document.createElement("strong");st.textContent="My account";h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";var pc=document.createElement("div");pc.className="pcard";var av=document.createElement("div");av.className="pav";av.textContent=String(a.name||"Y").charAt(0).toUpperCase();var info=document.createElement("div");var bb=document.createElement("b");bb.textContent=a.name||"You";var ss=document.createElement("span");ss.textContent="@"+(a.user||"you");info.appendChild(bb);info.appendChild(ss);pc.appendChild(av);pc.appendChild(info);body.appendChild(pc);
+var nm=document.createElement("input");nm.className="field";nm.placeholder="Your display name";nm.value=a.name||"";body.appendChild(nm);
+var un=document.createElement("input");un.className="field";un.placeholder="Your username (@you)";un.value=a.user||"";body.appendChild(un);
+var sv=document.createElement("button");sv.type="button";sv.className="pbtn";sv.textContent="Save account";sv.addEventListener("click",function(){var n=acc();n.name=nm.value.trim().slice(0,30)||"You";n.user=un.value.trim().replace(/^@/,"").slice(0,30)||"you";saveAcc(n);showProfile();});body.appendChild(sv);
+var lgin=document.createElement("button");lgin.type="button";lgin.className="pbtn ghost";lgin.textContent="Log in to TikTok";lgin.addEventListener("click",function(){go("https://www.tiktok.com/login");});body.appendChild(lgin);
+var sh=document.createElement("div");sh.className="shead";sh.textContent="Liked videos ("+a.likes.length+")";body.appendChild(sh);
+if(a.likes.length){var gr=document.createElement("div");gr.className="sgrid";a.likes.forEach(function(it){var bt=document.createElement("button");bt.type="button";bt.className="sitem";var im=document.createElement("img");im.loading="lazy";im.alt="";if(it.coverRaw)im.src=it.coverRaw;var spn=document.createElement("span");spn.textContent="♥";bt.appendChild(im);bt.appendChild(spn);bt.addEventListener("click",function(){closeView();filterTab="foryou";searchText="";renderFeed();var idx=-1;for(var k=0;k<items.length;k++)if(items[k].id===it.id)idx=k;if(idx>=0){var card=feedEl.querySelectorAll(".card")[idx];if(card)card.scrollIntoView({behavior:"smooth"});}});gr.appendChild(bt);});body.appendChild(gr);}else{var nt=document.createElement("p");nt.className="note";nt.textContent="No liked videos yet. Tap ♥ on a video.";body.appendChild(nt);}
+var fh=document.createElement("div");fh.className="shead";fh.textContent="Following ("+a.following.length+")";body.appendChild(fh);
+if(a.following.length){var ch=document.createElement("div");ch.className="chips";a.following.forEach(function(u){var bt=document.createElement("button");bt.type="button";bt.className="cr";var cv=document.createElement("span");cv.className="cav";cv.style.background=hueFor(u);cv.textContent=u.charAt(0).toUpperCase();var nm2=document.createElement("span");nm2.className="cnm";nm2.textContent="@"+u;bt.appendChild(cv);bt.appendChild(nm2);bt.addEventListener("click",function(){go("https://www.tiktok.com/@"+u);});ch.appendChild(bt);});body.appendChild(ch);}else{var nt2=document.createElement("p");nt2.className="note";nt2.textContent="You are not following anyone yet. Tap Follow on a video.";body.appendChild(nt2);}
+viewEl.appendChild(body);}
+})();
+`.replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' + css + '</style></head><body>' +
+      '<div class="top"><button class="lg" id="login" type="button">Log in</button>' +
+      '<div class="ftabs"><button type="button" class="ft on" data-f="foryou">For You</button><button type="button" class="ft" data-f="following">Following</button></div>' +
+      '<button class="sbtn" id="sbtn" type="button" aria-label="Search">🔍</button></div>' +
+      '<div class="feed" id="feed"></div>' +
+      '<div class="empty" id="empty">Loading videos…</div>' +
+      '<div class="bottom"><button type="button" class="on" data-tab="home"><i>⌂</i>Home</button><button type="button" data-tab="search"><i>🔎</i>Search</button><button type="button" data-tab="profile"><i>👤</i>Profile</button></div>' +
+      '<section class="view" id="view"></section>' +
+      '<script>' + js + '<\/script></body></html>';
+  }
+  const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik', '@lorengray', '@its_me_peachy', '@therock', '@mrbeast', '@selenagomez', '@billieeilish', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull', '@kyliejenner', '@kimkardashian', '@arianagrande', '@rihanna', '@drake', '@taylorswift', '@zendaya'];
   let ttFeedCache = null;
+  let ttFeedLoaded = {};
   function tiktokEmbedUrl(handle) {
     return 'https://www.tiktok.com/embed/@' + encodeURIComponent(String(handle || 'tiktok').replace(/^@/, ''));
   }
@@ -1592,36 +1733,60 @@
       author: String(v.authorUniqueId || author || 'tiktok')
     };
   }
-  async function tiktokFeedList(primary) {
-    if (ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
-    const targets = [];
-    if (primary) targets.push(tiktokEmbedUrl(primary));
-    TT_FEED_HANDLES.forEach((h) => {
-      const t = tiktokEmbedUrl(h);
-      if (targets.indexOf(t) < 0) targets.push(t);
-    });
-    const list = [];
+  async function tiktokFeedList(primary, wantMore) {
+    if (!wantMore && ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
+    const list = (wantMore && ttFeedCache) ? ttFeedCache.data.slice() : [];
     const seen = {};
-    const maxTargets = primary ? 3 : 4;
+    list.forEach((v) => { seen[v.id] = 1; });
+    const targets = [];
+    if (primary) targets.push({ url: tiktokEmbedUrl(primary), handle: String(primary).replace(/^@/, '') });
+    TT_FEED_HANDLES.forEach((h) => {
+      const key = h.replace(/^@/, '');
+      if (!primary && ttFeedLoaded[key]) return;
+      const u = tiktokEmbedUrl(h);
+      if (!targets.some((x) => x.url === u)) targets.push({ url: u, handle: key });
+    });
+    if (!targets.length) {
+      ttFeedLoaded = {};
+      TT_FEED_HANDLES.slice(0, 4).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
+    }
+    const maxTargets = primary ? 2 : 4;
+    let added = 0;
     for (let i = 0; i < Math.min(targets.length, maxTargets); i++) {
       try {
-        const html = await tiktokFetchHtml(targets[i]);
+        const html = await tiktokFetchHtml(targets[i].url);
         const st = tiktokStateFromHtml(html);
         if (!st || !Array.isArray(st.videoList)) continue;
-        const author = String((st.userInfo && st.userInfo.uniqueId) || 'tiktok');
+        const author = String((st.userInfo && st.userInfo.uniqueId) || targets[i].handle || 'tiktok');
         st.videoList.forEach((v) => {
           const it = tiktokFeedItem(v, author);
           if (it.id && !seen[it.id]) {
             seen[it.id] = 1;
             list.push(it);
+            added++;
           }
         });
-        if (list.length >= (primary ? 12 : 18)) break;
+        if (!primary) ttFeedLoaded[targets[i].handle] = 1;
       } catch (e) {}
     }
     if (!list.length) return null;
     ttFeedCache = { t: Date.now(), data: list };
+    if (wantMore) return added > 0 ? list.slice(-added) : [];
     return list;
+  }
+  let ttMoreBusy = false;
+  async function tiktokFeedMore(tab) {
+    if (!tab || !tabs.includes(tab) || ttMoreBusy) return;
+    ttMoreBusy = true;
+    try {
+      const added = await tiktokFeedList('', true).catch(() => null);
+      if (!added || !added.length) return;
+      let w = null;
+      try { w = tab.frame.contentWindow; } catch (e) {}
+      if (w && typeof w.xiesFeed === 'function') w.xiesFeed(added, true);
+    } finally {
+      ttMoreBusy = false;
+    }
   }
   function loadTikTokProfile(tab, prof, url, seq) {
     ensureSandboxFrame(tab);
@@ -1669,7 +1834,7 @@
       let w = null;
       try { w = tab.frame.contentWindow; } catch (e) {}
       if (!w || typeof w.xiesFeed !== 'function') return;
-      w.xiesFeed(list.slice(0, 24));
+      w.xiesFeed(list.slice(0, 36));
     }).catch(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       let w = null;
@@ -3590,7 +3755,7 @@
   // Messages from proxied pages
   window.addEventListener('message', (e) => {
     const data = e.data;
-    if (!data || typeof data !== 'object' || data.source !== 'xies') return;
+    if (!data || typeof data !== 'object' || (data.source !== 'xies' && data.source !== 'xies-tiktok')) return;
     let tab = null;
     for (const t of tabs) {
       if (t.frame.contentWindow === e.source) {
@@ -3609,6 +3774,14 @@
           }
           return;
         }
+      }
+      return;
+    }
+    if (data.source === 'xies-tiktok') {
+      if (data.type === 'more') tiktokFeedMore(tab);
+      else if (data.type === 'navigate' && typeof data.url === 'string') {
+        const tu = normalizeUrl(data.url);
+        if (tu) navigateTab(tab, tu);
       }
       return;
     }
@@ -7587,7 +7760,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153, and TikTok opens the scrollable TikTok feed with the in-page player. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
+    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
     { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. Searching YouTube now uses a clean normal YouTube search page inside Xies that shows real results through the Xies Servers and plays any video in the YouTube player, because the proxied youtube.com page itself showed You are offline, and TikTok opens the TikTok feed inside Xies with scrolling and the in-page player working.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
