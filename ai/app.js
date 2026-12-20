@@ -6113,6 +6113,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v71', n: 'Movies search now returns real films: typing a movie name lists the actual movies (no soundtracks, comics or lists), picks the right year from the movie title, Watch opens its trailer inside Xies and Find full movie opens the whole film search. Trending and the Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy rows keep loading popular movies with official trailers that play right in the purple cinema.' },
     { v: 'v70', n: 'Movies gets its rows working: Trending plus Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy all fill with real popular movies from the iTunes Store, each with poster, trailer, year and genre. The Movies search now works too: typing any movie name finds it and shows its poster and story, Watch opens its trailer inside Xies, and Find full movie searches the whole film inside Xies. Every genre chip loads that genre\u2019s popular movies, and everything goes through the Xies Server first with a direct fallback so nothing is slow.' },
     { v: 'v69', n: 'Movies now shows the popular movies people actually look for, straight from the iTunes Store through the Xies Server: the Trending row has the current top movies with real posters, years and genres, the other rows have Marvel and superheroes, Disney and family, Star Wars and space, and Harry Potter and fantasy, and searching finds almost every movie. Watch plays the official trailer right inside the purple Movies page, and Find full movie searches the whole film inside Xies.' },
     { v: 'v68', n: 'Everything now goes through the Xies servers so nothing is slow: Movies loads its film lists and every poster through the Xies Server before anything else, the Trending row shows real feature films instead of stock clip batches, and Music searches through the Xies Server first. The server keeps its cached answers, and if it is ever down Xies falls back to the old route on its own.' },
@@ -6825,12 +6826,18 @@
         if (!p || !p.title) return;
         if (seen[p.pageid]) return;
         seen[p.pageid] = 1;
-        const title = String(p.title).replace(/\s*\((film|movie|[^)]*film)\)\s*$/i, '').trim();
+        const raw = String(p.title);
+        if (/(soundtrack|list of|discography|video game|television series|tv series|animated series|comics|comic book|character|album|franchise)/i.test(raw)) return;
         const desc = String(p.extract || '').replace(/\s+/g, ' ').trim();
-        if (!desc || !/film|movie|directed|starring|animated/i.test(desc)) return;
-        const ym = desc.match(/\b(19\d{2}|20\d{2})\b/);
+        if (!desc) return;
+        const isFilmPage = /\((?:[^)]*film|movie|[^)]*\d{4}[^)]*)\)/i.test(raw);
+        if (!isFilmPage && !/film|movie|directed|starring|animated/i.test(desc)) return;
+        if (/comic books published|comic book series/i.test(desc) && !/directed by|starring|film was released/i.test(desc)) return;
+        const ymTitle = raw.match(/\((\d{4})/);
+        const ymDesc = desc.match(/\b(19\d{2}|20\d{2})\b/);
+        const title = raw.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*\((?:film|movie)\)\s*$/i, '').trim();
         out.push({
-          id: 'wiki:' + p.pageid, title: title || String(p.title), year: ym ? ym[1] : '', desc: desc.slice(0, 230),
+          id: 'wiki:' + p.pageid, title: title || raw, year: ymTitle ? ymTitle[1] : (ymDesc ? ymDesc[1] : ''), desc: desc.slice(0, 230),
           genre: '', rating: '', img: p.thumbnail && p.thumbnail.source ? String(p.thumbnail.source) : '',
           preview: '', apple: p.fullurl || '', wiki: 1
         });
