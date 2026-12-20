@@ -2132,7 +2132,8 @@ viewEl.appendChild(body);}
       ads: blockAds,
       popups: blockPopups,
       cloak: cloaked,
-      rc: !!(rc && rc.cloak && rc.cloak.on)
+      rc: !!(rc && rc.cloak && rc.cloak.on),
+      cb: cbModeOn()
     };
     // Take off everything that can get in YouTube's way while you are on YouTube.
     blockAds = false;
@@ -2144,6 +2145,9 @@ viewEl.appendChild(body);}
         storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
       }
     } catch (e) {}
+    // Chromebook mode rewrites requests and headers, which can trip YouTube's embed security
+    // check, so it turns off too while you are on YouTube.
+    try { if (cbModeOn()) cbSetMode(false, true, 'YouTube'); } catch (e) {}
     adsBtn.setAttribute('aria-pressed', 'false');
     adsBtn.title = 'Ads let through on YouTube \u2014 turns back on after you leave';
     cloakBtn.textContent = 'Cloak';
@@ -2172,6 +2176,7 @@ viewEl.appendChild(body);}
         storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
       }
     } catch (e) {}
+    try { if (saved.cb && !cbModeOn()) cbSetMode(true, true, 'YouTube'); } catch (e) {}
     adsBtn.setAttribute('aria-pressed', blockAds ? 'true' : 'false');
     adsBtn.title = blockAds ? 'Ads blocked \u2014 tap to allow' : 'Ads allowed \u2014 tap to block';
     cloakBtn.textContent = cloaked ? 'Cloaked' : 'Cloak';
@@ -8830,6 +8835,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v145', n: 'Xies 145 turns off everything that can cause YouTube errors while you are on YouTube, and turns it all back on when you leave. Going on YouTube now also turns off Chromebook mode (its request and header rewriting can trip YouTube\'s embed security check), on top of ad blocking, popup blocking, Cloak and ReCloak, and Chromebook mode no longer switches itself back on while you are on YouTube; the moment you leave YouTube (another page, another tab, closing the tab or Home) they all come back exactly as they were.' },
     { v: 'v144', n: 'Xies 144 is the Preload update: Xies now loads your apps before you tap them. The home screen preloads up to eight app tiles and your recent sites in the background, warms the YouTube hub list and the TikTok feed, and keeps the pages loaded — tapping an app opens it already loaded, and a page that is still loading keeps loading in the tab instead of starting over, so the loading screens and retries for apps that are already loaded are gone.' },
     { v: 'v143', n: 'Xies 143 fixes the Google robot check page for good: if you land on Google\'s "unusual traffic" /sorry page, Xies reads the search it was checking and opens the clean Xies results page (with DuckDuckGo and Bing results when Google blocks the Xies Servers), and a Google search link with extra bits or a trailing slash still opens the results page.' },
     { v: 'v142', n: 'Xies 142 makes pages load again, faster and with a backup: every page now races the Xies Servers and the free relays together so it loads from whichever answers first, a page that has already loaded from a Xies Server no longer waits and retries needlessly, and the wait per server is shorter, so pages, YouTube, TikTok and games open instead of staying blank.' },
@@ -12508,17 +12514,19 @@ viewEl.appendChild(body);}
   let cbBlockedSeen = 0;
   function cbAutoEnable(reason) {
     if (cbModeOn()) return;
+    if (ytOff) return;
     if (storageGet('xies_cb_manual') === '0') return;
     if (!cbIsChromebook()) return;
     if (cbAutoTimer) return;
     cbAutoTimer = setTimeout(() => {
       cbAutoTimer = null;
-      if (cbModeOn() || storageGet('xies_cb_manual') === '0' || !cbIsChromebook()) return;
+      if (ytOff || cbModeOn() || storageGet('xies_cb_manual') === '0' || !cbIsChromebook()) return;
       cbSetMode(true, true, reason);
       if (cbBtn) cbBtn.title = 'Chromebook mode on (' + reason + ')';
     }, 700);
   }
   function cbAutoCheck() {
+    if (ytOff) return;
     if (cbLinewizeMarkers()) { cbAutoEnable('Linewize detected'); return; }
     if (cbIsChromebook() && !cbModeOn() && storageGet('xies_cb_manual') !== '0') cbAutoEnable('Chromebook detected');
   }
