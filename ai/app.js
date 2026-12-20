@@ -6113,6 +6113,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v72', n: 'Movies search drops comic-book character pages and keeps the actual films at the top, so searching Spider-Man lists Spider-Man, Spider-Man 2, Spider-Man 3, Homecoming, Into the Spider-Verse and the rest, with the right year on each one.' },
     { v: 'v71', n: 'Movies search now returns real films: typing a movie name lists the actual movies (no soundtracks, comics or lists), picks the right year from the movie title, Watch opens its trailer inside Xies and Find full movie opens the whole film search. Trending and the Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy rows keep loading popular movies with official trailers that play right in the purple cinema.' },
     { v: 'v70', n: 'Movies gets its rows working: Trending plus Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy all fill with real popular movies from the iTunes Store, each with poster, trailer, year and genre. The Movies search now works too: typing any movie name finds it and shows its poster and story, Watch opens its trailer inside Xies, and Find full movie searches the whole film inside Xies. Every genre chip loads that genre\u2019s popular movies, and everything goes through the Xies Server first with a direct fallback so nothing is slow.' },
     { v: 'v69', n: 'Movies now shows the popular movies people actually look for, straight from the iTunes Store through the Xies Server: the Trending row has the current top movies with real posters, years and genres, the other rows have Marvel and superheroes, Disney and family, Star Wars and space, and Harry Potter and fantasy, and searching finds almost every movie. Watch plays the official trailer right inside the purple Movies page, and Find full movie searches the whole film inside Xies.' },
@@ -6832,7 +6833,8 @@
         if (!desc) return;
         const isFilmPage = /\((?:[^)]*film|movie|[^)]*\d{4}[^)]*)\)/i.test(raw);
         if (!isFilmPage && !/film|movie|directed|starring|animated/i.test(desc)) return;
-        if (/comic books published|comic book series/i.test(desc) && !/directed by|starring|film was released/i.test(desc)) return;
+        if (/comic books published|comic book series/i.test(desc) && !/directed by|starring|film was released/i.test(desc.slice(0, 400))) return;
+        if (/is a (?:superhero|fictional character|character) (?:in|from)/i.test(desc.slice(0, 120)) && !isFilmPage) return;
         const ymTitle = raw.match(/\((\d{4})/);
         const ymDesc = desc.match(/\b(19\d{2}|20\d{2})\b/);
         const title = raw.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s*\((?:film|movie)\)\s*$/i, '').trim();
