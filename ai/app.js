@@ -2861,6 +2861,22 @@ viewEl.appendChild(body);}
     if (tab.id === activeId) startEl.classList.remove('active');
     syncChrome();
 
+    // Minecraft and Fortnite are under maintenance and cannot be opened any way.
+    const maint = xiesMaintFor(url);
+    if (maint) {
+      tab.loading = false;
+      tab.rawHtml = null;
+      tab.gameFrame = false;
+      tab.title = maint.name;
+      ensureSandboxFrame(tab);
+      tab.frame.removeAttribute('src');
+      tab.frame.srcdoc = maintDoc(maint.name, maint.note);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
+
     const yt = parseYouTube(url);
     if (yt) {
       tab.loading = false;
@@ -8464,6 +8480,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v121', n: 'Xies 121 puts Minecraft and Fortnite fully under maintenance and unaccessible: every way of opening them \u2014 the Minecraft and Fortnite home tiles, the Games hub cards, the address bar, search or a link \u2014 now stops on a clean Minecraft or Fortnite is under maintenance screen instead of opening the site, and their Games hub cards say Under maintenance \u00b7 not available right now. Minecraft Classic and Minecraft: Java Edition cards keep their maintenance screen too.' },
     { v: 'v120', n: 'Xies 120 makes Fortnite work: Fortnite.com loops its own Epic login redirects when a server fetches it, so Fortnite now opens straight in the browser on your Chromebook instead of stopping on an error code 1042 page. Minecraft Classic and Minecraft: Java Edition are now under maintenance while they get fixed: tapping their cards shows a clean Minecraft is under maintenance page instead of a broken game.' },
     { v: 'v119', n: 'Xies 119 adds the Make image chip to FreeMilk AI too: open FreeMilk AI (the Xies website helper), type what the picture should show and tap Make image. The picture is made through the Xies Servers, checked to be a real image and shown right in the chat, just like in Xies AI. One small limit stays: the free picture service makes one free image every 45 seconds and says so when it is busy.' },
     { v: 'v118', n: 'Xies 118 fixes the small bug where the version next to the ms and servers pill got cut off and only showed a tiny circle: the Xies version badge and the next update countdown now sit beside the pill instead of inside it, so the full text like "Xies v118· next update in 11h 24m" shows on phones and Chromebooks.' },
@@ -8718,7 +8735,8 @@ viewEl.appendChild(body);}
       const strong = document.createElement('strong');
       strong.textContent = g.name;
       const span = document.createElement('span');
-      span.textContent = g.tag + ' \u00b7 through Xies';
+      span.textContent = g.maint ? 'Under maintenance \u00b7 not available right now' : (g.tag + ' \u00b7 through Xies');
+      if (g.maint) span.style.cssText = 'color:#fbbf24;font-weight:700';
       label.appendChild(strong);
       label.appendChild(span);
       b.appendChild(cover);
@@ -9038,6 +9056,16 @@ viewEl.appendChild(body);}
     ecIdbPut(blob);
     ecCachePut(blob);
     ecShow(tab, blob);
+  }
+  function xiesMaintFor(rawUrl) {
+    const note = 'This site is under maintenance and cannot be opened right now. It will be back very soon.';
+    try {
+      const h = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, '');
+      if (h === 'fortnite.com' || h.endsWith('.fortnite.com')) return { name: 'Fortnite', note: note };
+      if (h === 'minecraftweb.pages.dev') return { name: 'Minecraft: Java Edition', note: note };
+      if (h === 'minecraft.net' || h.endsWith('.minecraft.net')) return { name: 'Minecraft', note: note };
+    } catch (e) {}
+    return null;
   }
   function maintDoc(name, note) {
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
