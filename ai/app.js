@@ -3748,7 +3748,7 @@ viewEl.appendChild(body);}
   const preloadQueued = {};
   let preloadRunning = 0;
   const PRELOAD_WORKERS = 2;
-  const PRELOAD_MAX = 6;
+  const PRELOAD_MAX = 8;
   const preloadHostEl = document.createElement('div');
   preloadHostEl.id = 'xiesPreloadHost';
   document.body.appendChild(preloadHostEl);
@@ -3760,6 +3760,7 @@ viewEl.appendChild(body);}
     if (parseYouTube(url) || parseYouTubeHome(url) || parseYouTubeResults(url)) return false;
     if (parseTikTok(url) || isTikTokUrl(url)) return false;
     if (parseTwitch(url) || parseKick(url) || parseArchiveMovie(url)) return false;
+    try { if (xiesMaintFor(url)) return false; } catch (e) {}
     return true;
   }
   function removePreload(key) {
@@ -3870,17 +3871,16 @@ viewEl.appendChild(body);}
     if (!item) return null;
     preloadFrames.delete(key);
     preloadQueued[key] = '';
-    if (item.state !== 'ready') {
-      if (item.iframe.parentNode) item.iframe.parentNode.removeChild(item.iframe);
-      setTimeout(runTilePrefetch, 80);
-      return null;
-    }
+    if (!item.iframe || !item.iframe.parentNode) return null;
+    // A page that is still loading is handed over as it is: it keeps loading in the tab, so
+    // tapping an app never loads it again from the start.
     return item;
   }
   function adoptPreloadedFrame(tab, url, seq) {
     const item = claimPreloadedFrame(url);
     if (!item) return false;
     const frame = item.iframe;
+    const ready = item.state === 'ready';
     frame.className = 'frame';
     frame.removeAttribute('title');
     frame.removeAttribute('tabindex');
@@ -3889,13 +3889,24 @@ viewEl.appendChild(body);}
     if (old && old !== frame && old.parentNode) old.parentNode.removeChild(old);
     viewportEl.appendChild(frame);
     tab.frame = frame;
-    tab.loading = false;
+    tab.loading = !ready;
     tab.rawHtml = null;
     tab.title = item.title || siteHostOf(url) || 'Page';
     tab.pageUrl = url;
-    tab.proxyGotReport = true;
+    tab.proxyGotReport = ready;
     tab.proxyTried = (item.servers || []).slice();
     tileBarState(url, 'done');
+    if (!ready) {
+      try {
+        frame.addEventListener('load', () => {
+          if (tab.frame !== frame) return;
+          tab.loading = false;
+          renderTabs();
+          if (tab.id === activeId) syncChrome();
+          setTimeout(runTilePrefetch, 120);
+        }, { once: true });
+      } catch (e) {}
+    }
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
@@ -3915,9 +3926,18 @@ viewEl.appendChild(body);}
     recentSites().slice(0, 3).forEach((s) => add(s.url));
     let added = 0;
     QUICK_LINKS.forEach((item) => {
-      if (added >= 2 || !item.url || item.action) return;
+      if (added >= 8 || !item.url || item.action) return;
       if (add(item.url)) added++;
     });
+    // Warm the YouTube hub list and the TikTok feed too, so they open already fully loaded.
+    try {
+      if (!ytCache.has('trend:')) ytVideos('').catch(() => {});
+    } catch (e) {}
+    try {
+      if (typeof tiktokFeedList === 'function' && (!ttFeedCache || Date.now() - ttFeedCache.t > 120000)) {
+        tiktokFeedList('').catch(() => {});
+      }
+    } catch (e) {}
   }
   let homePrefetchAt = 0;
   function homePrefetchSoon() {
@@ -8792,11 +8812,13 @@ viewEl.appendChild(body);}
   function prefetchQuickLinks() {
     const run = () => {
       if (navigator.connection && navigator.connection.saveData) return;
-      QUICK_LINKS.slice(0, 4).forEach((item) => {
+      QUICK_LINKS.forEach((item) => {
+        if (!item.url || item.action) return;
         if (pageCache.has(item.url)) return;
+        if (!/^https:\/\//i.test(item.url)) return;
         fetchViaProxy(item.url).then((html) => {
           pageCache.set(item.url, html);
-          if (pageCache.size > 24) pageCache.delete(pageCache.keys().next().value);
+          if (pageCache.size > 30) pageCache.delete(pageCache.keys().next().value);
         }).catch(() => {});
       });
     };
@@ -8808,6 +8830,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v144', n: 'Xies 144 is the Preload update: Xies now loads your apps before you tap them. The home screen preloads up to eight app tiles and your recent sites in the background, warms the YouTube hub list and the TikTok feed, and keeps the pages loaded — tapping an app opens it already loaded, and a page that is still loading keeps loading in the tab instead of starting over, so the loading screens and retries for apps that are already loaded are gone.' },
     { v: 'v143', n: 'Xies 143 fixes the Google robot check page for good: if you land on Google\'s "unusual traffic" /sorry page, Xies reads the search it was checking and opens the clean Xies results page (with DuckDuckGo and Bing results when Google blocks the Xies Servers), and a Google search link with extra bits or a trailing slash still opens the results page.' },
     { v: 'v142', n: 'Xies 142 makes pages load again, faster and with a backup: every page now races the Xies Servers and the free relays together so it loads from whichever answers first, a page that has already loaded from a Xies Server no longer waits and retries needlessly, and the wait per server is shorter, so pages, YouTube, TikTok and games open instead of staying blank.' },
     { v: 'v141', n: 'Xies 141 makes search work even when the engine itself is blocked: if Google (or Bing or DuckDuckGo) cannot be fetched at all, Xies now still asks the other search engines and shows their results in the clean Xies results page instead of an error.' },
