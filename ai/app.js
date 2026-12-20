@@ -1541,22 +1541,41 @@
   })();
   const xiesOldFetch = window.fetch ? window.fetch.bind(window) : null;
   let xiesRawWin = null;
-  function xiesRawFetch(url, opts) {
-    if (!xiesFetchPatched) return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
-    try {
-      if (!xiesRawWin || !xiesRawWin.document) {
+  let xiesRawReady = null;
+  function xiesRawFrame() {
+    if (xiesRawWin && xiesRawWin.document) return Promise.resolve(xiesRawWin);
+    if (xiesRawReady) return xiesRawReady;
+    xiesRawReady = new Promise((resolve) => {
+      try {
+        const blob = new Blob(['<!DOCTYPE html><html><body></body></html>'], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
         const f = document.createElement('iframe');
         f.title = 'Xies request';
         f.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;opacity:0;pointer-events:none';
         f.setAttribute('aria-hidden', 'true');
         f.tabIndex = -1;
-        f.srcdoc = '<!DOCTYPE html><html><body></body></html>';
+        let done = false;
+        const ready = () => {
+          if (done) return;
+          done = true;
+          try { xiesRawWin = f.contentWindow; } catch (e) { xiesRawWin = null; }
+          resolve(xiesRawWin);
+        };
+        f.addEventListener('load', ready);
+        f.src = url;
         (document.body || document.documentElement).appendChild(f);
-        xiesRawWin = f.contentWindow;
-      }
-      if (xiesRawWin && xiesRawWin.fetch) return xiesRawWin.fetch(url, opts);
-    } catch (e) { xiesRawWin = null; }
-    return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
+        setTimeout(ready, 1500);
+      } catch (e) { resolve(null); }
+    });
+    return xiesRawReady;
+  }
+  function xiesRawFetch(url, opts) {
+    if (!xiesFetchPatched) return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
+    return xiesRawFrame().then((w) => {
+      if (w && w.fetch) return w.fetch(url, opts);
+      if (xiesOldFetch) return xiesOldFetch(url, opts);
+      return window.fetch(url, opts);
+    });
   }
   (function xiesRouteWorkersFetch() {
     try {
@@ -8199,6 +8218,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v110', n: 'Xies 110 makes TikTok load again on the backup link for sure: requests to the Xies Servers now come from a tiny hidden helper frame inside Xies, so the backup Xies Server never gets blocked fetching another Xies Server. TikTok videos, YouTube search and pictures load through the Xies Servers on both the main link and the backup link.' },
     { v: 'v109', n: 'Xies 109 is a big update. TikTok loads again on the backup link and everywhere Xies runs through a Xies Server: requests to the Xies Servers now go straight from the browser, so TikTok videos, YouTube search and pictures load instead of saying TikTok is busy. Developer tools now shows everyone who joined Xies: every email typed at the join screen, with Online or Offline and when they were last seen, Developer or Normal and their code, and the owner can send a message to one person or to everyone that pops up on their screen the next time they open or check Xies.' },
     { v: 'v108', n: 'Xies 108 merges the main link and the backup link for you. Both links already get every update; now Settings has a Move my Xies to the other link button that carries your join, open tabs, AI key, settings and saves over to the other address in one tap, without signing in again. It works both ways, main to backup and backup to main.' },
     { v: 'v107', n: 'Xies 107 adds the Quiz helper for Blooket, Gimkit and Kahoot. Tap Quiz in the top bar, pick the game you are playing, paste the quiz question (choices too) and tap Get answer: one short school-safe answer shows in big text using your thinking level. When the question has choices A to D they show as buttons, the right one lights up green, and tapping a choice asks about that choice in one line. The last six answers stay on this device as history and nothing ever opens or redirects to another site.' },
