@@ -2926,7 +2926,7 @@ viewEl.appendChild(body);}
           const timer = setTimeout(() => {
             ctrl.abort();
             reject(new Error('Server timed out'));
-          }, cbModeOn() ? 5000 : 7000);
+          }, cbModeOn() ? 4500 : 6000);
           fetch(build(url), { signal: ctrl.signal, cache: 'no-store' })
             .then((res) => {
               if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
@@ -2965,8 +2965,8 @@ viewEl.appendChild(body);}
     const srvBuilders = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999))
       .map((srv) => (u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
     let html = '';
-    if (srvBuilders.length) html = await raceBuilders(srvBuilders);
-    if (!html) html = await raceBuilders(PROXIES.slice());
+    // Race the Xies Servers and the free relays together, so a page loads from whichever answers first.
+    html = await raceBuilders(srvBuilders.concat(PROXIES.slice()));
     if (!html) throw new Error('All servers and free relays failed or timed out. Try again in a moment.');
     fastCache.set(url, { html: html, t: Date.now() });
     if (fastCache.size > 40) fastCache.delete(fastCache.keys().next().value);
@@ -3353,13 +3353,22 @@ viewEl.appendChild(body);}
     }
     tried.push(next);
     tab.proxyGotReport = false;
-    loadEmbed(tab, next + '/p/' + url, true);
+    const target = next + '/p/' + url;
+    loadEmbed(tab, target, true);
+    let loaded = false;
+    try {
+      tab.frame.addEventListener('load', () => {
+        try { if (String(tab.frame.src) === target) loaded = true; } catch (e) {}
+      }, { once: true });
+    } catch (e) {}
     setTimeout(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
+      // The page itself loaded from this Xies Server: no need to try the next one.
+      if (loaded) { tab.proxyGotReport = true; return; }
       // This Xies Server did not answer in time: retry automatically on the next one before any error shows.
       tab.proxyGotReport = false;
       loadProxiedPage(tab, url, seq);
-    }, cbModeOn() ? 6500 : 7500);
+    }, cbModeOn() ? 4500 : 5500);
     return true;
   }
   function proxiedFallback(tab, url, seq) {
@@ -8788,6 +8797,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v142', n: 'Xies 142 makes pages load again, faster and with a backup: every page now races the Xies Servers and the free relays together so it loads from whichever answers first, a page that has already loaded from a Xies Server no longer waits and retries needlessly, and the wait per server is shorter, so pages, YouTube, TikTok and games open instead of staying blank.' },
     { v: 'v141', n: 'Xies 141 makes search work even when the engine itself is blocked: if Google (or Bing or DuckDuckGo) cannot be fetched at all, Xies now still asks the other search engines and shows their results in the clean Xies results page instead of an error.' },
     { v: 'v140', n: 'Xies 140 makes the Google search fix work with the Xies Servers on: search pages now always open the clean Xies results page (Google, Bing, DuckDuckGo or Brave), so Google results are read and shown there, and when Google sends its unusual traffic robot check Xies shows DuckDuckGo and Bing results instead of the broken reCAPTCHA page.' },
     { v: 'v139', n: 'Xies 139 fixes Google search: Google often stops the Xies Servers on its unusual traffic robot check, so when Google sends no results Xies now asks DuckDuckGo and Bing and shows their results in the same clean Xies results page, with Try again instead of the broken reCAPTCHA page.' },
@@ -9473,7 +9483,7 @@ viewEl.appendChild(body);}
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
-      const wait = idx === 1 ? 8500 : 7000;
+      const wait = idx === 1 ? 6000 : 5000;
       setTimeout(() => {
         if (tab.loadSeq !== seq || loaded || tab.proxyGotReport) return;
         try { tab.frame.removeEventListener('load', onLoad); } catch (e) {}

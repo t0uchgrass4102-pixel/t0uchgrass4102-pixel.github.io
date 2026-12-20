@@ -1,1 +1,1 @@
-{"version":"2026-12-20.141","notes":"Xies 141 update: search still works when the chosen engine cannot be fetched — Xies asks DuckDuckGo and Bing and shows their results in the clean Xies results page"}
+{"version":"2026-12-20.142","notes":"Xies 142 update: pages now race the Xies Servers and free relays together, stop waiting once a page has loaded and retry faster, so pages, YouTube, TikTok and games open instead of staying blank"}
