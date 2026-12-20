@@ -1442,7 +1442,7 @@
       <button type="submit">Join Xies</button>
     </form>
     <p class="review-note" id="joinMsg">Enter your email to join. Today's code or yesterday's code works (A–F codes; spaces and dashes are fine); owner emails are unlimited.</p>
-    <p class="review-note">Your email is only checked on this device to see if it is a developer email. Xies sends nothing anywhere and collects no other information.</p>
+    <p class="review-note">Your email is shared with the Xies owner through the Xies Server so they can see who joined, see if you are online and send you a message. Nothing is sold or shown to anyone else.</p>
     <p class="review-note">The owner's secret number also opens Developer tools.</p>
   </div>
 </div>
@@ -2031,8 +2031,18 @@
         </div>
         <div class="rc-field" style="margin-top:8px"><label for="devPeopleSearch">Find an assigned email</label><input id="devPeopleSearch" type="text" placeholder="Search assigned emails" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         <div id="devPeople"></div>
-        <p class="review-note" style="margin-top:12px">Developer emails (an email is only checked to see if it is a developer email — nothing else is saved or sent anywhere):</p>
+        <p class="review-note" style="margin-top:12px">Developer emails:</p>
         <div id="devAccounts"></div>
+        <p class="review-note" style="margin-top:12px">Everyone who joined Xies (online now or last seen, and send them a message):</p>
+        <div class="rc-row" style="margin-top:8px">
+          <button class="settings-btn" id="devJoinedRefresh" type="button">Refresh who is online</button>
+        </div>
+        <div id="devJoined"></div>
+        <div class="rc-row" style="margin-top:8px">
+          <div class="rc-field"><label for="devMsgAll">Message everyone</label><input id="devMsgAll" type="text" maxlength="140" placeholder="Type a short message for everyone" autocomplete="off"></div>
+          <button class="settings-btn" id="devMsgAllSend" type="button">Send</button>
+        </div>
+        <p class="review-note" id="devMsgNote"></p>
         <p class="review-note" style="margin-top:12px">Blacklist (blocked emails can never join again unless you unblacklist them):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devBlacklistEmail">Email to blacklist (instant)</label><input id="devBlacklistEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -2161,6 +2171,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=108&b=1"></script>
+<script src="/ai/app.js?v=109&b=1"></script>
 </body>
 </html>

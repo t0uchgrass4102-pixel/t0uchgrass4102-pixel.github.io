@@ -1532,6 +1532,45 @@
       'var h=document.getElementById("home");if(h)h.addEventListener("click",function(){go("https://www.tiktok.com/");});' +
       '})();<\/script></body></html>';
   }
+  // When Xies runs through a Xies Server /p/ page, that server already patches fetch to send
+  // every request back through itself. A Server fetching another Xies Server is blocked
+  // (Cloudflare error 1042), so requests to Xies Servers use the browser's own fetch from
+  // a small hidden frame instead, which skips the /p/ hop.
+  const xiesFetchPatched = (function () {
+    try { return String(window.fetch).indexOf('toProxy') >= 0; } catch (e) { return false; }
+  })();
+  const xiesOldFetch = window.fetch ? window.fetch.bind(window) : null;
+  let xiesRawWin = null;
+  function xiesRawFetch(url, opts) {
+    if (!xiesFetchPatched) return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
+    try {
+      if (!xiesRawWin || !xiesRawWin.document) {
+        const f = document.createElement('iframe');
+        f.title = 'Xies request';
+        f.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;opacity:0;pointer-events:none';
+        f.setAttribute('aria-hidden', 'true');
+        f.tabIndex = -1;
+        f.srcdoc = '<!DOCTYPE html><html><body></body></html>';
+        (document.body || document.documentElement).appendChild(f);
+        xiesRawWin = f.contentWindow;
+      }
+      if (xiesRawWin && xiesRawWin.fetch) return xiesRawWin.fetch(url, opts);
+    } catch (e) { xiesRawWin = null; }
+    return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
+  }
+  (function xiesRouteWorkersFetch() {
+    try {
+      if (!xiesFetchPatched || !xiesOldFetch) return;
+      window.fetch = function (input, init) {
+        try {
+          const u = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+          if (/^https?:\/\/[^/]+\.workers\.dev\//i.test(u)) return xiesRawFetch(u, init);
+        } catch (e) {}
+        return xiesOldFetch(input, init);
+      };
+    } catch (e) {}
+  })();
+
   function fetchTextCandidates(urls, ok, timeoutMs) {
     return new Promise((resolve, reject) => {
       const list = urls || [];
@@ -1553,7 +1592,7 @@
         const c = typeof AbortController === 'function' ? new AbortController() : null;
         const tm = setTimeout(() => { if (c) { try { c.abort(); } catch (e) {} } }, limit);
         slots.push({ c: c, tm: tm });
-        fetch(u, c ? { signal: c.signal } : undefined)
+        xiesRawFetch(u, c ? { signal: c.signal } : undefined)
           .then((r) => (r.ok ? r.text() : Promise.reject(new Error('bad status'))))
           .then((t) => {
             if (done) return;
@@ -8160,6 +8199,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v109', n: 'Xies 109 is a big update. TikTok loads again on the backup link and everywhere Xies runs through a Xies Server: requests to the Xies Servers now go straight from the browser, so TikTok videos, YouTube search and pictures load instead of saying TikTok is busy. Developer tools now shows everyone who joined Xies: every email typed at the join screen, with Online or Offline and when they were last seen, Developer or Normal and their code, and the owner can send a message to one person or to everyone that pops up on their screen the next time they open or check Xies.' },
     { v: 'v108', n: 'Xies 108 merges the main link and the backup link for you. Both links already get every update; now Settings has a Move my Xies to the other link button that carries your join, open tabs, AI key, settings and saves over to the other address in one tap, without signing in again. It works both ways, main to backup and backup to main.' },
     { v: 'v107', n: 'Xies 107 adds the Quiz helper for Blooket, Gimkit and Kahoot. Tap Quiz in the top bar, pick the game you are playing, paste the quiz question (choices too) and tap Get answer: one short school-safe answer shows in big text using your thinking level. When the question has choices A to D they show as buttons, the right one lights up green, and tapping a choice asks about that choice in one line. The last six answers stay on this device as history and nothing ever opens or redirects to another site.' },
     { v: 'v106', n: 'Xies 106 makes Make image reliable: the picture is fetched through your Xies Server first, checked to be a real picture, and shown right in the chat; if the free picture service is busy (it makes one free image every 45 seconds) Xies says so and asks you to tap Make image again instead of showing a broken picture.' },
@@ -9163,6 +9203,7 @@ viewEl.appendChild(body);}
   const MH_COLL = '(collection:feature_films OR collection:classic_films OR collection:SciFi_Horror OR collection:film_noir OR collection:comedy_films OR collection:animationandcartoons OR collection:silent_films OR collection:western_films OR collection:documentary_films)';
   const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn OR publicvideos OR batch OR "stock footage" OR "stock clips" OR trailer OR teaser) AND -subject:(sex OR erotic OR nude OR xxx OR porn OR "stock footage" OR "stock clips")';
   function serverUrlFor(url) {
+    if (xiesFetchPatched) return url || '';
     const srv = serverUsable();
     return srv ? srv + '/fetch?url=' + encodeURIComponent(url) : '';
   }
@@ -10018,6 +10059,11 @@ viewEl.appendChild(body);}
   const rcDevPeople = rcEl('devPeople');
   const rcDevPeopleSearch = rcEl('devPeopleSearch');
   const rcDevAccounts = rcEl('devAccounts');
+  const rcDevJoined = rcEl('devJoined');
+  const rcDevJoinedRefresh = rcEl('devJoinedRefresh');
+  const rcDevMsgAll = rcEl('devMsgAll');
+  const rcDevMsgAllSend = rcEl('devMsgAllSend');
+  const rcDevMsgNote = rcEl('devMsgNote');
   const rcDevBlacklistEmail = rcEl('devBlacklistEmail');
   const rcDevBlacklistTier = rcEl('devBlacklistTier');
   const rcDevBlacklistAdd = rcEl('devBlacklistAdd');
@@ -10190,18 +10236,225 @@ viewEl.appendChild(body);}
   function rcWireEmail() {
     const email = rcEmail();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
-    // Only developer emails are checked and kept on this device; nobody else's email or info is saved or sent anywhere.
-    if (!rcIsOwnerEmail(email)) return;
+    const a = rcGetAccess();
     const rec = {
       email: email,
-      dev: true,
-      tier: rcGetAccess() ? rcGetAccess().tier : '',
-      source: 'developer',
+      dev: !!(rcIsOwnerEmail(email) || (a && a.source === 'owner')),
+      tier: a ? a.tier : '',
+      source: a ? (a.source || '') : '',
       acceptedAt: Date.now()
     };
     rcSaveAccounts(rcMergeAccounts([rec], rcReadAccounts()));
+    rcServerAccountsPush(rec);
     if (rcPanelIsOpen(rcDevPanel)) rcRenderAccounts();
   }
+  // ===== Who joined Xies, online or offline, and messages from the owner =====
+  const XIES_MSG_TOPIC = 'xies-t0uchgrass-4102-notes';
+  function xiesAgo(t) {
+    const ms = Date.now() - Number(t || 0);
+    if (!t) return 'never';
+    if (ms < 60000) return 'just now';
+    const m = Math.floor(ms / 60000);
+    if (m < 60) return m + ' min ago';
+    const h = Math.floor(m / 60);
+    if (h < 24) return h + ' hour' + (h === 1 ? '' : 's') + ' ago';
+    const d = Math.floor(h / 24);
+    return d + ' day' + (d === 1 ? '' : 's') + ' ago';
+  }
+  function xiesRecordEmail(email, source) {
+    const e = String(email || '').toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return;
+    const a = rcGetAccess();
+    const rec = {
+      email: e,
+      dev: rcIsOwnerEmail(e),
+      tier: a ? a.tier : '',
+      source: source || 'join',
+      acceptedAt: Date.now()
+    };
+    rcSaveAccounts(rcMergeAccounts([rec], rcReadAccounts()));
+    rcServerAccountsPush(rec);
+    if (rcPanelIsOpen(rcDevPanel)) { rcRenderAccounts(); rcRenderJoined(); }
+  }
+  async function xiesPresencePush() {
+    const email = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
+    xiesRecordEmail(email, 'heartbeat');
+  }
+  async function xiesPresencePull() {
+    const remote = await rcServerAccountsGet();
+    if (remote && remote.length) rcSaveAccounts(rcMergeAccounts(remote, rcReadAccounts()));
+    return rcReadAccounts();
+  }
+  function xiesPresenceTick() {
+    try {
+      if (document.visibilityState === 'hidden') return;
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rcEmail())) xiesPresencePush();
+    } catch (e) {}
+  }
+  function xiesMsgSeenGet() {
+    try { return Number(storageGet('xies_msg_seen') || '0') || 0; } catch (e) { return 0; }
+  }
+  function xiesMsgSeenSet(t) {
+    try { storageSet('xies_msg_seen', String(t)); } catch (e) {}
+  }
+  async function xiesSendMessage(to, text) {
+    const msg = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const target = String(to || 'all').trim().toLowerCase() || 'all';
+    if (!msg) return false;
+    let ok = false;
+    try {
+      const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', body: target + '|' + msg });
+      ok = r.ok;
+    } catch (e) {}
+    try {
+      const list = JSON.parse(storageGet('xies_msg_sent') || '[]');
+      list.unshift({ to: target, text: msg, at: Date.now(), ok: ok });
+      storageSet('xies_msg_sent', JSON.stringify(list.slice(0, 12)));
+    } catch (e) {}
+    return ok;
+  }
+  function xiesShowMessage(text) {
+    try {
+      let box = document.getElementById('xiesMsgBanner');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'xiesMsgBanner';
+        box.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483600;max-width:min(92vw,480px);padding:12px 14px;border-radius:14px;border:1px solid #2a3650;background:#101a2e;color:#f1f5ff;font:600 .86rem/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 18px 40px rgba(0,0,0,.45);display:flex;gap:10px;align-items:flex-start';
+        const sp = document.createElement('span');
+        sp.id = 'xiesMsgBannerText';
+        sp.style.cssText = 'flex:1;overflow-wrap:anywhere';
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = '×';
+        b.setAttribute('aria-label', 'Dismiss message');
+        b.style.cssText = 'appearance:none;border:0;background:transparent;color:#93a0b8;font-size:1.1rem;cursor:pointer;padding:0 2px';
+        b.addEventListener('click', () => { try { box.remove(); } catch (e) {} });
+        box.appendChild(sp);
+        box.appendChild(b);
+        (document.body || document.documentElement).appendChild(box);
+      }
+      const tx = document.getElementById('xiesMsgBannerText');
+      if (tx) tx.textContent = 'Message from the Xies owner: ' + String(text || '');
+    } catch (e) {}
+  }
+  let xiesMsgChecking = false;
+  async function xiesCheckMessages() {
+    if (xiesMsgChecking) return;
+    const me = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(me)) return;
+    xiesMsgChecking = true;
+    try {
+      const since = xiesMsgSeenGet();
+      const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC + '/json?poll=1' + (since ? '&since=' + Math.floor(since / 1000) : ''), { cache: 'no-store' });
+      if (r.ok) {
+        const txt = await r.text();
+        let newest = since;
+        let last = null;
+        String(txt || '').split(/\n+/).forEach((line) => {
+          if (!line || line.charAt(0) !== '{') return;
+          try {
+            const ev = JSON.parse(line);
+            const t = Number(ev && ev.time ? ev.time : 0) * 1000;
+            const raw = String((ev && ev.message) || '');
+            const cut = raw.indexOf('|');
+            const to = cut > 0 ? raw.slice(0, cut).trim().toLowerCase() : 'all';
+            const text = cut > 0 ? raw.slice(cut + 1).trim() : raw.trim();
+            if (!text) return;
+            if (to !== 'all' && to !== me) return;
+            if (t && t <= since) return;
+            last = text;
+            if (t > newest) newest = t;
+          } catch (e) {}
+        });
+        if (newest > since) xiesMsgSeenSet(newest);
+        if (last) xiesShowMessage(last);
+      }
+    } catch (e) {}
+    xiesMsgChecking = false;
+  }
+  function rcRenderJoined() {
+    if (!rcDevJoined) return;
+    rcDevJoined.textContent = '';
+    const list = rcReadAccounts();
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'review-note';
+      empty.textContent = 'Nobody has joined yet. Emails show here as soon as someone joins with their email on any device.';
+      rcDevJoined.appendChild(empty);
+      return;
+    }
+    list.slice(0, 40).forEach((p) => {
+      const at = Number(p.acceptedAt) || 0;
+      const online = Date.now() - at < 180000;
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      row.style.flexWrap = 'wrap';
+      const email = document.createElement('span');
+      email.style.cssText = 'flex:1 1 100%;font-weight:700;overflow-wrap:anywhere';
+      email.textContent = p.email;
+      const dot = document.createElement('span');
+      dot.textContent = online ? 'Online' : 'Offline';
+      dot.style.cssText = 'flex:0 0 auto;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (online ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
+      const info = document.createElement('span');
+      info.className = 'review-note';
+      info.style.margin = '0';
+      info.textContent = (p.dev ? 'Developer' : 'Normal') + (p.tier ? ' · ' + p.tier : '') + ' · ' + (online ? 'online now' : 'last seen ' + xiesAgo(at));
+      const msg = document.createElement('input');
+      msg.type = 'text';
+      msg.maxLength = 140;
+      msg.className = 'rc-tiny';
+      msg.style.cssText = 'flex:1 1 9em;min-width:0';
+      msg.placeholder = 'Message ' + p.email;
+      msg.setAttribute('aria-label', 'Message ' + p.email);
+      const send = document.createElement('button');
+      send.type = 'button';
+      send.className = 'rc-tiny';
+      send.textContent = 'Send';
+      send.addEventListener('click', async () => {
+        const text = String(msg.value || '').trim();
+        if (!text) {
+          if (rcDevMsgNote) rcDevMsgNote.textContent = 'Type a message for ' + p.email + ' first.';
+          return;
+        }
+        send.disabled = true;
+        const ok = await xiesSendMessage(p.email, text);
+        send.disabled = false;
+        if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? ('Message sent to ' + p.email + ' \u2014 it shows on their next Xies check.') : ('Could not send to ' + p.email + ' right now. Try again.');
+        if (ok) msg.value = '';
+      });
+      row.appendChild(email);
+      row.appendChild(dot);
+      row.appendChild(info);
+      row.appendChild(msg);
+      row.appendChild(send);
+      rcDevJoined.appendChild(row);
+    });
+  }
+  if (rcDevJoinedRefresh) rcDevJoinedRefresh.addEventListener('click', async () => {
+    if (rcDevMsgNote) rcDevMsgNote.textContent = 'Checking who is online\u2026';
+    await xiesPresencePull();
+    rcRenderJoined();
+    rcRenderAccounts();
+    if (rcDevMsgNote) rcDevMsgNote.textContent = 'Updated ' + new Date().toLocaleTimeString() + '.';
+  });
+  if (rcDevMsgAllSend) rcDevMsgAllSend.addEventListener('click', async () => {
+    const text = String((rcDevMsgAll && rcDevMsgAll.value) || '').trim();
+    if (!text) {
+      if (rcDevMsgNote) rcDevMsgNote.textContent = 'Type a message for everyone first.';
+      return;
+    }
+    rcDevMsgAllSend.disabled = true;
+    const ok = await xiesSendMessage('all', text);
+    rcDevMsgAllSend.disabled = false;
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it shows on their next Xies check.' : 'Could not send right now. Try again.';
+    if (ok && rcDevMsgAll) rcDevMsgAll.value = '';
+  });
+  setInterval(xiesPresenceTick, 45000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') xiesPresenceTick(); });
+  setTimeout(xiesPresenceTick, 4000);
+  setInterval(() => { try { if (document.visibilityState !== 'hidden') xiesCheckMessages(); } catch (e) {} }, 30000);
+  setTimeout(xiesCheckMessages, 3000);
   function rcRenderAccounts() {
     if (!rcDevAccounts) return;
     rcDevAccounts.textContent = '';
@@ -10702,6 +10955,7 @@ viewEl.appendChild(body);}
     }
     rcRenderPeople();
     rcRenderAccounts();
+    rcRenderJoined();
     rcRenderBlacklist();
     rcRenderRejoin();
     if (rcDevNote) rcDevNote.textContent = serverBase()
@@ -10743,6 +10997,10 @@ viewEl.appendChild(body);}
     rcDevPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     if (open) {
       rcRenderDev();
+      xiesPresencePull().then(() => {
+        rcRenderJoined();
+        rcRenderAccounts();
+      });
       rcServerPeopleGet().then((list) => {
         if (list && list.length) {
           rcSavePeople(list);
@@ -10770,7 +11028,7 @@ viewEl.appendChild(body);}
     }
   }
   function rcOpenOwner(email, label) {
-    if (email) rcSaveEmail(email);
+    if (email) { rcSaveEmail(email); xiesRecordEmail(email, 'join'); }
     rc.devUnlocked = true;
     try { sessionStorage.setItem(RC_KEYS.dev, '1'); } catch (e) {}
     rcGrantAccess('A', 'owner', label || '', 0);
@@ -10786,6 +11044,7 @@ viewEl.appendChild(body);}
       return;
     }
     rcSaveEmail(email);
+    xiesRecordEmail(email, 'join');
     const blRemote = await rcServerBlacklistGet();
     const blacklist = blRemote !== null ? blRemote : rcReadBlacklist();
     if (blacklist.indexOf(email) !== -1) {
