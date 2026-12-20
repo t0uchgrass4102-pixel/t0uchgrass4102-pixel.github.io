@@ -484,6 +484,24 @@ export default {
       } catch (e) {}
     }
 
+    // Fast text cache for /fetch: scripts, JSON and pages repeat a lot (TikTok, YouTube, AI),
+    // so a short copy stays in Cloudflare's edge cache and is served instantly next time.
+    let fastKey = null;
+    if (mode === 'fetch' && request.method === 'GET' && !rangeHeader) {
+      fastKey = new Request(here.origin + '/__fast?url=' + encodeURIComponent(target.href));
+      try {
+        const hit = await cache.match(fastKey);
+        if (hit) {
+          const hh = new Headers(cors({
+            'Content-Type': hit.headers.get('Content-Type') || 'text/plain; charset=utf-8',
+            'Cache-Control': 'public, max-age=120',
+            'X-Xies-Cache': 'hit'
+          }));
+          return new Response(hit.body, { status: hit.status, headers: hh });
+        }
+      } catch (e) {}
+    }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     const headers = new Headers();
@@ -510,6 +528,19 @@ export default {
 
     const type = upstream.headers.get('content-type') || 'application/octet-stream';
     const isHtml = /text\/html|application\/xhtml\+xml/i.test(type);
+
+    // Store /fetch text replies (JSON, scripts, text) in the edge cache for two minutes.
+    if (fastKey && upstream.ok && /^(text\/|application\/(json|javascript|xml|xhtml))/i.test(type)) {
+      try {
+        const text = await upstream.text();
+        const respHeaders = cors({ 'Content-Type': type, 'Cache-Control': 'public, max-age=120' });
+        if (text.length < 1500000) {
+          try { await cache.put(fastKey, new Response(text, { status: 200, headers: respHeaders })); } catch (e) {}
+          respHeaders['X-Xies-Cache'] = 'stored';
+        }
+        return new Response(request.method === 'HEAD' ? null : text, { status: upstream.status, headers: respHeaders });
+      } catch (e) {}
+    }
 
     if (mode === 'page' && isHtml) {
       let html = await upstream.text();

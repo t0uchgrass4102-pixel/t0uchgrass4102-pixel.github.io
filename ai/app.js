@@ -8339,6 +8339,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v113', n: 'Xies 113 adds Chess.com to the Games hub: play chess against the computer inside Xies through the Xies Servers, right next to Lichess. The Xies Server code is more powerful too: text replies from /fetch (TikTok and YouTube data, AI answers, scripts and JSON) are now kept in Cloudflare\u2019s edge cache for two minutes and served instantly the next time, next to the one-day game page cache. It takes effect on the live Xies Servers the next time the server is deployed.' },
     { v: 'v112', n: 'Xies 112 makes Cheats work for real and adds a portable Xies AI while you share your screen. In Cheats, Botting now opens the real Kahoot, Gimkit or Blooket game in Xies through the Xies Servers and answers the question you paste using the real Xies AI at your thinking level, keeping the last answers on the device; the Locked Soon section is now a live Answer helper that opens the Quiz helper. When you share your screen with Xies AI, a small square Xies AI panel stays at the bottom of your screen: type a question about what you see (for example an IXL question) and tap Ask \u2014 it reads your screen and answers right in the square.' },
     { v: 'v111', n: 'Xies 111 fixes YouTube Error 153 on the backup link: the YouTube player now always gets the main Xies address as its referrer instead of the backup Server address, so videos play on both the main link and the backup link.' },
     { v: 'v110', n: 'Xies 110 makes TikTok load again on the backup link for sure: requests to the Xies Servers now come from a tiny hidden helper frame inside Xies, so the backup Xies Server never gets blocked fetching another Xies Server. TikTok videos, YouTube search and pictures load through the Xies Servers on both the main link and the backup link.' },
@@ -8503,6 +8504,7 @@ viewEl.appendChild(body);}
     { id: 'tetris', name: 'Tetris', tag: 'Official Tetris · play free', art: 'TET', c1: '#1e1b4b', c2: '#06b6d4', kind: 'url', url: 'https://tetris.com/play-tetris' },
     { id: 'pacman', name: 'Pac-Man', tag: 'Arcade classic · HTML5', art: 'PAC', c1: '#1e1b4b', c2: '#facc15', kind: 'url', url: 'https://pacman.platzh1rsch.ch/' },
     { id: 'wordle', name: 'Wordle', tag: 'Guess the word · New York Times', art: 'WD', c1: '#14532d', c2: '#22c55e', kind: 'url', url: 'https://www.nytimes.com/games/wordle/index.html' },
+    { id: 'chesscom', name: 'Chess.com', tag: 'Play chess vs the computer · free', art: 'CC', c1: '#14532d', c2: '#84cc16', kind: 'url', url: 'https://www.chess.com/play/computer' },
     { id: 'lichess', name: 'Chess', tag: 'Lichess · free online chess', art: 'CHS', c1: '#1f2937', c2: '#e5e7eb', kind: 'url', url: 'https://lichess.org/' }
   ];
   let gamesHubOn = false;
