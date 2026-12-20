@@ -685,7 +685,22 @@
   }
 
   function parseYouTubeHome(rawUrl) {
-    return null; // Tiles open the real YouTube page through the proxy instead of a custom hub
+    let u;
+    try { u = new URL(rawUrl); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    if (host !== 'youtube.com' && host !== 'youtu.be') return null;
+    if (u.pathname === '/' || u.pathname === '') return { query: '' };
+    return null;
+  }
+
+  function parseYouTubeResults(rawUrl) {
+    let u;
+    try { u = new URL(rawUrl); } catch (e) { return null; }
+    const host = u.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    if (host !== 'youtube.com') return null;
+    if (u.pathname !== '/results' && u.pathname !== '/results/') return null;
+    const q = u.searchParams.get('search_query') || u.searchParams.get('q') || '';
+    return { query: String(q).slice(0, 100) };
   }
 
   function fmtDur(sec) {
@@ -780,10 +795,144 @@
     return winner.data;
   }
 
+  function ytInitialDataFrom(html) {
+    const text = String(html || '');
+    const i = text.indexOf('ytInitialData');
+    if (i < 0) return null;
+    let j = i + 12;
+    while (j < text.length && text.charAt(j) !== '=' && text.charAt(j) !== '{') j++;
+    if (text.charAt(j) === '=') j++;
+    while (j < text.length && /\s/.test(text.charAt(j))) j++;
+    if (text.charAt(j) !== '{') {
+      const k = text.indexOf('{', j);
+      if (k < 0) return null;
+      j = k;
+    }
+    let depth = 0;
+    let inStr = false;
+    let esc = false;
+    for (let k = j; k < text.length; k++) {
+      const c = text.charAt(k);
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === '\\') esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') { inStr = true; continue; }
+      if (c === '{') depth++;
+      else if (c === '}') {
+        depth--;
+        if (depth === 0) {
+          try { return JSON.parse(text.slice(j, k + 1)); } catch (e) { return null; }
+        }
+      }
+    }
+    return null;
+  }
+  function ytDurSec(text) {
+    const parts = String(text || '').trim().split(':').map((p) => Number(p) || 0);
+    if (!parts.length || !parts[0] && parts.length === 1) return 0;
+    let s = 0;
+    parts.forEach((p) => { s = s * 60 + p; });
+    return s;
+  }
+  function ytViewsNum(text) {
+    const m = String(text || '').replace(/,/g, '').match(/([\d.]+)\s*([KMB])?/i);
+    if (!m) return null;
+    let n = Number(m[1]);
+    if (!isFinite(n)) return null;
+    const u = (m[2] || '').toUpperCase();
+    if (u === 'K') n *= 1000;
+    else if (u === 'M') n *= 1000000;
+    else if (u === 'B') n *= 1000000000;
+    return Math.round(n);
+  }
+  function ytServerSearch(q) {
+    const srv = serverUsable();
+    if (!srv) return Promise.reject(new Error('No Xies Server'));
+    const target = q
+      ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&app=desktop&persist_app=1'
+      : 'https://www.youtube.com/?app=desktop&persist_app=1';
+    const url = srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(target) : 'url=' + encodeURIComponent(target));
+    return fetch(url, { cache: 'no-store' }).then((res) => {
+      if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
+      return res.text();
+    }).then((html) => {
+      const data = ytInitialDataFrom(html);
+      if (!data) throw new Error('No YouTube data');
+      const videos = [];
+      const seen = {};
+      const walk = (node, depth) => {
+        if (!node || typeof node !== 'object' || depth > 14 || videos.length >= 30) return;
+        if (Array.isArray(node)) {
+          for (let i = 0; i < node.length && videos.length < 30; i++) walk(node[i], depth + 1);
+          return;
+        }
+        const r = node.videoRenderer || node.gridVideoRenderer || node.compactVideoRenderer;
+        if (r && r.videoId) {
+          const id = String(r.videoId || '').replace(/[^A-Za-z0-9_-]/g, '');
+          if (id.length >= 6 && !seen[id]) {
+            seen[id] = 1;
+            const t = r.title || {};
+            const title = t.simpleText || (t.runs && t.runs[0] && t.runs[0].text) || (r.headline && (r.headline.simpleText || (r.headline.runs && r.headline.runs[0] && r.headline.runs[0].text))) || '';
+            const owner = r.ownerText || r.longBylineText || r.shortBylineText || {};
+            const author = (owner.runs && owner.runs[0] && owner.runs[0].text) || owner.simpleText || '';
+            const lengthText = (r.lengthText && r.lengthText.simpleText) || '';
+            const thumbs = (r.thumbnail && r.thumbnail.thumbnails) || [];
+            const pick = thumbs[thumbs.length - 1] || {};
+            const vc = r.viewCountText || {};
+            const viewsText = vc.simpleText || (vc.runs && vc.runs[0] && vc.runs[0].text) || '';
+            const pub = (r.publishedTimeText && r.publishedTimeText.simpleText) || '';
+            if (title) {
+              videos.push({
+                id: id,
+                title: String(title).replace(/\s+/g, ' ').trim().slice(0, 120),
+                author: String(author).slice(0, 60),
+                thumb: String(pick.url || ('https://i.ytimg.com/vi/' + id + '/hqdefault.jpg')),
+                duration: ytDurSec(lengthText),
+                views: ytViewsNum(viewsText),
+                published: String(pub).slice(0, 30)
+              });
+            }
+          }
+        }
+        const keys = Object.keys(node);
+        for (let i = 0; i < keys.length && videos.length < 30; i++) {
+          const k = keys[i];
+          if (k === 'videoRenderer' || k === 'gridVideoRenderer' || k === 'compactVideoRenderer') continue;
+          const v = node[k];
+          if (v && typeof v === 'object') walk(v, depth + 1);
+        }
+      };
+      walk(data, 0);
+      if (!videos.length) throw new Error('No videos');
+      return videos.slice(0, 24);
+    });
+  }
+  function firstVideos(list) {
+    return new Promise((resolve, reject) => {
+      let left = list.length;
+      if (!left) { reject(new Error('No videos found.')); return; }
+      let done = false;
+      list.forEach((p) => {
+        p.then((v) => {
+          if (done) return;
+          if (v && v.length) { done = true; resolve(v); return; }
+          left--;
+          if (left === 0) reject(new Error('No videos found.'));
+        }).catch(() => {
+          left--;
+          if (left === 0 && !done) reject(new Error('No videos found.'));
+        });
+      });
+    });
+  }
   async function ytVideos(query) {
     const q = String(query || '').trim().slice(0, 100);
     const key = (q ? 'q:' : 'trend:') + q.toLowerCase();
     if (ytCache.has(key)) return ytCache.get(key);
+    const srv = serverUsable();
     const urls = [];
     if (q) {
       PIPED_APIS.forEach((b) => urls.push(b + '/search?q=' + encodeURIComponent(q) + '&filter=videos'));
@@ -792,19 +941,30 @@
       PIPED_APIS.forEach((b) => urls.push(b + '/trending?region=US'));
       INVIDIOUS_APIS.forEach((b) => urls.push(b + '/api/v1/trending?region=US'));
     }
-    const data = await jsonRace(urls);
-    const list = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
-    const videos = [];
-    const seen = {};
-    list.forEach((it) => {
-      const v = normVideo(it);
-      if (v && !seen[v.id]) {
-        seen[v.id] = 1;
-        videos.push(v);
-      }
-    });
-    if (!videos.length) throw new Error('No videos found.');
-    const out = videos.slice(0, 24);
+    if (srv) {
+      const proxied = urls.slice(0, 4).map((u) => srv + '/fetch?url=' + encodeURIComponent(u));
+      proxied.forEach((u) => urls.push(u));
+    }
+    const norm = (data) => {
+      const list = Array.isArray(data) ? data : (data && Array.isArray(data.items) ? data.items : []);
+      const videos = [];
+      const seen = {};
+      list.forEach((it) => {
+        const v = normVideo(it);
+        if (v && !seen[v.id]) {
+          seen[v.id] = 1;
+          videos.push(v);
+        }
+      });
+      return videos;
+    };
+    const tasks = [jsonRace(urls).then(norm), ytServerSearch(q)];
+    const out = (await firstVideos(tasks)).slice(0, 24);
+    if (srv) {
+      out.forEach((v) => {
+        if (v.thumb && /^https?:\/\//i.test(v.thumb) && v.thumb.indexOf(srv + '/p/') !== 0) v.thumb = srv + '/p/' + v.thumb;
+      });
+    }
     ytCache.set(key, out);
     if (ytCache.size > 30) ytCache.delete(ytCache.keys().next().value);
     return out;
@@ -2276,6 +2436,12 @@
       return;
     }
 
+    const ysr = parseYouTubeResults(url);
+    if (ysr) {
+      loadYouTubeHub(tab, ysr.query);
+      return;
+    }
+
     const tt = parseTikTok(url);
     if (tt) {
       tab.loading = false;
@@ -2817,7 +2983,7 @@
     const host = siteHostOf(url);
     if (!host || host === location.hostname) return false;
     if (searchUrlLike(url)) return false;
-    if (parseYouTube(url) || parseYouTubeHome(url) || parseTikTok(url) || isTikTokUrl(url)) return false;
+    if (parseYouTube(url) || parseYouTubeHome(url) || parseYouTubeResults(url) || parseTikTok(url) || isTikTokUrl(url)) return false;
     if (parseTwitch(url) || parseKick(url) || parseArchiveMovie(url)) return false;
     return true;
   }
@@ -7087,6 +7253,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v93', n: 'YouTube search works again on a Chromebook: the YouTube tile and every YouTube search now open the fast YouTube page inside Xies, with the search bar at the top, real YouTube results for anything you type, and every video playing right inside Xies. Results and thumbnails load through your Xies Servers, so searching never sends you to a blank page or an Unknown endpoint error, and the search bar stays on every results page.' },
     { v: 'v92', n: 'The home screen now scrolls right away with touch, trackpad, mouse wheel and the keyboard, so the new Recently opened row and all the app tiles are always easy to reach.' },
     { v: 'v91', n: 'Xies now loads pages before you tap them: the home screen app tiles and your recently opened sites each show a short loading bar while their page is preloaded in the background through your Xies Servers, and recently opened sites get their own row of tiles on the home screen. Opening a prefetched page and switching between tabs is instant because every open tab and prefetched page stays loaded, and when a page fails on one Xies Server Xies retries it automatically on the next server and then the free relays before any error shows. The home screen scrolls freely, and the extra second search bar is gone so there is one address bar at the top.' },
     { v: 'v90', n: 'Chromebook mode now says the right thing when it turns on by itself: on a Chromebook the banner says Chromebook mode on, and it only says Linewize detected when Linewize was really found on the page. Chromebook mode was also tested with a ChromeOS browser: it turns itself on, it stays off after you turn it off yourself, its cloaked server requests and its encoded Xies Server fetch work, the Settings switches, the search engine sync between Settings and the second bar, and Alt+S all work on a Chromebook.' },
