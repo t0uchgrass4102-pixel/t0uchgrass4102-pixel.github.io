@@ -5554,12 +5554,12 @@
       '@media (max-width:640px){.mu-brand{font-size:1rem}.mu-item img{width:42px;height:42px}.mu-bar img{width:38px;height:38px}}';
     document.head.appendChild(stl);
   }
-  function musicItunes(term) {
+  function musicJsonp(url) {
     return new Promise((resolve, reject) => {
       let done = false;
       const cb = 'xiesMusicCb' + Date.now() + Math.floor(Math.random() * 10000);
       const s = document.createElement('script');
-      const timer = setTimeout(() => finish(new Error('timeout')), 9000);
+      const timer = setTimeout(() => finish(new Error('timeout')), 8000);
       function cleanup() {
         clearTimeout(timer);
         try { delete window[cb]; } catch (e) { window[cb] = undefined; }
@@ -5574,9 +5574,69 @@
       }
       window[cb] = (data) => finish(null, data);
       s.onerror = () => finish(new Error('network'));
-      s.src = 'https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(term) + '&callback=' + cb;
+      s.src = url + encodeURIComponent(cb);
       document.body.appendChild(s);
     });
+  }
+  function musicDeezer(q) {
+    return musicJsonp('https://api.deezer.com/search?q=' + encodeURIComponent(q) + '&limit=30&output=jsonp&callback=').then((data) => {
+      const rows = data && data.data ? data.data : [];
+      return rows.filter((r) => r && r.preview && r.title).map((r) => ({
+        id: 'dz' + r.id,
+        title: r.title,
+        artist: r.artist && r.artist.name ? r.artist.name : 'Unknown artist',
+        album: r.album && r.album.title ? r.album.title : '',
+        art: r.album && (r.album.cover_small || r.album.cover) ? (r.album.cover_small || r.album.cover) : '',
+        ms: (r.duration || 0) * 1000,
+        src: r.preview
+      }));
+    });
+  }
+  function musicItunes(q) {
+    return musicJsonp('https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(q) + '&callback=').then((data) => {
+      const rows = data && data.results ? data.results : [];
+      return rows.filter((r) => r && r.previewUrl && r.trackName).map((r) => ({
+        id: 'it' + (r.trackId || r.previewUrl),
+        title: r.trackName,
+        artist: r.artistName || 'Unknown artist',
+        album: r.collectionName || '',
+        art: r.artworkUrl600 || r.artworkUrl100 || r.artworkUrl60 || '',
+        ms: r.trackTimeMillis || 0,
+        src: r.previewUrl
+      }));
+    });
+  }
+  function musicProxy(q) {
+    const dz = 'https://api.deezer.com/search?q=' + encodeURIComponent(q) + '&limit=30';
+    const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(q);
+    const mirrors = [
+      'https://api.allorigins.win/raw?url=',
+      'https://api.codetabs.com/v1/proxy?quest='
+    ];
+    const tries = [];
+    mirrors.forEach((m) => {
+      tries.push(() => fetch(m + encodeURIComponent(dz)).then((r) => r.json()).then((data) => {
+        const rows = data && data.data ? data.data : [];
+        return rows.filter((r) => r && r.preview && r.title).map((r) => ({
+          id: 'dz' + r.id, title: r.title, artist: r.artist && r.artist.name ? r.artist.name : 'Unknown artist',
+          album: r.album && r.album.title ? r.album.title : '', art: r.album && r.album.cover_small ? r.album.cover_small : '',
+          ms: (r.duration || 0) * 1000, src: r.preview
+        }));
+      }));
+      tries.push(() => fetch(m + encodeURIComponent(it)).then((r) => r.json()).then((data) => {
+        const rows = data && data.results ? data.results : [];
+        return rows.filter((r) => r && r.previewUrl && r.trackName).map((r) => ({
+          id: 'it' + (r.trackId || r.previewUrl), title: r.trackName, artist: r.artistName || 'Unknown artist',
+          album: r.collectionName || '', art: r.artworkUrl100 || r.artworkUrl60 || '', ms: r.trackTimeMillis || 0, src: r.previewUrl
+        }));
+      }));
+    });
+    let p = null;
+    tries.forEach((fn) => {
+      const run = () => fn().then((songs) => { if (!songs || !songs.length) throw new Error('empty'); return songs; });
+      p = p ? p.catch(run) : run();
+    });
+    return p;
   }
   function musicLoad(term) {
     const q = String(term || '').trim();
@@ -5591,30 +5651,27 @@
       note.textContent = 'Searching music\u2026';
       list.appendChild(note);
     }
+    let settled = false;
     const finish = (songs) => {
-      if (seq !== musicSearchSeq) return;
+      if (seq !== musicSearchSeq || settled) return;
+      settled = true;
       musicLoading = false;
       musicQuery = q;
       try { storageSet('xies_music_q', q); } catch (e) {}
-      musicQueue = songs.slice();
+      musicQueue = (songs || []).slice();
       musicRender();
     };
-    musicItunes(q).then((data) => {
-      const songs = (data && data.results ? data.results : [])
-        .filter((r) => r && r.previewUrl && r.trackName)
-        .map((r) => ({
-          id: String(r.trackId || r.previewUrl),
-          title: r.trackName,
-          artist: r.artistName || 'Unknown artist',
-          album: r.collectionName || '',
-          art: r.artworkUrl60 || r.artworkUrl30 || '',
-          ms: r.trackTimeMillis || 0,
-          src: r.previewUrl
-        }));
-      finish(songs);
-    }).catch(() => {
-      finish([]);
-    });
+    const tryNext = (list) => {
+      if (seq !== musicSearchSeq || settled) return;
+      const next = list.shift();
+      if (!next) { finish([]); return; }
+      next().then((songs) => {
+        if (seq !== musicSearchSeq || settled) return;
+        if (songs && songs.length) finish(songs);
+        else tryNext(list);
+      }).catch(() => tryNext(list));
+    };
+    tryNext([() => musicDeezer(q), () => musicItunes(q), () => musicProxy(q)]);
   }
   function musicTime(ms) {
     const s = Math.max(0, Math.round((ms || 0) / 1000));
@@ -6015,6 +6072,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v60', n: 'Xies Music now finds and plays real songs right away: it searches Deezer first, then Apple Music, then free mirrors, so the song list shows up with cover art and plays with one tap; play and pause, next and previous, shuffle and the progress bar all work.' },
     { v: 'v59', n: 'Xies Music opens right away and loads songs: the Music tile and Music button now go straight to a list of real songs to play, with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord tiles on the home screen open inside Xies, and the two free Xies servers are built in on every device, so typing a search or an address loads the site without any setup.' },
     { v: 'v58', n: 'Every Effects sound now matches its name: about 90 cards stream real recordings (Vine Boom, Metal Pipe Falling, Boo-womp, Airhorn, Sad Trombone, Drumroll, bells, coins, applause, alarms, doorbells, sirens, explosions and more) with a backup mirror, and all the other cards use their own matching sound design (animals, games, cartoons, phone and computer sounds, voices and little tunes), so nothing plays a random beep. New real meme cards sit at the top of the grid. Search and addresses now work without setup on any device: Xies\u2019 two free servers are built in and used first for every website, with the free relays after them. There is a new Music page on Xies (green Xies Music tile or the Music button) that searches real songs and plays them with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord are now tiles on the home screen and open inside Xies.' },
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
