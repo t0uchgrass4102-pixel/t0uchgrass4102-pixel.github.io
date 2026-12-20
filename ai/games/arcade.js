@@ -1095,9 +1095,9 @@
     };
   });
 
-  def('factorio', 'Factorio', 'Tap/click to build · 1 miner 2 belt 3 furnace 4 clear · make 20 plates', function (A) {
+  def('factorio', 'Factorio', 'Arrow keys/WASD move the cursor · 1 miner 2 belt 3 furnace · Space build · E erase · make 20 plates', function (A) {
     var cols = 12, rows = 8, cell = 60, ox = 120, oy = 90;
-    var grid = [], sel = 0, names = ['Miner', 'Belt', 'Furnace', 'Erase'], plates = 0, ore = 0, msg = 'Place a miner on glowing ore, then belts to a furnace', items = [], lastCell = { x: -1, y: -1 }, done = '';
+    var grid = [], sel = 0, names = ['Miner', 'Belt', 'Furnace', 'Erase'], plates = 0, ore = 0, msg = 'Place a miner on glowing ore, then belts to a furnace', items = [], lastCell = { x: -1, y: -1 }, done = '', cur = { x: 0, y: 2 }, kb = 0;
     for (var y = 0; y < rows; y++) { grid[y] = []; for (var x = 0; x < cols; x++) grid[y][x] = { ore: (y === 2 && x < 4) || (y === 4 && x > 7 && x < 11) || (y === 5 && x === 2), b: 0, t: 0, item: 0, cook: 0 }; }
     function place(cx, cy) {
       var g = grid[cy][cx]; if (!g) return;
@@ -1110,13 +1110,23 @@
       u: function (dt) {
         if (done) { if (A.actHit()) { done = ''; plates = 0; ore = 0; items = []; for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) grid[y][x].b = 0; } return; }
         if (A.hit('Digit1')) sel = 0; if (A.hit('Digit2')) sel = 1; if (A.hit('Digit3')) sel = 2; if (A.hit('Digit4')) sel = 3;
-        var cx = Math.floor((A.pointer.x - ox) / cell), cy = Math.floor((A.pointer.y - oy) / cell);
-        if (cx >= 0 && cy >= 0 && cx < cols && cy < rows) {
-          if (A.pointer.just) place(cx, cy);
-          if (A.pointer.down && (lastCell.x !== cx || lastCell.y !== cy)) { place(cx, cy); }
-          lastCell.x = cx; lastCell.y = cy;
+        kb -= dt;
+        var ka = A.axis();
+        if (kb <= 0 && (ka.x || ka.y)) { cur.x = clamp(cur.x + ka.x, 0, cols - 1); cur.y = clamp(cur.y + ka.y, 0, rows - 1); kb = 0.13; }
+        if (A.pointer.just) {
+          cur.x = clamp(Math.floor((A.pointer.x - ox) / cell), 0, cols - 1);
+          cur.y = clamp(Math.floor((A.pointer.y - oy) / cell), 0, rows - 1);
+          place(cur.x, cur.y);
         }
-        if (A.actHit()) { var pcx = Math.floor((A.pointer.x - ox) / cell), pcy = Math.floor((A.pointer.y - oy) / cell); if (grid[pcy] && grid[pcy][pcx]) place(pcx, pcy); }
+        if (A.pointer.down) {
+          var pcx0 = Math.floor((A.pointer.x - ox) / cell), pcy0 = Math.floor((A.pointer.y - oy) / cell);
+          if (pcx0 >= 0 && pcy0 >= 0 && pcx0 < cols && pcy0 < rows && (lastCell.x !== pcx0 || lastCell.y !== pcy0)) {
+            cur.x = pcx0; cur.y = pcy0; place(pcx0, pcy0);
+          }
+          lastCell.x = pcx0; lastCell.y = pcy0;
+        }
+        if (A.actHit()) place(cur.x, cur.y);
+        if (A.specialHit()) { var eg = grid[cur.y] && grid[cur.y][cur.x]; if (eg && eg.b) { eg.b = 0; eg.item = 0; msg = 'Removed'; } }
         var dirty = 0;
         for (var y = 0; y < rows; y++) for (var x = 0; x < cols; x++) {
           var g = grid[y][x];
@@ -1157,8 +1167,8 @@
           if (g.b === 3) { rect(c, px + 8, py + 8, cell - 16, cell - 16, '#c2410c'); rect(c, px + 18, py + 26, cell - 36, 16, '#fbbf24'); if (g.cook > 0) bar(c, px + 12, py + 4, cell - 24, 4, g.cook, '#fde047'); }
           if (g.item) circ(c, px + cell / 2, py + cell / 2, 8, '#e9d5ff');
         }
-        var pcx = Math.floor((A.pointer.x - ox) / cell), pcy = Math.floor((A.pointer.y - oy) / cell);
-        if (pcx >= 0 && pcx < cols && pcy >= 0 && pcy < rows) { c.strokeStyle = '#fde047'; c.lineWidth = 2; c.strokeRect(ox + pcx * cell + 1, oy + pcy * cell + 1, cell - 2, cell - 2); }
+        var pcx = cur.x, pcy = cur.y;
+        c.strokeStyle = '#fde047'; c.lineWidth = 2; c.strokeRect(ox + pcx * cell + 1, oy + pcy * cell + 1, cell - 2, cell - 2);
         for (var i = 0; i < 4; i++) {
           var bx = 18, by = 120 + i * 62;
           rect(c, bx, by, 76, 48, i === sel ? 'rgba(124,58,237,.85)' : '#26164e');
@@ -1262,19 +1272,25 @@
     };
   });
 
-  def('townscaper', 'Townscaper', 'Tap or click to build · E remove · Space change colour', function (A) {
+  def('townscaper', 'Townscaper', 'Arrow keys/WASD move · Space build · E remove · C colour · tap works too', function (A) {
     var cell = 64, cols = 12, rows = 8, ox = 96, oy = 70;
-    var cells = [], hov = { x: -1, y: -1 }, pal = ['#f9a8d4', '#c4b5fd', '#fcd34d', '#86efac', '#7dd3fc', '#fca5a5'], pi = 0, houses = 0, msg = 'Build a little purple seaside town';
+    var cells = [], hov = { x: 5, y: 4 }, pal = ['#f9a8d4', '#c4b5fd', '#fcd34d', '#86efac', '#7dd3fc', '#fca5a5'], pi = 0, houses = 0, msg = 'Build a little purple seaside town', kb = 0;
     for (var y = 0; y < rows; y++) { cells[y] = []; for (var x = 0; x < cols; x++) cells[y][x] = 0; }
     return {
       u: function (dt) {
-        var cx = Math.floor((A.pointer.x - ox) / cell), cy = Math.floor((A.pointer.y - oy) / cell);
-        if (cx >= 0 && cy >= 0 && cx < cols && cy < rows) {
-          hov.x = cx; hov.y = cy;
-          if (A.pointer.just) { if (cells[cy][cx] < 3) { cells[cy][cx]++; houses++; msg = 'House raised'; } }
-        } else { hov.x = -1; }
-        if (A.actHit()) { pi = (pi + 1) % pal.length; msg = 'Colour changed'; }
-        if (A.special() && hov.x >= 0 && cells[hov.y][hov.x] > 0) { cells[hov.y][hov.x]--; houses--; msg = 'Removed a storey'; }
+        kb -= dt;
+        var ka = A.axis();
+        if (kb <= 0 && (ka.x || ka.y)) { hov.x = clamp(hov.x + ka.x, 0, cols - 1); hov.y = clamp(hov.y + ka.y, 0, rows - 1); kb = 0.13; }
+        if (A.pointer.just) {
+          var pcx = Math.floor((A.pointer.x - ox) / cell), pcy = Math.floor((A.pointer.y - oy) / cell);
+          if (pcx >= 0 && pcy >= 0 && pcx < cols && pcy < rows) {
+            hov.x = pcx; hov.y = pcy;
+            if (cells[pcy][pcx] < 3) { cells[pcy][pcx]++; houses++; msg = 'House raised'; }
+          }
+        }
+        if (A.actHit()) { if (cells[hov.y][hov.x] < 3) { cells[hov.y][hov.x]++; houses++; msg = 'House raised'; } }
+        if (A.hit('KeyC')) { pi = (pi + 1) % pal.length; msg = 'Colour changed'; }
+        if (A.specialHit() && cells[hov.y][hov.x] > 0) { cells[hov.y][hov.x]--; houses--; msg = 'Removed a storey'; }
       },
       d: function (c) {
         var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a1760'); g.addColorStop(0.52, '#4c2a9c'); g.addColorStop(0.54, '#3b1e7d'); g.addColorStop(1, '#241257');
@@ -1292,7 +1308,7 @@
             rect(c, px + 14, by - 16, 8, 8, 'rgba(253,224,71,.85)');
           }
         }
-        txt(c, 'Houses ' + houses + '   ·   tap to build, E removes, Space changes colour', W / 2, 24, 13, '#e9d5ff', 'center');
+        txt(c, 'Houses ' + houses + '   ·   arrows/WASD move, Space builds, E removes, C colour', W / 2, 24, 13, '#e9d5ff', 'center');
         if (msg) txt(c, msg, W / 2, 584, 13, '#fde68a', 'center');
       }
     };
@@ -1346,6 +1362,7 @@
     return { x: clamp((e.clientX - ox) / sc, 0, W), y: clamp((e.clientY - oy) / sc, 0, H) };
   }
   window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape') { try { parent.postMessage({ source: 'xies', type: 'open-games' }, '*'); } catch (err) {} }
     if (!keys[e.code]) just[e.code] = 1;
     keys[e.code] = 1;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
@@ -1353,6 +1370,7 @@
   window.addEventListener('keyup', function (e) { keys[e.code] = 0; });
   canvas.addEventListener('pointerdown', function (e) {
     var p = toCanvas(e); pointer.x = p.x; pointer.y = p.y; pointer.down = 1; pointer.just = 1;
+    try { window.focus(); } catch (err) {}
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { var p = toCanvas(e); pointer.x = p.x; pointer.y = p.y; } });
@@ -1370,7 +1388,9 @@
   document.getElementById('gList').addEventListener('click', function () {
     try { parent.postMessage({ source: 'xies', type: 'open-games' }, '*'); } catch (e) {}
   });
-  window.xiesArcade = { games: order, start: start, current: function () { return curId; } };
+  window.xiesArcade = { games: order, start: start, current: function () { return curId; }, err: function () { return errText; } };
+  try { window.focus(); } catch (e) {}
+  document.addEventListener('pointerdown', function () { try { window.focus(); } catch (e) {} });
 
   var params = new URLSearchParams(location.search);
   start(params.get('g') || order[0]);

@@ -6078,6 +6078,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v62', n: 'The Games hub now shows every game card with its own purple cover art above the title, search, Cloud switch and count, and the whole Games page is usable with no mouse at all: arrow keys move between cards and Enter opens one, Space and Escape work too. Inside each game the keyboard is in charge, the page grabs the keyboard as soon as a game opens, Escape goes back to the Games hub, Factorio and Townscaper have an on-screen keyboard cursor so every single game can be played on a Chromebook with just the keys.' },
     { v: 'v61', n: 'The Games section is now a full-screen purple games hub like a launcher: a xies/games top bar, Search games, a Cloud switch and a live game count over a grid of cards, each with original cover art and a title bar. Every game on the list is playable inside Xies: VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft: Java Edition, Zelda: Breath of the Wild, Mario Kart 8 Deluxe and Astro Bot, plus Minecraft Bedrock, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight, Vampire Survivors and Townscaper. Games run right in Xies with keyboard, mouse or the on-screen pad, need no account or download, and FNAF and FNF stay in the hub too.' },
     { v: 'v60', n: 'Xies Music now finds and plays real songs right away: it searches Deezer first, then Apple Music, then free mirrors, so the song list shows up with cover art and plays with one tap; play and pause, next and previous, shuffle and the progress bar all work.' },
     { v: 'v59', n: 'Xies Music opens right away and loads songs: the Music tile and Music button now go straight to a list of real songs to play, with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord tiles on the home screen open inside Xies, and the two free Xies servers are built in on every device, so typing a search or an address loads the site without any setup.' },
@@ -6213,10 +6214,11 @@
       '.gh-cloud[aria-pressed="false"] i:after{right:auto;left:2px;background:#c4b5fd}' +
       '.gh-count{font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#b9a3ea;white-space:nowrap}' +
       '.gh-close{appearance:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#efe9ff;font-size:1.05rem;cursor:pointer}' +
-      '.gh-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:14px;padding:18px 22px 26px;align-content:start}' +
-      '.gh-card{appearance:none;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:#1b1038;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}' +
+      '.gh-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));grid-auto-rows:max-content;align-items:start;gap:14px;padding:18px 22px 26px;align-content:start}' +
+      '.gh-card{appearance:none;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:#1b1038;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;flex:none;height:auto;min-height:148px;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}' +
       '.gh-card:hover{transform:translateY(-2px);border-color:#a78bfa;box-shadow:0 12px 28px rgba(76,29,149,.55)}' +
-      '.gh-cover{position:relative;height:98px;display:flex;align-items:center;justify-content:center;font-style:italic;font-weight:900;font-size:1.5rem;letter-spacing:-.02em;color:#faf5ff;text-shadow:0 2px 12px rgba(20,8,48,.6);overflow:hidden}' +
+      '.gh-card:focus-visible{outline:2px solid #fde047;outline-offset:2px}' +
+      '.gh-cover{position:relative;flex:0 0 98px;min-height:98px;height:98px;display:flex;align-items:center;justify-content:center;font-style:italic;font-weight:900;font-size:1.5rem;letter-spacing:-.02em;color:#faf5ff;text-shadow:0 2px 12px rgba(20,8,48,.6);overflow:hidden}' +
       '.gh-cover:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.24) 1.2px,transparent 1.3px);background-size:12px 12px;opacity:.5}' +
       '.gh-cover:after{content:"";position:absolute;right:-26px;bottom:-34px;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.14)}' +
       '.gh-cover b{position:relative;z-index:1}' +
@@ -6224,7 +6226,7 @@
       '.gh-label strong{font:700 .78rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.gh-label span{font:600 .63rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a78bfa}' +
       '.gh-note{margin:0;padding:9px 18px 12px;font-size:.7rem;color:#b9a3ea;background:rgba(14,8,32,.72);border-top:1px solid rgba(167,139,250,.16);text-align:center}' +
-      '@media (max-width:640px){.gh-top{gap:8px;padding:10px}.gh-brand{font-size:1.02rem}.gh-search{margin-left:4px}.gh-count{display:none}.gh-grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;padding:12px 12px 22px}.gh-cover{height:78px;font-size:1.15rem}}';
+      '@media (max-width:640px){.gh-top{gap:8px;padding:10px}.gh-brand{font-size:1.02rem}.gh-search{margin-left:4px}.gh-count{display:none}.gh-grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;padding:12px 12px 22px}.gh-cover{flex-basis:78px;min-height:78px;height:78px;font-size:1.15rem}.gh-card{min-height:128px}}';
     document.head.appendChild(st);
   }
   function gamesCloudOn() {
@@ -6234,8 +6236,8 @@
     const on = gamesCloudOn();
     if (ghCloud) ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (ghNote) ghNote.textContent = on
-      ? 'Every game runs inside Xies \u00b7 Cloud loads the full sites through Xies Server \u00b7 free, school-safe, no accounts or downloads'
-      : 'Every game runs inside Xies \u00b7 Cloud off: full sites use the free relays \u00b7 free, school-safe, no accounts or downloads';
+      ? 'Every game runs inside Xies \u00b7 Cloud loads the full sites through Xies Server \u00b7 Chromebook ready: keyboard, trackpad or mouse \u00b7 free, school-safe, no accounts'
+      : 'Every game runs inside Xies \u00b7 Cloud off: full sites use the free relays \u00b7 Chromebook ready: keyboard, trackpad or mouse \u00b7 free, school-safe, no accounts';
   }
   function renderGames(query) {
     if (!ghGrid) return;
@@ -6295,6 +6297,9 @@
     if (ghSearch) ghSearch.value = '';
     renderGames('');
     paintGamesCloud();
+    if (ghSearch && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      setTimeout(() => { try { ghSearch.focus(); } catch (e) {} }, 60);
+    }
   }
   function openXiesGame(g) {
     if (!g) return;
@@ -6316,6 +6321,15 @@
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
+    const grabKeys = () => {
+      try {
+        tab.frame.focus();
+        if (tab.frame.contentWindow) tab.frame.contentWindow.focus();
+      } catch (e) {}
+    };
+    setTimeout(grabKeys, 300);
+    setTimeout(grabKeys, 1000);
+    setTimeout(grabKeys, 2200);
   }
   if (gamesClose) gamesClose.addEventListener('click', () => openGames(false));
   if (gamesPanel) gamesPanel.addEventListener('click', (e) => { if (e.target === gamesPanel) openGames(false); });
@@ -6325,8 +6339,39 @@
     storageSet('xies_games_cloud', gamesCloudOn() ? '0' : '1');
     paintGamesCloud();
   });
+  function hubCards() {
+    if (!ghGrid) return [];
+    return Array.prototype.slice.call(ghGrid.querySelectorAll('.gh-card'));
+  }
+  function focusHubCard(i) {
+    const cards = hubCards();
+    if (!cards.length) return;
+    const n = ((i % cards.length) + cards.length) % cards.length;
+    try { cards[n].focus(); } catch (e) {}
+  }
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && gamesHubOn) { e.preventDefault(); openGames(false); }
+    if (!gamesHubOn) return;
+    if (e.key === 'Escape') { e.preventDefault(); openGames(false); return; }
+    const active = document.activeElement;
+    const cards = hubCards();
+    if (!cards.length) return;
+    const colsN = (function () {
+      if (cards.length < 2) return 1;
+      return cards[0].getBoundingClientRect().top === cards[1].getBoundingClientRect().top ? 2 : 1;
+    })();
+    if (active === ghSearch) {
+      if (e.key === 'ArrowDown' || e.key === 'Enter' && !ghSearch.value.trim()) { e.preventDefault(); focusHubCard(0); }
+      return;
+    }
+    if (active && active.classList && active.classList.contains('gh-card')) {
+      const idx = cards.indexOf(active);
+      if (e.key === 'ArrowRight') { e.preventDefault(); focusHubCard(idx + 1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); focusHubCard(idx - 1); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); focusHubCard(idx + colsN); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); focusHubCard(idx - colsN); }
+      else if (e.key === 'Home') { e.preventDefault(); focusHubCard(0); }
+      else if (e.key === 'End') { e.preventDefault(); focusHubCard(cards.length - 1); }
+    }
   });
   moviesClose.addEventListener('click', () => moviesPanel.classList.remove('show'));
   moviesPanel.addEventListener('click', (e) => { if (e.target === moviesPanel) moviesPanel.classList.remove('show'); });
