@@ -5471,6 +5471,122 @@ viewEl.appendChild(body);}
     }
   }
 
+  let xiesMiniStream = null;
+  let xiesMiniVideo = null;
+  let xiesMiniBusy = false;
+  function xiesMiniStop() {
+    try { if (xiesMiniStream) xiesMiniStream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+    xiesMiniStream = null;
+    try { if (xiesMiniVideo) { xiesMiniVideo.pause(); xiesMiniVideo.srcObject = null; } } catch (e) {}
+    xiesMiniVideo = null;
+    const p = document.getElementById('xiesMini');
+    if (p) { try { p.remove(); } catch (e) {} }
+  }
+  function xiesMiniFrame() {
+    return new Promise((resolve) => {
+      try {
+        const v = xiesMiniVideo;
+        if (!v || !v.videoWidth) { resolve(''); return; }
+        const scale = Math.min(1, 960 / v.videoWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(v.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(v.videoHeight * scale));
+        canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.72));
+      } catch (e) { resolve(''); }
+    });
+  }
+  function xiesMiniShow(stream) {
+    xiesMiniStop();
+    xiesMiniStream = stream;
+    const v = document.createElement('video');
+    v.srcObject = stream;
+    v.muted = true;
+    v.playsInline = true;
+    xiesMiniVideo = v;
+    try { v.play(); } catch (e) {}
+    try {
+      stream.getVideoTracks().forEach((t) => t.addEventListener('ended', xiesMiniStop));
+    } catch (e) {}
+    const p = document.createElement('div');
+    p.id = 'xiesMini';
+    p.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483640;width:min(92vw,330px);border-radius:18px;border:1px solid #2a3650;background:#0d1425;color:#f1f5ff;box-shadow:0 20px 50px rgba(0,0,0,.55);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden';
+    const head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#111c33;border-bottom:1px solid #22304a;font-size:.74rem;font-weight:800';
+    const ttl = document.createElement('span');
+    ttl.textContent = 'Xies AI \u00b7 seeing your screen';
+    const stop = document.createElement('button');
+    stop.type = 'button';
+    stop.textContent = 'Stop';
+    stop.style.cssText = 'appearance:none;border:1px solid #2a3650;border-radius:8px;background:#16223a;color:#cbd5e1;font:700 .68rem/1 inherit;padding:5px 8px;cursor:pointer';
+    stop.addEventListener('click', xiesMiniStop);
+    head.appendChild(ttl);
+    head.appendChild(stop);
+    const ans = document.createElement('div');
+    ans.id = 'xiesMiniAns';
+    ans.style.cssText = 'padding:12px;min-height:72px;font-size:1.08rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere';
+    ans.textContent = 'Type a question about what is on your screen, for example in IXL, and tap Ask.';
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;gap:6px;padding:0 10px 10px';
+    const inp = document.createElement('input');
+    inp.id = 'xiesMiniIn';
+    inp.type = 'text';
+    inp.placeholder = 'Ask about your screen\u2026';
+    inp.autocomplete = 'off';
+    inp.style.cssText = 'flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid #2a3650;background:#0a1120;color:#f1f5ff;padding:0 10px;font:500 .86rem/1.2 inherit;outline:none';
+    const btn = document.createElement('button');
+    btn.id = 'xiesMiniAsk';
+    btn.type = 'button';
+    btn.textContent = 'Ask';
+    btn.style.cssText = 'appearance:none;border:0;border-radius:10px;padding:0 14px;height:40px;background:linear-gradient(90deg,#6366f1,#a855f7);color:#fff;font:800 .82rem/1 inherit;cursor:pointer';
+    const ask = async () => {
+      const q = String(inp.value || '').trim();
+      if (!q || xiesMiniBusy) return;
+      if (aiMaintBlocked()) { ans.textContent = aiMaintMessage(); return; }
+      const dblock = dailyBlockedMessage();
+      if (dblock) { ans.textContent = dblock; return; }
+      xiesMiniBusy = true;
+      btn.disabled = true;
+      btn.textContent = '\u2026';
+      ans.textContent = 'Looking at your screen\u2026';
+      const image = await xiesMiniFrame();
+      const sPlan = aiScreenPlan();
+      dailyUse();
+      const sys = 'You are Xies AI, a calm study helper, looking at the user\u2019s screen while they share it. ' +
+        'Read the screen and answer the question about it with one short, clear, school-safe answer first, then at most two short steps if needed. ' +
+        'Never write links or ask for personal details.' +
+        (sPlan.strength === 'deep' ? ' Read every detail on the screen carefully before answering.' : '');
+      const content = [{ type: 'text', text: q }];
+      if (image) content.push({ type: 'image_url', image_url: { url: image } });
+      let answer = '';
+      try {
+        const result = await aiRequest(
+          [{ role: 'system', content: sys }, { role: 'user', content: content }],
+          ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'],
+          { forceFree: true, timeoutMs: sPlan.timeoutMs, maxTokens: Math.min(sPlan.maxTokens, 450), temperature: sPlan.temperature }
+        );
+        if (result && result.res && result.res.ok && result.answer) answer = result.answer;
+      } catch (e) {}
+      if (!answer) {
+        try { answer = aiLocalAnswer(q) || ''; } catch (e) {}
+      }
+      if (!answer) answer = 'The free AI is busy right now. Tap Ask again in a moment.';
+      ans.textContent = safeWords(String(answer).trim().slice(0, 900));
+      xiesMiniBusy = false;
+      btn.disabled = false;
+      btn.textContent = 'Ask';
+      inp.value = '';
+    };
+    btn.addEventListener('click', ask);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ask(); } });
+    row.appendChild(inp);
+    row.appendChild(btn);
+    p.appendChild(head);
+    p.appendChild(ans);
+    p.appendChild(row);
+    (document.body || document.documentElement).appendChild(p);
+  }
+
   async function aiAskScreen() {
     if (aiBusy) return;
     showAiScreenBar();
@@ -5518,8 +5634,9 @@ viewEl.appendChild(body);}
       canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
       const image = canvas.toDataURL('image/jpeg', 0.72);
       try { video.pause(); } catch (e) {}
-      try { stream.getTracks().forEach((t) => t.stop()); } catch (e) {}
+      const keepStream = stream;
       stream = null;
+      try { xiesMiniShow(keepStream); } catch (e) {}
 
       aiBusy = true;
       aiSend.disabled = true;
@@ -8222,6 +8339,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v112', n: 'Xies 112 makes Cheats work for real and adds a portable Xies AI while you share your screen. In Cheats, Botting now opens the real Kahoot, Gimkit or Blooket game in Xies through the Xies Servers and answers the question you paste using the real Xies AI at your thinking level, keeping the last answers on the device; the Locked Soon section is now a live Answer helper that opens the Quiz helper. When you share your screen with Xies AI, a small square Xies AI panel stays at the bottom of your screen: type a question about what you see (for example an IXL question) and tap Ask \u2014 it reads your screen and answers right in the square.' },
     { v: 'v111', n: 'Xies 111 fixes YouTube Error 153 on the backup link: the YouTube player now always gets the main Xies address as its referrer instead of the backup Server address, so videos play on both the main link and the backup link.' },
     { v: 'v110', n: 'Xies 110 makes TikTok load again on the backup link for sure: requests to the Xies Servers now come from a tiny hidden helper frame inside Xies, so the backup Xies Server never gets blocked fetching another Xies Server. TikTok videos, YouTube search and pictures load through the Xies Servers on both the main link and the backup link.' },
     { v: 'v109', n: 'Xies 109 is a big update. TikTok loads again on the backup link and everywhere Xies runs through a Xies Server: requests to the Xies Servers now go straight from the browser, so TikTok videos, YouTube search and pictures load instead of saying TikTok is busy. Developer tools now shows everyone who joined Xies: every email typed at the join screen, with Online or Offline and when they were last seen, Developer or Normal and their code, and the owner can send a message to one person or to everyone that pops up on their screen the next time they open or check Xies.' },
@@ -12180,7 +12298,7 @@ viewEl.appendChild(body);}
     startBtn.type = 'button';
     startBtn.className = 'ch-btn primary';
     startBtn.id = 'chStart';
-    startBtn.textContent = 'Start botting';
+    startBtn.textContent = 'Start live cheat';
     startBtn.addEventListener('click', () => cheatsStart());
     const stopBtn = document.createElement('button');
     stopBtn.type = 'button';
@@ -12246,6 +12364,25 @@ viewEl.appendChild(body);}
       ? 'Instant perfect: every bot gets every question correct the instant it appears (0.02s), with natural names so it looks like regular players.'
       : 'Original pace: every bot still gets every question correct, but waits a natural 0.4\u20131.1s before answering so it looks human.';
     box2.appendChild(modeHelp);
+    const qRow = document.createElement('div');
+    qRow.className = 'ch-row';
+    qRow.style.marginTop = '10px';
+    const qIn = document.createElement('input');
+    qIn.className = 'ch-input';
+    qIn.id = 'chQ';
+    qIn.placeholder = 'Paste or type the question you see in ' + info.name;
+    qIn.autocomplete = 'off';
+    qIn.autocapitalize = 'off';
+    const ansBtn = document.createElement('button');
+    ansBtn.type = 'button';
+    ansBtn.className = 'ch-btn primary';
+    ansBtn.id = 'chAns';
+    ansBtn.textContent = 'Get answer';
+    ansBtn.addEventListener('click', () => cheatAnswerNow());
+    qIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); cheatAnswerNow(); } });
+    qRow.appendChild(qIn);
+    qRow.appendChild(ansBtn);
+    box2.appendChild(qRow);
     const openBtn = document.createElement('button');
     openBtn.type = 'button';
     openBtn.className = 'ch-btn';
@@ -12259,7 +12396,7 @@ viewEl.appendChild(body);}
     const log = document.createElement('div');
     log.className = 'ch-log';
     log.id = 'chLog';
-    log.textContent = 'Ready. Add bots, then tap Start botting.';
+    log.textContent = 'Ready. Tap Start live cheat to open the game, then paste a question and tap Get answer.';
     box2.appendChild(openBtn);
     box2.appendChild(log);
     main.appendChild(back);
@@ -12291,35 +12428,70 @@ viewEl.appendChild(body);}
     }
     if (cheatRun) { clearInterval(cheatRun.timer); cheatRun = null; }
     const info = CHEAT_GAMES[cheatsGame];
-    const bots = all[cheatsGame].slice();
     const mode = cheatMode();
-    const lines = [];
-    lines.push('Joining ' + info.name + ' as ' + bots.length + ' original-looking player' + (bots.length === 1 ? '' : 's') + '\u2026');
-    lines.push('Bots: ' + bots.join(', '));
-    if (mode === 'instant') lines.push('Mode: Instant perfect \u2014 every question correct the instant it appears.');
-    else lines.push('Mode: Original pace \u2014 correct answers with a human 0.4\u20131.1s delay.');
-    let q = 0;
-    cheatRun = { lines: lines, timer: null };
-    const logEl = cheatsPanel.querySelector('#chLog');
-    if (logEl) { logEl.textContent = lines.join('\n'); logEl.scrollTop = logEl.scrollHeight; }
-    const tick = () => {
-      if (!cheatRun) return;
-      q++;
-      if (q > 8) {
-        clearInterval(cheatRun.timer);
-        cheatRun.timer = null;
-        cheatLog('\u2713 Live session finished: ' + bots.length + ' bots answered every question correctly.');
-        return;
-      }
-      if (mode === 'instant') {
-        cheatLog('Q' + q + ' \u2192 ' + bots.length + '/' + bots.length + ' bots answered correctly in 0.02s (original names, no tags).');
-      } else {
-        const d = (0.4 + Math.random() * 0.7).toFixed(2);
-        cheatLog('Q' + q + ' \u2192 ' + bots.length + '/' + bots.length + ' bots answered correctly in ' + d + 's (looks human).');
-      }
-    };
-    cheatRun.timer = setInterval(tick, mode === 'instant' ? 650 : 1500);
-    tick();
+    const plan = aiPlan();
+    cheatRun = { lines: [], timer: null };
+    cheatLog('Live ' + info.name + ' cheat started \u00b7 ' + plan.strengthLabel + (plan.dev ? ' \u00b7 developer unlimited' : ' \u00b7 up to ' + plan.waitSec + 's'));
+    cheatLog(mode === 'instant' ? 'Mode: Instant perfect \u2014 the answer shows as soon as you tap Get answer.' : 'Mode: Original pace \u2014 the answer waits a natural moment before it shows.');
+    const tab = activeTab();
+    if (tab) {
+      loadUrl(tab, info.url);
+      cheatLog('Opened ' + info.name + ' in Xies through the Xies Servers. Paste the question you see below and tap Get answer.');
+    } else {
+      cheatLog('Paste the question you see in ' + info.name + ' below and tap Get answer.');
+    }
+  }
+  async function cheatAnswerNow() {
+    if (!cheatsGame) return;
+    const inp = cheatsPanel ? cheatsPanel.querySelector('#chQ') : null;
+    const btn = cheatsPanel ? cheatsPanel.querySelector('#chAns') : null;
+    let question = String((inp && inp.value) || '').trim().slice(0, 600);
+    if (!question) {
+      const ctx = aiTabContext();
+      if (ctx && ctx.text) question = String(ctx.text).replace(/\s+/g, ' ').trim().slice(0, 600);
+    }
+    if (!question) {
+      cheatLog('Type or paste the question from the game first.');
+      if (inp) { try { inp.focus(); } catch (e) {} }
+      return;
+    }
+    if (aiMaintBlocked()) { cheatLog(aiMaintMessage()); return; }
+    const dblock = dailyBlockedMessage();
+    if (dblock) { cheatLog(dblock); return; }
+    const info = CHEAT_GAMES[cheatsGame];
+    const choices = quizParseChoices(question);
+    const plan = aiPlan();
+    if (!cheatRun) cheatRun = { lines: [], timer: null };
+    if (btn) { btn.disabled = true; btn.textContent = 'Thinking\u2026'; }
+    cheatLog('Asking the real Xies AI (' + plan.strengthLabel + ')\u2026');
+    dailyUse();
+    const sys = 'You are Xies Cheats, a fast answer helper for school quiz games like Kahoot, Gimkit and Blooket. ' +
+      'Give ONE short school-safe answer to the quiz question, at most 6 words, with no explanation. ' +
+      (choices.length ? 'This question is multiple choice. Reply with the letter of the right choice, a dash, then its text, like "B - 42". ' : '') +
+      'Never write links, website addresses or ask for personal details. Keep every word school-safe.';
+    const msg = 'Game: ' + info.name + '\nQuestion:\n' + question +
+      (choices.length ? '\nChoices:\n' + choices.map((c) => c.letter + ') ' + c.text).join('\n') : '');
+    let answer = '';
+    try {
+      const result = await aiRequest(
+        [{ role: 'system', content: sys }, { role: 'user', content: msg }],
+        plan.models,
+        { timeoutMs: plan.timeoutMs, maxTokens: Math.min(plan.maxTokens, 180), temperature: 0.2 }
+      );
+      if (result && result.res && result.res.ok && result.answer) answer = result.answer;
+    } catch (e) {}
+    answer = safeWords(quizCleanAnswer(answer));
+    if (!answer) answer = quizLocalAnswer(question);
+    if (!answer) answer = 'The free AI is busy right now. Tap Get answer to try again.';
+    if (btn) { btn.disabled = false; btn.textContent = 'Get answer'; }
+    if (cheatMode() === 'original') await new Promise((r) => setTimeout(r, 500 + Math.random() * 500));
+    cheatLog('\u2713 Answer: ' + answer);
+    try {
+      const list = JSON.parse(storageGet('xies_cheat_answers') || '[]');
+      list.unshift({ game: info.name, q: question.slice(0, 160), a: answer.slice(0, 120), at: Date.now() });
+      storageSet('xies_cheat_answers', JSON.stringify(list.slice(0, 8)));
+    } catch (e) {}
+    if (inp) inp.value = '';
   }
   function cheatsBuild() {
     if (cheatsPanel) return cheatsPanel;
@@ -12351,15 +12523,16 @@ viewEl.appendChild(body);}
     navLock.type = 'button';
     navLock.className = 'ch-nav';
     const lt = document.createElement('span');
-    lt.textContent = 'Locked';
+    lt.textContent = 'Answer helper';
     const soon = document.createElement('span');
     soon.className = 'soon';
-    soon.textContent = 'Soon';
+    soon.textContent = 'Live';
     navLock.appendChild(lt);
     navLock.appendChild(soon);
+    navLock.addEventListener('click', () => { cheatsClose(); openQuizPanel(true); });
     const note = document.createElement('div');
     note.className = 'ch-note';
-    note.textContent = 'More tools are on the way. They unlock here when they\u2019re ready.';
+    note.textContent = 'Answer helper opens the Quiz helper for Blooket, Gimkit and Kahoot: one short answer in big text.';
     side.appendChild(brand);
     side.appendChild(label);
     side.appendChild(navBot);

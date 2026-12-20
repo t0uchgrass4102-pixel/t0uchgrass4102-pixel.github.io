@@ -29,7 +29,7 @@ jobs:
           js = match.group(1).strip() + '\n'
           (root / 'ai').mkdir(exist_ok=True)
           (root / 'ai' / 'app.js').write_text(js, encoding='utf-8')
-          replacement = '<script src="/ai/app.js?v=111&b=1"></script>'
+          replacement = '<script src="/ai/app.js?v=112&b=1"></script>'
           html_path.write_text(html[:match.start()] + replacement + html[match.end():], encoding='utf-8')
           ai_html = root / 'ai' / 'index.html'
           if ai_html.exists():
