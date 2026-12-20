@@ -2071,6 +2071,21 @@ viewEl.appendChild(body);}
   function ytPlayerPage(yt) {
     return ytWrapUrl(yt);
   }
+  // On a Xies Server /p/ page, that server patches iframe.src so every frame is rewritten
+  // back through /p/. YouTube's own player page then loads proxied with no real referrer and
+  // stops on Error 153, so send the tab frame straight to the normal https Xies player page.
+  function ytFrameGo(frame, url) {
+    if (xiesFetchPatched) {
+      try {
+        const w = frame.contentWindow;
+        if (w && w.location && typeof w.location.replace === 'function') {
+          w.location.replace(url);
+          return;
+        }
+      } catch (e) {}
+    }
+    try { frame.src = url; } catch (e) {}
+  }
   let ytOff = null;
   function ytEnterYouTube() {
     if (ytOff) return;
@@ -2208,18 +2223,21 @@ viewEl.appendChild(body);}
     ytEnterYouTube();
     tab.ytOn = true;
     frame.removeAttribute('srcdoc');
-    frame.src = ytPlayerPage(yt) + '&t=' + Date.now();
+    ytFrameGo(frame, ytPlayerPage(yt) + '&t=' + Date.now());
     const watch = () => {
       ytWatchTimer = setTimeout(() => {
         if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        let d = null;
+        try { d = frame.contentDocument; } catch (e) {}
+        // A player page on another Xies address cannot be read from here and needs no quiet reloads.
+        if (!d) return;
         let bad = false;
         try {
-          const d = frame.contentDocument;
-          const txt = d && d.body ? (d.body.innerText || '') : '';
+          const txt = d.body ? (d.body.innerText || '') : '';
           if (/Error 153|Video player configuration error/i.test(txt)) bad = true;
         } catch (e) {}
         if (!bad) { watch(); return; }
-        frame.src = ytPlayerPage(yt) + '&t=' + Date.now();
+        ytFrameGo(frame, ytPlayerPage(yt) + '&t=' + Date.now());
         watch();
       }, 6500);
     };
@@ -8610,6 +8628,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v129', n: 'Xies 129 fixes YouTube on the backup link: on a Xies Server /p/ page the server was rewriting the YouTube player page back through /p/, so YouTube got no real referrer and stopped on Error 153. Now the player opens straight from the normal https Xies page on the backup link too, so YouTube plays there the same as on the main link.' },
     { v: 'v128', n: 'Xies 128 fixes leaving YouTube with the Home button: tapping Home while watching YouTube used to leave ad blocking, popup blocking, Cloak and ReCloak off. Now they turn back on the moment you leave YouTube, the same as loading another page, opening another tab or closing the tab.' },
     { v: 'v127', n: 'Xies 127 brings YouTube back, fixed the right way. While you are on YouTube, Xies turns off everything that can get in its way \u2014 ad blocking, popup blocking, Cloak and ReCloak \u2014 clears its saved YouTube page and loads the player on a normal https Xies page (never inside a saved or sandboxed page), so YouTube gets a real referrer and plays instead of Error 153. A fresh Watch on YouTube link sits under the player. The moment you leave YouTube \u2014 go to another page, click another tab or close the tab \u2014 ad blocking, popup blocking, Cloak and ReCloak turn back on exactly as they were.' },
     { v: 'v126', n: 'Xies 126 puts YouTube under maintenance for now: every way of opening YouTube (the YouTube home tile, a YouTube search or link, the address bar, or youtu.be) stops on a clean YouTube is under maintenance page instead of a broken player. Minecraft and Fortnite stay under maintenance too. When the new YouTube player is ready, it will come back on.' },
