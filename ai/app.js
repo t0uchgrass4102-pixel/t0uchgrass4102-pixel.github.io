@@ -250,6 +250,9 @@
   const ghCount = document.getElementById('ghCount');
   const ghCloud = document.getElementById('ghCloud');
   const ghNote = document.getElementById('ghNote');
+  const cleanForm = document.getElementById('cleanForm');
+  const cleanInput = document.getElementById('cleanInput');
+  const cleanEngine = document.getElementById('cleanEngine');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
   const exploreFreeMilk = document.getElementById('exploreFreeMilk');
@@ -1880,6 +1883,7 @@
     const tab = activeTab();
     const url = tab ? currentUrl(tab) : '';
     if (document.activeElement !== urlInput) urlInput.value = rcCloakIsOn() ? (rc.cloak.url || '') : url;
+    if (cleanInput && document.activeElement !== cleanInput) cleanInput.value = url;
     backBtn.disabled = !(tab && tab.index > 0);
     reloadBtn.disabled = !(tab && tab.index >= 0);
     homeBtn.disabled = !tab;
@@ -4064,6 +4068,7 @@
 
   function syncSettings() {
     searchEngineSel.value = storageGet('xies_search_engine') || 'bing';
+    if (cleanEngine) cleanEngine.value = searchEngineSel.value;
     setAds.setAttribute('aria-checked', blockAds ? 'true' : 'false');
     setPopups.setAttribute('aria-checked', blockPopups ? 'true' : 'false');
     if (serverUrl) serverUrl.value = serverList().join(', ');
@@ -4141,6 +4146,7 @@
   });
   searchEngineSel.addEventListener('change', () => {
     storageSet('xies_search_engine', searchEngineSel.value);
+    if (cleanEngine) cleanEngine.value = searchEngineSel.value;
   });
   setAds.addEventListener('click', () => {
     adsBtn.click();
@@ -6207,6 +6213,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v76', n: 'There is now a second, uncloaked search and address bar under the tabs, so the top bar can stay cloaked to look like your school site. Type words to search with the engine you choose in the bar (Bing, DuckDuckGo, Google or Brave, the same choice as Settings), or type a site address to open it; it always shows the real page address and goes through the Xies Server first. Alt+S jumps to it from anywhere, and everything opens clean inside Xies.' },
     { v: 'v75', n: 'Developer tools can blacklist people instantly: type an email in the blacklist box and it is blocked as soon as you press Enter, move on or tap Blacklist instantly, with no extra steps. A Blacklist button sits next to every person in the email access list, several emails can be pasted at once, the blacklisted person\u2019s access and old re-entry code are removed right away, and the block is pushed to the Xies Server so every device blocks that email.' },
     { v: 'v74', n: 'Scrolling now works everywhere on a Xies account, signed in or not: trackpad or mouse wheel over the top bars scrolls the open page or the Home screen, Page Up, Page Down, Space, Home and End scroll the open page or an open panel (Developer tools, Settings, Movies, Games, Music, Effects and the join screen), Xies focuses a newly opened page so its own trackpad and arrow key scrolling works right away, and touch scrolling is smooth with no rubber-band bounce.' },
     { v: 'v73', n: 'TikTok now works on Chromebooks: tapping TikTok opens a light Xies TikTok page instead of TikTok\u2019s heavy home page that showed a blank error 1003. Type @username to open that creator\u2019s real TikTok videos, paste any TikTok link to play it, or type words to search; a grid of popular creators opens with one tap or click. Every creator and video opens through the Xies Server, the page works with keyboard only, and searching a movie or clip from the address bar stays inside Xies.' },
@@ -9535,6 +9542,57 @@
     if (!dy) return;
     if (xiesScrollBy(dy)) e.preventDefault();
   }, true);
+  // ===== Second, uncloaked search and address bar (uses the chosen search engine and the Xies servers) =====
+  (function xiesCleanBarInit() {
+    if (document.getElementById('xies-cleanbar-style')) return;
+    const st = document.createElement('style');
+    st.id = 'xies-cleanbar-style';
+    st.textContent =
+      '.cleanbar{display:flex;align-items:center;gap:6px;padding:6px 10px;background:#0b1220;border-bottom:1px solid #1a2434;flex:none}' +
+      '.cleanbar-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;flex:none;box-shadow:0 0 8px rgba(34,197,94,.7)}' +
+      '.cleanbar input{flex:1;min-width:0;height:34px;border-radius:10px;border:1px solid #2a3650;background:#070c16;color:#e6eaf2;padding:0 12px;font:500 .8rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;outline:none}' +
+      '.cleanbar input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.18)}' +
+      '.cleanbar select{height:34px;max-width:112px;border-radius:10px;border:1px solid #2a3650;background:#0c121d;color:#cbd5e1;padding:0 6px;font:600 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;outline:none}' +
+      '.cleanbar button{appearance:none;height:34px;padding:0 14px;border-radius:10px;border:0;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;font:800 .74rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '@media (max-width:520px){.cleanbar select{max-width:86px;font-size:.66rem}.cleanbar input{font-size:.74rem}.cleanbar button{padding:0 10px}}';
+    document.head.appendChild(st);
+  })();
+  function cleanUrlFor(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    const key = s.toLowerCase().replace(/\s+/g, ' ');
+    if (!/\s/.test(key) && SITE_ALIASES[key]) return SITE_ALIASES[key];
+    if (!/\s/.test(s) && /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s)) return 'https://' + s;
+    return searchUrlFor(s);
+  }
+  if (cleanEngine) cleanEngine.value = storageGet('xies_search_engine') || 'bing';
+  if (cleanEngine) cleanEngine.addEventListener('change', () => {
+    const v = cleanEngine.value || 'bing';
+    storageSet('xies_search_engine', v);
+    if (searchEngineSel) searchEngineSel.value = v;
+  });
+  if (cleanInput) cleanInput.addEventListener('focus', () => {
+    const tab = activeTab();
+    const url = tab ? currentUrl(tab) : '';
+    if (url && cleanInput.value === url) { try { cleanInput.select(); } catch (e) {} }
+  });
+  if (cleanForm) cleanForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = String(cleanInput.value || '').trim();
+    if (!v) return;
+    const tab = activeTab();
+    if (!tab) return;
+    const url = cleanUrlFor(v);
+    if (!url) return;
+    try { cleanInput.blur(); } catch (err) {}
+    navigateTab(tab, url);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyS' || e.key === 's' || e.key === 'S')) {
+      if (cleanInput) { e.preventDefault(); cleanInput.focus(); }
+    }
+  });
   rcInit();
   const first = createTab();
   activeId = first.id;

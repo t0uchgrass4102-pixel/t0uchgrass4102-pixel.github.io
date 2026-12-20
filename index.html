@@ -1430,6 +1430,18 @@
     <button class="navbtn" id="reloadBtn" type="button" aria-label="Reload" disabled>↻</button>
   </div>
 
+  <form class="cleanbar" id="cleanForm" autocomplete="off" aria-label="Xies search bar">
+    <span class="cleanbar-dot" aria-hidden="true"></span>
+    <input id="cleanInput" type="text" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Search the web or enter an address — real URL, not cloaked" aria-label="Search the web or enter an address">
+    <select id="cleanEngine" aria-label="Search engine">
+      <option value="bing">Bing</option>
+      <option value="duckduckgo">DuckDuckGo</option>
+      <option value="google">Google</option>
+      <option value="brave">Brave</option>
+    </select>
+    <button type="submit">Search</button>
+  </form>
+
   <div class="viewport" id="viewport">
     <div class="progress" id="progress" aria-hidden="true"></div>
     <div class="start active" id="start">
@@ -2067,6 +2079,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=75"></script>
+<script src="/ai/app.js?v=76"></script>
 </body>
 </html>
