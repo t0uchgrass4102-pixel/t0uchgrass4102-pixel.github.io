@@ -1198,6 +1198,14 @@
     frame.allowFullscreen = true;
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     frame.src = url;
+    if (tab.id === activeId && !tab.gameFrame) {
+      setTimeout(() => {
+        if (!tabs.includes(tab) || tab.id !== activeId) return;
+        const ae = document.activeElement;
+        if (ae && ae !== document.body && ae !== tab.frame) return;
+        try { frame.focus(); } catch (e) {}
+      }, 450);
+    }
   }
 
   function youtubeEmbedUrl(yt) {
@@ -6199,6 +6207,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v74', n: 'Scrolling now works everywhere on a Xies account, signed in or not: trackpad or mouse wheel over the top bars scrolls the open page or the Home screen, Page Up, Page Down, Space, Home and End scroll the open page or an open panel (Developer tools, Settings, Movies, Games, Music, Effects and the join screen), Xies focuses a newly opened page so its own trackpad and arrow key scrolling works right away, and touch scrolling is smooth with no rubber-band bounce.' },
     { v: 'v73', n: 'TikTok now works on Chromebooks: tapping TikTok opens a light Xies TikTok page instead of TikTok\u2019s heavy home page that showed a blank error 1003. Type @username to open that creator\u2019s real TikTok videos, paste any TikTok link to play it, or type words to search; a grid of popular creators opens with one tap or click. Every creator and video opens through the Xies Server, the page works with keyboard only, and searching a movie or clip from the address bar stays inside Xies.' },
     { v: 'v72', n: 'Movies search drops comic-book character pages and keeps the actual films at the top, so searching Spider-Man lists Spider-Man, Spider-Man 2, Spider-Man 3, Homecoming, Into the Spider-Verse and the rest, with the right year on each one.' },
     { v: 'v71', n: 'Movies search now returns real films: typing a movie name lists the actual movies (no soundtracks, comics or lists), picks the right year from the movie title, Watch opens its trailer inside Xies and Find full movie opens the whole film search. Trending and the Action & Adventure, Comedy, Kids & Family and Sci-Fi & Fantasy rows keep loading popular movies with official trailers that play right in the purple cinema.' },
@@ -9383,6 +9392,87 @@
   });
   const srvPillInit = document.getElementById('srvPill');
   if (srvPillInit) srvPillInit.addEventListener('click', toggleServerPanel);
+  // ===== Scrolling everywhere: wheel, keyboard and touch reach the page or the home screen =====
+  (function xiesScrollSetup() {
+    if (document.getElementById('xies-scroll-style')) return;
+    const st = document.createElement('style');
+    st.id = 'xies-scroll-style';
+    st.textContent =
+      'html,body{overscroll-behavior:none}' +
+      '.start,.settings,.settings-card,.bg-card,.sound-body,.review-body,.ai-body,.joinlock,.joincard,.fx-grid,.mu-list,.gh-grid,.mh-scroll,.ch-list{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+      '.frame{touch-action:pan-x pan-y}';
+    document.head.appendChild(st);
+  })();
+  function xiesPageScrollable() {
+    const tab = activeTab();
+    if (!tab || !tab.frame || tab.gameFrame || gamesHubOn || moviesHubOn) return null;
+    return tab;
+  }
+  function xiesScrollBy(dy) {
+    const tab = activeTab();
+    if (!tab) return false;
+    if (!currentUrl(tab)) {
+      if (startEl) { startEl.scrollTop += dy; return true; }
+      return false;
+    }
+    if (tab.gameFrame || gamesHubOn || moviesHubOn) return false;
+    try {
+      const cw = tab.frame.contentWindow;
+      if (cw) { cw.scrollBy(0, dy); return true; }
+    } catch (e) {}
+    return false;
+  }
+  window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) return;
+    const t = e.target;
+    const inside = t && t.closest ? t.closest('.start,.settings,.settings-card,.bg-card,.sound-body,.review-body,.ai-body,.joinlock,.joincard,.fx-panel,.mu-panel,.gameshub,.movieshub,.ch-panel,.fx-grid,.mu-list,.gh-grid,.mh-scroll,.ch-list,.tabstrip') : null;
+    if (inside) return;
+    if (!xiesPageScrollable()) return;
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 32;
+    else if (e.deltaMode === 2) dy *= 600;
+    if (!dy) return;
+    if (xiesScrollBy(dy)) e.preventDefault();
+  }, { passive: false });
+  function xiesOverlayScrollEl() {
+    const sel = ['.gameshub.show', '.movieshub.show', '.fx-panel.show', '.mu-panel.show', '.ch-panel.show', '.joinlock:not(.rc-hidden)', '.ai.show', '.sound.show', '.review.show', '.bgpanel.show', '.settings.show'];
+    for (let i = 0; i < sel.length; i++) {
+      const el = document.querySelector(sel[i]);
+      if (!el || el.hidden) continue;
+      const inner = el.querySelector('.settings-card, .joincard, .bg-card, .review-card, .sound-card, .ch-list, .ai-body, .fx-grid, .mu-list, .sound-body, .review-body, .gh-grid, .mh-scroll');
+      if (inner && inner.scrollHeight > inner.clientHeight + 4) return inner;
+      if (el.scrollHeight > el.clientHeight + 4) return el;
+      return inner || el;
+    }
+    return null;
+  }
+  window.addEventListener('keydown', (e) => {
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT' || ae.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const ov = xiesOverlayScrollEl();
+    if (ov) {
+      let ody = 0;
+      if (e.key === 'PageDown') ody = Math.max(240, Math.round((ov.clientHeight || 500) * 0.85));
+      else if (e.key === 'PageUp') ody = -Math.max(240, Math.round((ov.clientHeight || 500) * 0.85));
+      else if ((e.key === ' ' || e.code === 'Space') && !(ae && (ae.tagName === 'BUTTON' || ae.tagName === 'A'))) ody = e.shiftKey ? -420 : 420;
+      else if (e.key === 'Home') ody = -99999;
+      else if (e.key === 'End') ody = 99999;
+      if (ody) { ov.scrollTop += ody; e.preventDefault(); }
+      return;
+    }
+    if (!xiesPageScrollable()) return;
+    const tab = activeTab();
+    const view = Math.max(240, Math.round(((tab && tab.frame && tab.frame.clientHeight) || 600) * 0.85));
+    let dy = 0;
+    if (e.key === 'PageDown') dy = view;
+    else if (e.key === 'PageUp') dy = -view;
+    else if ((e.key === ' ' || e.code === 'Space') && !(ae && (ae.tagName === 'BUTTON' || ae.tagName === 'A'))) dy = e.shiftKey ? -view : view;
+    else if (e.key === 'Home' && ae === document.body) dy = -99999;
+    else if (e.key === 'End' && ae === document.body) dy = 99999;
+    if (!dy) return;
+    if (xiesScrollBy(dy)) e.preventDefault();
+  }, true);
   rcInit();
   const first = createTab();
   activeId = first.id;
