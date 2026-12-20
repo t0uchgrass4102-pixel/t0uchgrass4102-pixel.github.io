@@ -1,1 +1,1 @@
-{"version":"2026-12-19.40","notes":"Xies Server now connects to free servers (Cloudflare Workers, Render, Deno, Oracle) with a health check and status, uses the server first for pages and games, and falls back to free relays"}
+{"version":"2026-12-19.41","notes":"Xies Server takes one or more free servers with health checks; fastest healthy server first for every page, search and game, Chromebook mode requests, next server then free relays if one goes down"}
