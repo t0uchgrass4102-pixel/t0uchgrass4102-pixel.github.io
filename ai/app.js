@@ -8559,6 +8559,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v126', n: 'Xies 126 puts YouTube under maintenance for now: every way of opening YouTube (the YouTube home tile, a YouTube search or link, the address bar, or youtu.be) stops on a clean YouTube is under maintenance page instead of a broken player. Minecraft and Fortnite stay under maintenance too. When the new YouTube player is ready, it will come back on.' },
     { v: 'v125', n: 'Xies 125 puts YouTube back inside Xies: tapping a YouTube video plays it in an Xies tab again instead of leaving Xies, with the page address matched as the referrer and up to three quiet reloads by itself if YouTube shows its error or does not start.' },
     { v: 'v124', n: 'Xies 124 fixes YouTube for real: tapping a YouTube video now opens the real YouTube watch page as its own page, the exact same way searching YouTube on Google opens it with no errors. No frame and no server fetch sit in the middle, so Error 153 can never appear again and videos play with sound, full screen, likes and everything YouTube has. Use the browser Back button to come straight back to Xies.' },
     { v: 'v123', n: 'Xies 123 fixes YouTube: videos now play straight in the Xies tab again with the player keeping the exact page address it was opened from as its referrer, so Error 153 is gone on both the main link and the backup link. If YouTube still shows its error page, Xies quietly reloads the player up to three times, and on the backup link it also tries the Xies YouTube page on the main address, always in the same Xies tab and never a new window.' },
@@ -9147,6 +9148,7 @@ viewEl.appendChild(body);}
       if (h === 'fortnite.com' || h.endsWith('.fortnite.com')) return { name: 'Fortnite', note: note };
       if (h === 'minecraftweb.pages.dev') return { name: 'Minecraft: Java Edition', note: note };
       if (h === 'minecraft.net' || h.endsWith('.minecraft.net')) return { name: 'Minecraft', note: note };
+      if (h === 'youtube.com' || h.endsWith('.youtube.com') || h === 'youtu.be') return { name: 'YouTube', note: note };
     } catch (e) {}
     return null;
   }
