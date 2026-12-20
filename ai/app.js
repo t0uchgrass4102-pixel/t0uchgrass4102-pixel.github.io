@@ -7792,6 +7792,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v104', n: 'Xies 104 keeps people\u2019s emails private. An email entered at the join screen is only checked on this device to see if it is a developer email: Xies no longer sends anyone\u2019s email to the server, no longer keeps an accounts list of other people, and nothing else about them is collected. Only the four owner emails are ever listed, under Developer tools. The join screen, Developer tools and the update notes say so plainly.' },
     { v: 'v103', n: 'Xies 103 cleans up the forms that made Google think Xies was a phishing page. There are no password boxes on Xies any more: the TikTok sign in only asks for your TikTok username (saved on this device, no password needed, nothing sent anywhere) and Xies Access saves a username and an optional note for each site instead of a password, and the AI key boxes are plain text fields. The Hide screen and the Cloak button now show a plain Untitled document instead of a Google Docs title, and the start page says Xies never asks for your password.' },
     { v: 'v102', n: 'Xies 102 puts the real games back in the Games hub. Roblox, Brookhaven RP, FNAF, FNF, Vampire Survivors, Bonk.io and Slope are back as real games that open the real game page itself through the Xies Servers, next to Eaglercraft, Minecraft Classic, Minecraft: Java Edition, Bloxd, Slither, Diep, Agar, Skribbl, Smash Karts, Shell Shockers, Krunker, Townscaper, 2048, Tetris, Pac-Man, Wordle and Lichess. The Xies-made PS5 boot animation is gone, every card still shows the game\u2019s own icon and is marked through Xies, and FNAF and FNF now open their real game embeds instead of a store page.' },
     { v: 'v101', n: 'Xies 101 is a normal update on top of 100. TikTok login works again and the For You feed loads its videos: the login sheet no longer breaks the feed script, logging in keeps your username on the Log in button and opens your own account page, and logging out puts the button back to Log in. The Games hub now has 18 real games that really play inside Xies through the Xies Servers the same way Eaglercraft does: Eaglercraft, Minecraft Classic, Minecraft: Java Edition (MinecraftWeb), Bloxd, Slither, Diep, Agar, Skribbl, Smash Karts, Shell Shockers, Krunker, Townscaper, 2048, Tetris, Pac-Man, Wordle, Lichess and PS5 Mode, with every card marked through Xies, and the store pages that did not play were swapped out for games that do.' },
@@ -9757,17 +9758,16 @@ viewEl.appendChild(body);}
   function rcWireEmail() {
     const email = rcEmail();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return;
-    const a = rcGetAccess();
-    const dev = !!(rcIsOwnerEmail(email) || (a && a.source === 'owner'));
+    // Only developer emails are checked and kept on this device; nobody else's email or info is saved or sent anywhere.
+    if (!rcIsOwnerEmail(email)) return;
     const rec = {
       email: email,
-      dev: dev,
-      tier: a ? a.tier : '',
-      source: a ? (a.source || '') : '',
+      dev: true,
+      tier: rcGetAccess() ? rcGetAccess().tier : '',
+      source: 'developer',
       acceptedAt: Date.now()
     };
     rcSaveAccounts(rcMergeAccounts([rec], rcReadAccounts()));
-    rcServerAccountsPush(rec);
     if (rcPanelIsOpen(rcDevPanel)) rcRenderAccounts();
   }
   function rcRenderAccounts() {
@@ -9777,7 +9777,7 @@ viewEl.appendChild(body);}
     if (!list.length) {
       const empty = document.createElement('p');
       empty.className = 'review-note';
-      empty.textContent = 'No cookie acceptances yet. When someone accepts cookies, their joined email and Developer or Normal tag appear here.';
+      empty.textContent = 'No developer emails seen yet. An email is only checked to see if it is a developer email, and only developer emails are listed here.';
       rcDevAccounts.appendChild(empty);
       return;
     }
@@ -10253,12 +10253,6 @@ viewEl.appendChild(body);}
           rcRenderPeople();
         } else if (rcReadPeople().length) {
           rcServerPeoplePush();
-        }
-      });
-      rcServerAccountsGet().then((list) => {
-        if (list && list.length) {
-          rcSaveAccounts(rcMergeAccounts(list, rcReadAccounts()));
-          rcRenderAccounts();
         }
       });
       rcServerBlacklistGet().then((list) => {
