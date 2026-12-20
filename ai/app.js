@@ -1590,8 +1590,8 @@ body{overflow:hidden}
 .feed{position:fixed;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
 .feed::-webkit-scrollbar{display:none}
 .card{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
-.card video{width:100%;height:100%;object-fit:contain;background:#000}
-.card img.poster{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(18px) brightness(.45);transform:scale(1.15)}
+.card video{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;background:#000}
+.card img.poster{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .2s}
 .ov{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.3),transparent 22%,transparent 55%,rgba(0,0,0,.72))}
 .cap{position:absolute;left:12px;right:90px;bottom:calc(80px + env(safe-area-inset-bottom,0px));pointer-events:none}
 .cap b{display:block;font-size:.92rem;font-weight:800;margin-bottom:4px}
@@ -1652,7 +1652,9 @@ function visibleList(){var a=acc();return items.filter(function(it){if(filterTab
 function renderFeed(){var list=visibleList();if(io)io.disconnect();feedEl.innerHTML="";emptyEl.style.display=list.length?"none":"block";if(!list.length){var a=acc();emptyEl.textContent=filterTab==="following"&&!a.following.length?"Follow creators to see them here. Tap Follow on a video.":"No videos to show yet. Scroll or search @username.";return;}
 list.forEach(function(it){var a=acc();var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
 var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
-var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";if(src)v.src=src;
+var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="auto";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";if(src)v.src=src;
+v.addEventListener("playing",function(){poster.style.opacity="0";});
+v.addEventListener("loadeddata",function(){poster.style.opacity="0";});
 v.onerror=function(){if(it.playRaw&&v.src!==it.playRaw){v.src=it.playRaw;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".sound");if(sb){sb.style.display="block";sb.textContent="Video is not available";}}};card.appendChild(v);
 var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
 var sb=document.createElement("button");sb.type="button";sb.className="sound";sb.style.display="none";sb.textContent="Tap for sound";sb.addEventListener("click",function(){try{v.muted=!v.muted;if(v.paused)v.play();sb.style.display=v.muted?"block":"none";}catch(e){}});card.appendChild(sb);
@@ -7763,7 +7765,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
-    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The Games hub now has the real Eaglercraft and every game in the hub is marked through Xies and runs through the Xies Servers and relays only, never opening the website directly: tapping Eaglercraft downloads the official Eaglercraft 1.8.8 game from eaglercraft.com through your Xies Servers, unpacks it inside Xies and runs it in the tab with keyboard, mouse, touch, fullscreen and WebGL working, and the game is kept on the device so it opens offline next time. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
+    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The Games hub now has the real Eaglercraft and every game in the hub is marked through Xies and runs through the Xies Servers only, never opening the website directly: every game page, script, style, image and asset is loaded through /p/ on your Xies Servers, Eaglercraft's official 13 MB game download also goes only through the Xies Servers, and the game is kept on the device so it opens offline next time. TikTok is now sharp and natural like the real app: the blurred cover no longer covers the video, videos fill the screen with cover, play with sound or one tap for sound, snap-scroll up and down, and the For You feed, Following, search, profiles and your own account all stay saved on the device. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
     { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. Searching YouTube now uses a clean normal YouTube search page inside Xies that shows real results through the Xies Servers and plays any video in the YouTube player, because the proxied youtube.com page itself showed You are offline, and TikTok opens the TikTok feed inside Xies with scrolling and the in-page player working.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
@@ -8066,9 +8068,9 @@ viewEl.appendChild(body);}
     const srv = serverUsable();
     const ordered = [srv].concat(srvs.filter((s) => s !== srv));
     if (fast) {
-      // Sacrificial fast loader: the server caches the game page for a day, so it opens instantly again.
-      urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
+      // Through the Xies Servers first so every asset loads through the servers; cached /game is the backup.
       urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+      urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
     } else {
       urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
       urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
@@ -8231,9 +8233,12 @@ viewEl.appendChild(body);}
     const candidates = (u) => {
       const list = [];
       try {
-        healthyServers().slice(0, 2).forEach((s) => list.push(s + '/fetch?' + gameQuery(u)));
+        healthyServers().slice(0, 4).forEach((s) => {
+          list.push(s + '/fetch?' + gameQuery(u));
+          list.push(s + '/fetch?url=' + encodeURIComponent(u));
+          list.push(s + '/p/' + u);
+        });
       } catch (e) {}
-      list.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u));
       return list;
     };
     let blob = null;
