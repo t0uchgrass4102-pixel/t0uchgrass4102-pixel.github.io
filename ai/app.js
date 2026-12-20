@@ -8160,6 +8160,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v108', n: 'Xies 108 merges the main link and the backup link for you. Both links already get every update; now Settings has a Move my Xies to the other link button that carries your join, open tabs, AI key, settings and saves over to the other address in one tap, without signing in again. It works both ways, main to backup and backup to main.' },
     { v: 'v107', n: 'Xies 107 adds the Quiz helper for Blooket, Gimkit and Kahoot. Tap Quiz in the top bar, pick the game you are playing, paste the quiz question (choices too) and tap Get answer: one short school-safe answer shows in big text using your thinking level. When the question has choices A to D they show as buttons, the right one lights up green, and tapping a choice asks about that choice in one line. The last six answers stay on this device as history and nothing ever opens or redirects to another site.' },
     { v: 'v106', n: 'Xies 106 makes Make image reliable: the picture is fetched through your Xies Server first, checked to be a real picture, and shown right in the chat; if the free picture service is busy (it makes one free image every 45 seconds) Xies says so and asks you to tap Make image again instead of showing a broken picture.' },
     { v: 'v105', n: 'Xies 105 makes the codes, Developer tools and the AI much more open. There are now six daily codes A to F: A everything 1 day, B everything 7 days, C everything 1 hour, D AI only 1 day, E everything 30 days and F everything 1 year; codes ignore spaces and dashes and yesterday\u2019s code still works today. Developer tools now lists every email you assigned with its own controls: pick the access level, type how many days they get (0 means until you stop it), save it, block them from the app or remove them, and search the whole list. Developer emails get unlimited AI that runs for as long as you want until you stop it with bigger answers, the coding workspace is not cut short, Xies AI can make pictures with the new Make image button, and Eaglercraft asks all your Xies Servers for the fastest copy at once and keeps a second saved copy in the browser so it opens fast on low end Chromebooks.' },
@@ -12324,6 +12325,72 @@ viewEl.appendChild(body);}
       '}';
     document.head.appendChild(st);
   })();
+  // ===== Move my Xies between the main link and the backup link =====
+  const XIES_MAIN_URL = 'https://t0uchgrass4102-pixel.github.io/ai/';
+  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/t0uchgrass4102-pixel.github.io/ai/';
+  function xiesOtherLink() {
+    const h = String(location.hostname || '').toLowerCase();
+    return h.indexOf('workers.dev') >= 0 ? XIES_MAIN_URL : XIES_BACKUP_URL;
+  }
+  function xiesExportAll() {
+    const out = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || k.indexOf('xies_') !== 0) continue;
+        out[k] = localStorage.getItem(k);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function xiesEncodePayload(obj) {
+    try {
+      const json = JSON.stringify(obj);
+      const bytes = unescape(encodeURIComponent(json));
+      return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (e) { return ''; }
+  }
+  function xiesDecodePayload(txt) {
+    try {
+      const b = String(txt || '').replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b + '==='.slice((b.length + 3) % 4);
+      const json = decodeURIComponent(escape(atob(pad)));
+      const obj = JSON.parse(json);
+      return obj && typeof obj === 'object' ? obj : null;
+    } catch (e) { return null; }
+  }
+  function xiesImportFromHash() {
+    try {
+      const h = String(location.hash || '');
+      const m = h.match(/xies-move=([^&]+)/);
+      if (!m) return false;
+      const data = xiesDecodePayload(decodeURIComponent(m[1]));
+      if (!data) return false;
+      let n = 0;
+      Object.keys(data).forEach((k) => {
+        if (k.indexOf('xies_') !== 0) return;
+        try { localStorage.setItem(k, String(data[k])); n += 1; } catch (e) {}
+      });
+      try { history.replaceState(null, '', String(location.href).split('#')[0]); } catch (e) {}
+      try { window.xiesMovedHere = n; } catch (e) {}
+      return n > 0;
+    } catch (e) { return false; }
+  }
+  function xiesMoveClick() {
+    const note = document.getElementById('xiesMoveNote');
+    const payload = xiesEncodePayload(xiesExportAll());
+    const url = xiesOtherLink() + '#xies-move=' + encodeURIComponent(payload);
+    try { window.xiesLastMoveUrl = url; } catch (e) {}
+    if (note) note.textContent = 'Opening the other link with your join, tabs and saves\u2026';
+    let opened = null;
+    try { opened = window.open(url, '_blank'); } catch (e) { opened = null; }
+    if (!opened) {
+      try { location.href = url; } catch (e) {}
+    }
+  }
+  xiesImportFromHash();
+  const xiesMoveBtn = document.getElementById('xiesMoveBtn');
+  if (xiesMoveBtn) xiesMoveBtn.addEventListener('click', xiesMoveClick);
   rcInit();
   const first = createTab();
   activeId = first.id;
