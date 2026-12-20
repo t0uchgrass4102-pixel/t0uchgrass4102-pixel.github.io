@@ -849,16 +849,21 @@
     return Math.round(n);
   }
   function ytServerSearch(q) {
-    const srv = serverUsable();
-    if (!srv) return Promise.reject(new Error('No Xies Server'));
     const target = q
       ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) + '&app=desktop&persist_app=1'
       : 'https://www.youtube.com/?app=desktop&persist_app=1';
-    const url = srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(target) : 'url=' + encodeURIComponent(target));
-    return fetch(url, { cache: 'no-store' }).then((res) => {
-      if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
-      return res.text();
-    }).then((html) => {
+    const cands = [];
+    try {
+      healthyServers().slice(0, 2).forEach((s) => {
+        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
+        cands.push(s + '/fetch?url=' + encodeURIComponent(target));
+      });
+    } catch (e) {}
+    cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
+    cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
+    if (!cands.length) return Promise.reject(new Error('No server'));
+    return fetchTextCandidates(cands, (t) => !!t && t.length > 5000 && t.indexOf('ytInitialData') >= 0, 10000)
+      .then((html) => {
       const data = ytInitialDataFrom(html);
       if (!data) throw new Error('No YouTube data');
       const videos = [];
@@ -1365,6 +1370,7 @@
       'tv.onerror=function(){if(it.playRaw&&tv.getAttribute("src")!==it.playRaw){tv.src=it.playRaw;var p=tv.play();if(p&&p.catch)p.catch(function(){});}else{tv.onerror=null;closeV();if(it.url)go(it.url);}};' +
       'tv.src=it.play||it.playRaw||"";var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});' +
       'tvc.textContent="";var b=document.createElement("b");b.textContent=it.views?it.views+" views":"TikTok";tvc.appendChild(b);tvc.appendChild(document.createTextNode(it.desc||""));}' +
+      'window.xiesFeedFail=function(){if(hint){hint.style.display="block";hint.textContent="TikTok is busy right now. Tap a creator above or reload to try again.";}};' +
       'window.xiesFeed=function(list){if(!Array.isArray(list)||!list.length)return;feed=list.map(function(v){return {id:v.id||"",cover:v.cover||"",coverRaw:v.coverRaw||"",views:v.views||"",desc:v.desc||"",play:v.play||"",playRaw:v.playRaw||"",author:v.author||"tiktok",url:"https://www.tiktok.com/@"+(v.author||"tiktok")+"/video/"+(v.id||"")};});render();};' +
       'function render(){grid.textContent="";var shown=0;feed.forEach(function(it,i){if(filter&&(it.desc+" "+it.views).toLowerCase().indexOf(filter)<0)return;' +
       'var b=document.createElement("button");b.type="button";b.className="vc";' +
@@ -1526,25 +1532,45 @@
       'var h=document.getElementById("home");if(h)h.addEventListener("click",function(){go("https://www.tiktok.com/");});' +
       '})();<\/script></body></html>';
   }
-  function tiktokFetchHtml(target) {
+  function fetchTextCandidates(urls, ok, timeoutMs) {
     return new Promise((resolve, reject) => {
-      const srv = serverUsable();
-      const cands = [];
-      if (srv) cands.push(srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(target) : 'url=' + encodeURIComponent(target)));
-      cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
       let i = 0;
+      let done = false;
+      const limit = timeoutMs || 8000;
       const next = () => {
-        if (i >= cands.length) { reject(new Error('TikTok did not answer')); return; }
-        const u = cands[i++];
-        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = setTimeout(() => { if (ctrl) { try { ctrl.abort(); } catch (e) {} } }, cbModeOn() ? 6500 : 9000);
-        fetch(u, ctrl ? { signal: ctrl.signal } : undefined)
+        if (done) return;
+        if (i >= urls.length) { done = true; reject(new Error('No server answered')); return; }
+        const u = urls[i++];
+        const c = typeof AbortController === 'function' ? new AbortController() : null;
+        const tm = setTimeout(() => { if (c) { try { c.abort(); } catch (e) {} } }, limit);
+        fetch(u, c ? { signal: c.signal } : undefined)
           .then((r) => (r.ok ? r.text() : Promise.reject(new Error('bad status'))))
-          .then((t) => { clearTimeout(timer); resolve(t); })
-          .catch(() => { clearTimeout(timer); next(); });
+          .then((t) => {
+            clearTimeout(tm);
+            if (done) return;
+            if (ok && !ok(t)) { next(); return; }
+            done = true;
+            resolve(t);
+          })
+          .catch(() => { clearTimeout(tm); next(); });
       };
       next();
     });
+  }
+  let ttHtmlCache = null;
+  function tiktokFetchHtml(target) {
+    if (ttHtmlCache && ttHtmlCache.target === target && Date.now() - ttHtmlCache.t < 120000) return Promise.resolve(ttHtmlCache.html);
+    const cands = [];
+    try {
+      healthyServers().slice(0, 2).forEach((s) => {
+        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
+        cands.push(s + '/fetch?url=' + encodeURIComponent(target));
+      });
+    } catch (e) {}
+    cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
+    cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
+    return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, cbModeOn() ? 8000 : 10000)
+      .then((t) => { ttHtmlCache = { target: target, t: Date.now(), html: t }; return t; });
   }
   function loadTikTokProfile(tab, prof, url, seq) {
     ensureSandboxFrame(tab);
@@ -1578,7 +1604,12 @@
     tiktokFetchHtml(target).then((html) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       const st = tiktokStateFromHtml(html);
-      if (!st || !Array.isArray(st.videoList) || !st.videoList.length) return;
+      if (!st || !Array.isArray(st.videoList) || !st.videoList.length) {
+        let wf = null;
+        try { wf = tab.frame.contentWindow; } catch (e) {}
+        if (wf && typeof wf.xiesFeedFail === 'function') wf.xiesFeedFail();
+        return;
+      }
       const author = String((st.userInfo && st.userInfo.uniqueId) || 'tiktok');
       const list = st.videoList.slice(0, 18).map((v) => {
         const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
@@ -1599,7 +1630,12 @@
       try { w = tab.frame.contentWindow; } catch (e) {}
       if (!w || typeof w.xiesFeed !== 'function') return;
       w.xiesFeed(list);
-    }).catch(() => {});
+    }).catch(() => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      let w = null;
+      try { w = tab.frame.contentWindow; } catch (e) {}
+      if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
+    });
   }
 
   function parseTwitch(rawUrl) {
