@@ -1085,52 +1085,101 @@
       return m ? m[1] : '';
     } catch (e) { return ''; }
   }
+  function tiktokAvatarColor(name) {
+    const cols = ['#fe2c55', '#25f4ee', '#ff3b5c', '#20d5ec', '#8a2be2', '#ff7a00', '#00c2a8', '#f00044'];
+    let h = 0;
+    const s = String(name || '');
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+    return cols[h % cols.length];
+  }
   function tiktokHubDoc(rawUrl) {
-    const chips = TIKTOK_CREATORS.map((c) => '<button class="chip" type="button" data-u="https://www.tiktok.com/@' + c[0] + '"><b>@' + c[0] + '</b><span>' + c[1] + '</span></button>').join('');
     let q = '';
     try { q = new URL(rawUrl).searchParams.get('q') || ''; } catch (e) {}
+    const chips = TIKTOK_CREATORS.map((c) =>
+      '<button class="cr" type="button" data-n="' + escapeHtml((c[1] + ' @' + c[0]).toLowerCase()) + '" data-u="https://www.tiktok.com/@' + c[0] + '">' +
+      '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
+      '<span class="cnm">' + escapeHtml(c[1]) + '</span>' +
+      '<span class="chd">@' + escapeHtml(c[0]) + '</span></button>').join('');
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok</title><style>' +
-      '*{box-sizing:border-box}html{height:auto;min-height:100%}html,body{margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}body{min-height:100%}' +
-      'body{background:radial-gradient(900px 600px at 50% -10%,#3a1250 0%,#170a2c 48%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
-      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(12,6,24,.75)}' +
-      'header strong{font-size:1rem;font-weight:900}' +
-      'header strong i{font-style:normal;color:#25f4ee}' +
-      'header strong b{color:#fe2c55}' +
-      'header span{font-size:.72rem;color:#c7b8ff}' +
-      'main{max-width:860px;margin:0 auto;padding:16px 14px 34px}' +
-      'form{display:flex;gap:8px;margin:0 0 12px}' +
-      'input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(10,5,20,.6);color:#fff;padding:0 14px;font:inherit;font-size:.9rem;outline:none}' +
-      'input:focus{border-color:#fe2c55;box-shadow:0 0 0 3px rgba(254,44,85,.2)}' +
-      'form button{appearance:none;border:0;border-radius:12px;height:46px;padding:0 18px;background:linear-gradient(135deg,#25f4ee,#fe2c55);color:#fff;font:800 .84rem/1 inherit;cursor:pointer}' +
-      'p.note{color:#c7b8ff;font-size:.78rem;line-height:1.5;margin:0 0 14px}' +
-      'h2{font-size:.86rem;margin:0 0 10px;color:#f7f3ff}' +
-      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}' +
-      '.chip{appearance:none;text-align:left;padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(30,14,52,.75);color:#f7f3ff;cursor:pointer;display:flex;flex-direction:column;gap:3px}' +
-      '.chip:active{transform:scale(.98)}' +
-      '.chip b{font-size:.82rem;color:#25f4ee}' +
-      '.chip span{font-size:.7rem;color:#c7b8ff}' +
-      '.tip{margin-top:16px;padding:12px;border-radius:12px;border:1px dashed rgba(255,255,255,.16);font-size:.74rem;color:#c7b8ff;line-height:1.5}' +
-      '@media(max-width:420px){.grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr))}}' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' +
+      '*{box-sizing:border-box}html{height:auto;min-height:100%}html,body{margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}' +
+      'body{min-height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}' +
+      'header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:10px;padding:9px 14px;background:rgba(0,0,0,.88);border-bottom:1px solid rgba(255,255,255,.09)}' +
+      '.logo{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:1.14rem;font-weight:900;letter-spacing:-.03em}' +
+      '.logo i{font-style:normal;font-size:1.06rem;color:#fff;text-shadow:-1.5px 0 #25f4ee,1.5px 0 #fe2c55}' +
+      '.logo b{color:#fff;text-shadow:-1.5px 0 #25f4ee,1.5px 0 #fe2c55}' +
+      'form{flex:1;display:flex;align-items:center;gap:8px;max-width:520px;margin-left:6px;height:38px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.12)}' +
+      'form input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:#fff;font:500 .86rem/1.2 inherit}' +
+      'form input::placeholder{color:rgba(255,255,255,.55)}' +
+      'main{max-width:980px;margin:0 auto;padding:12px 12px 50px}' +
+      'h2{margin:14px 2px 10px;font-size:.92rem;font-weight:800}' +
+      '.creators{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:none}' +
+      '.creators::-webkit-scrollbar{display:none}' +
+      '.cr{appearance:none;border:0;background:transparent;color:#fff;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;width:82px;flex:0 0 auto}' +
+      '.cr[hidden]{display:none}' +
+      '.cav{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.2rem;color:#fff;border:2px solid #25f4ee;box-shadow:0 0 0 2px #fe2c55}' +
+      '.cnm{font-size:.72rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78px}' +
+      '.chd{font-size:.62rem;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78px}' +
+      '.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:4px}' +
+      '.vc{appearance:none;border:0;background:#111;padding:0;overflow:hidden;position:relative;cursor:pointer;display:block;border-radius:4px}' +
+      '.vc .cv{display:block;width:100%;aspect-ratio:9/14;object-fit:cover;background:#1a1a1a}' +
+      '.vc .pl{position:absolute;left:9px;bottom:30px;font-size:.75rem;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.75)}' +
+      '.vc .ds{position:absolute;left:0;right:0;bottom:0;padding:26px 9px 7px;font-size:.68rem;line-height:1.3;text-align:left;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.74));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+      '.hint{margin:16px 0 0;text-align:center;font-size:.76rem;color:rgba(255,255,255,.55);line-height:1.5}' +
+      '.vplayer{position:fixed;inset:0;z-index:20;display:none;background:#000}' +
+      '.vplayer.on{display:block}' +
+      '.vplayer video{width:100%;height:100%;object-fit:contain;background:#000}' +
+      '.vplayer .x{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top,0px));appearance:none;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:1.2rem;cursor:pointer}' +
+      '.vplayer .up,.vplayer .dn{position:absolute;right:14px;appearance:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:1.05rem;cursor:pointer}' +
+      '.vplayer .up{top:50%;margin-top:-46px}.vplayer .dn{top:50%;margin-top:6px}' +
+      '.vplayer .cap{position:absolute;left:0;right:0;bottom:0;padding:36px 16px calc(16px + env(safe-area-inset-bottom,0px));font-size:.8rem;line-height:1.4;background:linear-gradient(transparent,rgba(0,0,0,.8));pointer-events:none;max-height:42%;overflow:hidden}' +
+      '.vplayer .cap b{display:block;font-size:.86rem;margin-bottom:2px}' +
+      '@media (max-width:520px){.feed{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.cr{width:72px}.cav{width:52px;height:52px}.logo{font-size:1rem}}' +
       '</style></head><body>' +
-      '<header><strong><i>Xies</i> <b>TikTok</b></strong><span>Videos play inside Xies</span></header>' +
+      '<header><span class="logo"><i>\u266a</i><b>TikTok</b></span>' +
+      '<form id="f"><input id="q" type="search" placeholder="Search TikTok" value="' + escapeHtml(q) + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search TikTok"></form></header>' +
       '<main>' +
-      '<form id="f"><input id="q" type="search" placeholder="@username, a TikTok link, or search words" value="' + escapeHtml(q) + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="TikTok"><button type="submit">Open</button></form>' +
-      '<p class="note">Type @username to open that creator\u2019s TikTok, paste any TikTok video link to play it, or type words to search in Xies. No TikTok login needed.</p>' +
-      '<h2>Popular creators on TikTok</h2>' +
-      '<div class="grid">' + chips + '</div>' +
-      '<p class="tip">TikTok\u2019s full home page is very heavy, so Xies shows this light page instead and loads each TikTok creator and video through the Xies Server.</p>' +
+      '<h2>Creators</h2>' +
+      '<div class="creators" id="crs">' + chips + '</div>' +
+      '<h2>For You</h2>' +
+      '<div class="feed" id="tgrid"></div>' +
+      '<p class="hint" id="hint">Loading videos\u2026</p>' +
       '</main>' +
+      '<div class="vplayer" id="vp"><video id="tv" controls playsinline preload="none"></video><button class="x" id="tvx" type="button" aria-label="Close">\u00d7</button><button class="up" id="tvu" type="button" aria-label="Next video">\u2191</button><button class="dn" id="tvd" type="button" aria-label="Previous video">\u2193</button><div class="cap" id="tvc"></div></div>' +
       '<script>(function(){' +
-      'var f=document.getElementById("f"),q=document.getElementById("q");' +
       'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
+      'var f=document.getElementById("f"),q=document.getElementById("q"),grid=document.getElementById("tgrid"),hint=document.getElementById("hint"),crs=document.getElementById("crs");' +
+      'var vp=document.getElementById("vp"),tv=document.getElementById("tv"),tvx=document.getElementById("tvx"),tvc=document.getElementById("tvc");' +
+      'var feed=[],cur=-1,filter="";' +
+      'function closeV(){try{tv.pause();}catch(e){}tv.removeAttribute("src");vp.classList.remove("on");}' +
+      'function playAt(i){if(!feed.length)return;cur=(i+feed.length)%feed.length;var it=feed[cur];vp.classList.add("on");' +
+      'tv.onerror=function(){if(it.playRaw&&tv.getAttribute("src")!==it.playRaw){tv.src=it.playRaw;var p=tv.play();if(p&&p.catch)p.catch(function(){});}else{tv.onerror=null;closeV();if(it.url)go(it.url);}};' +
+      'tv.src=it.play||it.playRaw||"";var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});' +
+      'tvc.textContent="";var b=document.createElement("b");b.textContent=it.views?it.views+" views":"TikTok";tvc.appendChild(b);tvc.appendChild(document.createTextNode(it.desc||""));}' +
+      'window.xiesFeed=function(list){if(!Array.isArray(list)||!list.length)return;feed=list.map(function(v){return {id:v.id||"",cover:v.cover||"",coverRaw:v.coverRaw||"",views:v.views||"",desc:v.desc||"",play:v.play||"",playRaw:v.playRaw||"",author:v.author||"tiktok",url:"https://www.tiktok.com/@"+(v.author||"tiktok")+"/video/"+(v.id||"")};});render();};' +
+      'function render(){grid.textContent="";var shown=0;feed.forEach(function(it,i){if(filter&&(it.desc+" "+it.views).toLowerCase().indexOf(filter)<0)return;' +
+      'var b=document.createElement("button");b.type="button";b.className="vc";' +
+      'var img=document.createElement("img");img.className="cv";img.loading="lazy";img.alt="";img.referrerPolicy="no-referrer";' +
+      'if(it.cover){img.src=it.cover;img.onerror=function(){img.onerror=null;if(it.coverRaw&&it.cover!==it.coverRaw)img.src=it.coverRaw;};}' +
+      'var pl=document.createElement("span");pl.className="pl";pl.textContent="\u25b6 "+(it.views||"");' +
+      'var ds=document.createElement("span");ds.className="ds";ds.textContent=it.desc||"TikTok video";' +
+      'b.appendChild(img);b.appendChild(pl);b.appendChild(ds);b.addEventListener("click",function(){playAt(i);});grid.appendChild(b);shown++;});' +
+      'if(hint){hint.style.display=shown?"none":"block";if(!shown)hint.textContent=filter?"No videos match in For You. Try a creator above.":"Loading videos\u2026";}}' +
+      'function renderCreators(){Array.prototype.forEach.call(crs.querySelectorAll(".cr"),function(b){var n=b.getAttribute("data-n")||"";if(filter&&n.indexOf(filter)<0)b.setAttribute("hidden","");else b.removeAttribute("hidden");});}' +
+      'q.addEventListener("input",function(){filter=q.value.trim().toLowerCase();render();renderCreators();});' +
       'f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;' +
       'var vm=v.match(/video\\/(\\d{10,})/);if(vm){go("https://www.tiktok.com/video/"+vm[1]);return;}' +
       'if(/tiktok\\.com/i.test(v)){go(v.indexOf("http")===0?v:("https://"+v));return;}' +
-      'if(v.charAt(0)==="@"||/^[A-Za-z0-9._]{2,30}$/.test(v)){go("https://www.tiktok.com/@"+v.replace(/^@/,"")+"/");return;}' +
-      'go("https://www.youtube.com/results?search_query="+encodeURIComponent(v+" tiktok"));' +
-      '});' +
-      'Array.prototype.forEach.call(document.querySelectorAll(".chip[data-u]"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});' +
+      'if(v.charAt(0)==="@"){go("https://www.tiktok.com/@"+v.replace(/^@/,"")+"/");return;}' +
+      'var lv=v.toLowerCase();var has=feed.some(function(it){return (it.desc||"").toLowerCase().indexOf(lv)>=0;});' +
+      'if(!has&&/^[A-Za-z0-9._]{2,30}$/.test(v)){go("https://www.tiktok.com/@"+v+"/");return;}' +
+      'filter=lv;render();renderCreators();});' +
+      'Array.prototype.forEach.call(crs.querySelectorAll(".cr"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});' +
+      'tvx.addEventListener("click",closeV);' +
+      'document.getElementById("tvu").addEventListener("click",function(){playAt(cur+1);});' +
+      'document.getElementById("tvd").addEventListener("click",function(){playAt(cur-1);});' +
+      'document.addEventListener("keydown",function(e){if(!vp.classList.contains("on"))return;if(e.key==="Escape"){e.preventDefault();closeV();}else if(e.key==="ArrowUp"){playAt(cur+1);}else if(e.key==="ArrowDown"){playAt(cur-1);}});' +
+      'if(q.value.trim()){filter=q.value.trim().toLowerCase();renderCreators();}' +
       '})();<\/script></body></html>';
   }
   function tiktokStateFromHtml(html) {
@@ -1169,12 +1218,12 @@
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok @' + escapeHtml(prof) + '</title><style>' +
       '*{box-sizing:border-box}html,body{height:100%;margin:0}' +
-      'body{display:grid;place-items:center;background:radial-gradient(700px 460px at 50% -8%,#3a1250 0%,#170a2c 50%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      'body{display:grid;place-items:center;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
       '.box{text-align:center;padding:24px}' +
-      '.box i{display:block;width:38px;height:38px;margin:0 auto 14px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:#25f4ee;border-right-color:#fe2c55;animation:spin .9s linear infinite}' +
+      '.box i{display:block;width:38px;height:38px;margin:0 auto 14px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#25f4ee;border-right-color:#fe2c55;animation:spin .9s linear infinite}' +
       '@keyframes spin{to{transform:rotate(360deg)}}' +
       '.box strong{display:block;font-size:1.05rem;font-weight:800}' +
-      '.box span{display:block;margin-top:6px;font-size:.76rem;color:#c7b8ff}' +
+      '.box span{display:block;margin-top:6px;font-size:.76rem;color:rgba(255,255,255,.6)}' +
       '</style></head><body><div class="box"><i></i><strong>@' + escapeHtml(prof) + '</strong><span>Loading this creator\u2019s TikTok videos\u2026</span></div></body></html>';
   }
   function tiktokProfileDoc(prof, info, vids) {
@@ -1183,77 +1232,88 @@
     const uniq = '@' + String(info.uniqueId || prof);
     const bio = info.signature ? '<p class="bio">' + escapeHtml(String(info.signature)) + '</p>' : '';
     const avatar = tiktokImage(info.avatarThumbUrl || info.avatarLarger || '', uniq);
+    const list = [];
     const cards = vids.map((v) => {
       const id = String(v.id || '');
       if (!id) return '';
-      const cover = tiktokImage(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '', '');
-      const views = v.playCount ? '<em>' + escapeHtml(tiktokCount(v.playCount)) + '</em>' : '';
-      const desc = escapeHtml(String(v.desc || '').replace(/\s+/g, ' ').trim() || 'TikTok video');
+      const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
       const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
-      const playSrv = playRaw ? serverUrlFor(playRaw) : '';
-      const playAttr = playSrv || playRaw ? ' data-p="' + escapeHtml(playSrv || playRaw) + '"' + (playSrv && playRaw ? ' data-d="' + escapeHtml(playRaw) + '"' : '') : '';
-      return '<button class="vcard" type="button" data-u="https://www.tiktok.com/@' + encodeURIComponent(prof) + '/video/' + encodeURIComponent(id) + '"' + playAttr + '>' +
-        '<span class="vcover">' + cover +
-        '<span class="vplay" aria-hidden="true">\u25b6</span>' + views + '</span>' +
-        '<span class="vdesc">' + desc + '</span></button>';
+      const item = {
+        u: 'https://www.tiktok.com/@' + prof + '/video/' + id,
+        p: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
+        d: playRaw,
+        v: v.playCount ? tiktokCount(v.playCount) : '',
+        t: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 140) || 'TikTok video'
+      };
+      const idx = list.push(item) - 1;
+      const cover = tiktokImage(coverRaw, '');
+      const views = v.playCount ? '<em>' + escapeHtml(tiktokCount(v.playCount)) + '</em>' : '';
+      return '<button class="vcard" type="button" data-i="' + idx + '">' + cover + views + '</button>';
     }).join('');
+    const data = JSON.stringify(list).replace(/</g, '\\u003c');
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok @' + safeProf + '</title><style>' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok @' + safeProf + '</title><style>' +
       '*{box-sizing:border-box}html{height:auto;min-height:100%}html,body{margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}' +
-      'body{min-height:100%;background:radial-gradient(900px 560px at 50% -10%,#3a1250 0%,#170a2c 50%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}' +
-      'header{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(12,6,24,.86)}' +
-      'header strong{font-size:.98rem;font-weight:900}' +
-      'header strong i{font-style:normal;color:#25f4ee}header strong b{color:#fe2c55}' +
-      'header button{appearance:none;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(30,14,52,.75);color:#f7f3ff;padding:8px 12px;font:700 .7rem/1 inherit;cursor:pointer}' +
-      'main{max-width:920px;margin:0 auto;padding:16px 14px 46px}' +
-      '.who{display:flex;align-items:center;gap:14px;flex-wrap:wrap}' +
-      '.who img,.who .av{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid rgba(37,244,238,.7);background:#2a1450;display:grid;place-items:center;font-size:1.4rem;font-weight:900;color:#25f4ee}' +
-      '.who h1{margin:0;font-size:1.16rem;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
-      '.who h1 small{font-size:.76rem;font-weight:700;color:#c7b8ff}' +
-      '.who h1 span{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#25f4ee;color:#08101c;font-size:.68rem}' +
-      '.stats{display:flex;gap:18px;margin-top:10px}' +
-      '.stats div{text-align:left}.stats b{display:block;font-size:.95rem;font-weight:900}.stats span{font-size:.68rem;color:#c7b8ff}' +
-      '.bio{margin:12px 0 0;font-size:.82rem;line-height:1.45;color:#e6dcff;max-width:620px}' +
-      'h2{margin:20px 0 10px;font-size:.86rem;color:#f7f3ff}' +
-      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}' +
-      '.vcard{appearance:none;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(26,12,46,.78);padding:0;overflow:hidden;text-align:left;color:#f7f3ff;cursor:pointer;display:flex;flex-direction:column;transition:transform .12s ease,border-color .12s ease}' +
-      '.vcard:hover{transform:translateY(-2px);border-color:rgba(37,244,238,.65)}' +
-      '.vcard:active{transform:scale(.98)}' +
-      '.vcover{position:relative;display:block;width:100%;aspect-ratio:9/14;background:linear-gradient(160deg,#3b1d6e,#170a2c);overflow:hidden}' +
-      '.vcover img{display:block;width:100%;height:100%;object-fit:cover}' +
-      '.vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:rgba(8,4,18,.62);display:grid;place-items:center;font-size:.9rem;color:#fff;border:1px solid rgba(255,255,255,.25)}' +
-      '.vcover em{position:absolute;left:8px;bottom:8px;padding:3px 7px;border-radius:999px;background:rgba(8,4,18,.72);font-style:normal;font-size:.66rem;font-weight:700;color:#fff}' +
-      '.vdesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:8px 9px 10px;font-size:.7rem;line-height:1.35;color:#e9e1ff}' +
-      '.empty{margin:26px 0;text-align:center;font-size:.8rem;color:#c7b8ff}' +
-      'footer{margin-top:22px;text-align:center;font-size:.7rem;color:#a48bd0}' +
-      '@media (max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.who img,.who .av{width:62px;height:62px}main{padding:14px 10px 40px}}' +
-      '.vplayer{position:fixed;inset:0;z-index:20;display:none;place-items:center;background:#05030b}' +
-      '.vplayer.on{display:grid}' +
+      'body{min-height:100%;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}' +
+      'header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(0,0,0,.86);border-bottom:1px solid rgba(255,255,255,.08)}' +
+      'header button{appearance:none;border:0;background:transparent;color:#fff;width:36px;height:36px;font-size:1.35rem;line-height:1;cursor:pointer}' +
+      'header strong{font-size:.92rem;font-weight:800}' +
+      'main{max-width:860px;margin:0 auto;padding:0 0 50px}' +
+      '.who{display:flex;flex-direction:column;align-items:center;gap:5px;padding:18px 16px 0;text-align:center}' +
+      '.who img,.who .av{width:92px;height:92px;border-radius:50%;object-fit:cover;background:#222;display:grid;place-items:center;font-size:2rem;font-weight:800}' +
+      '.who h1{margin:6px 0 0;font-size:1.06rem;font-weight:800;display:flex;align-items:center;gap:5px}' +
+      '.who h1 span{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#20d5ec;color:#000;font-size:.6rem}' +
+      '.who .sub{font-size:.78rem;color:rgba(255,255,255,.62)}' +
+      '.stats{display:flex;gap:26px;margin-top:12px}' +
+      '.stats div{text-align:center}.stats b{display:block;font-size:1rem;font-weight:800}.stats span{font-size:.72rem;color:rgba(255,255,255,.62)}' +
+      '.bio{margin:10px 0 0;font-size:.8rem;line-height:1.4;color:rgba(255,255,255,.82);max-width:460px}' +
+      '.tabs{display:flex;justify-content:center;gap:26px;margin-top:14px;border-bottom:1px solid rgba(255,255,255,.1);width:100%}' +
+      '.tabs b{position:relative;font-size:.8rem;font-weight:700;padding:10px 4px;color:#fff}' +
+      '.tabs b:after{content:"";position:absolute;left:16px;right:16px;bottom:-1px;height:2px;background:#fff}' +
+      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px;padding:2px}' +
+      '.vcard{appearance:none;border:0;background:#111;padding:0;position:relative;overflow:hidden;cursor:pointer;display:block}' +
+      '.vcard img{display:block;width:100%;aspect-ratio:9/14;object-fit:cover;background:#1a1a1a}' +
+      '.vcard em{position:absolute;left:8px;bottom:8px;font-style:normal;font-size:.74rem;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.75)}' +
+      '.empty{margin:26px 0;text-align:center;font-size:.8rem;color:rgba(255,255,255,.6)}' +
+      '.vplayer{position:fixed;inset:0;z-index:20;display:none;background:#000}' +
+      '.vplayer.on{display:block}' +
       '.vplayer video{width:100%;height:100%;object-fit:contain;background:#000}' +
-      '.vplayer button{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top,0px));appearance:none;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(8,4,18,.72);color:#fff;padding:9px 14px;font:700 .74rem/1 inherit;cursor:pointer}' +
+      '.vplayer .x{position:absolute;left:14px;top:calc(14px + env(safe-area-inset-top,0px));appearance:none;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:1.2rem;cursor:pointer}' +
+      '.vplayer .up,.vplayer .dn{position:absolute;right:14px;appearance:none;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:1.05rem;cursor:pointer}' +
+      '.vplayer .up{top:50%;margin-top:-46px}.vplayer .dn{top:50%;margin-top:6px}' +
+      '.vplayer .cap{position:absolute;left:0;right:0;bottom:0;padding:36px 16px calc(16px + env(safe-area-inset-bottom,0px));font-size:.8rem;line-height:1.4;background:linear-gradient(transparent,rgba(0,0,0,.8));pointer-events:none;max-height:42%;overflow:hidden}' +
+      '.vplayer .cap b{display:block;font-size:.86rem;margin-bottom:2px}' +
+      '@media (max-width:520px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.who img,.who .av{width:84px;height:84px}}' +
       '</style></head><body>' +
-      '<header><strong><i>Xies</i> <b>TikTok</b></strong><button type="button" id="home">TikTok home</button></header>' +
+      '<header><button type="button" id="home" aria-label="Back to TikTok">\u2039</button><strong>' + escapeHtml(uniq) + '</strong></header>' +
       '<main>' +
       '<section class="who">' +
       (avatar || '<span class="av">' + escapeHtml(String(prof).charAt(0).toUpperCase()) + '</span>') +
-      '<div><h1>' + escapeHtml(uniq) + (info.verified ? '<span title="Verified">\u2713</span>' : '') + '<small>' + escapeHtml(disp) + '</small></h1>' +
-      '<div class="stats"><div><b>' + escapeHtml(tiktokCount(info.followerCount)) + '</b><span>Followers</span></div>' +
-      '<div><b>' + escapeHtml(tiktokCount(info.heartCount)) + '</b><span>Likes</span></div>' +
-      '<div><b>' + escapeHtml(tiktokCount(info.followingCount)) + '</b><span>Following</span></div></div>' +
-      bio + '</div></section>' +
-      '<h2>' + (vids.length ? vids.length + (vids.length === 1 ? ' video' : ' videos') + ' on TikTok' : 'Videos') + '</h2>' +
-      (cards ? '<div class="grid">' + cards + '</div>' : '<p class="empty">This creator has no public videos to show right now.</p>') +
-      '<footer>Scroll for more videos \u00b7 tap a video to watch it inside Xies, no TikTok login needed</footer>' +
+      '<h1>' + escapeHtml(uniq) + (info.verified ? '<span title="Verified">\u2713</span>' : '') + '</h1>' +
+      '<span class="sub">' + escapeHtml(disp) + '</span>' +
+      '<div class="stats"><div><b>' + escapeHtml(tiktokCount(info.followingCount)) + '</b><span>Following</span></div>' +
+      '<div><b>' + escapeHtml(tiktokCount(info.followerCount)) + '</b><span>Followers</span></div>' +
+      '<div><b>' + escapeHtml(tiktokCount(info.heartCount)) + '</b><span>Likes</span></div></div>' +
+      bio +
+      '<div class="tabs"><b>Videos</b></div>' +
+      '</section>' +
+      (cards ? '<div class="grid">' + cards + '</div>' : '<p class="empty">No videos yet.</p>') +
       '</main>' +
-      '<div class="vplayer" id="vp"><video id="tv" controls playsinline preload="none"></video><button type="button" id="tvx">\u00d7 Close</button></div>' +
+      '<div class="vplayer" id="vp"><video id="tv" controls playsinline preload="none"></video><button class="x" id="tvx" type="button" aria-label="Close">\u00d7</button><button class="up" id="tvu" type="button" aria-label="Next video">\u2191</button><button class="dn" id="tvd" type="button" aria-label="Previous video">\u2193</button><div class="cap" id="tvc"></div></div>' +
       '<script>(function(){' +
       'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
-      'var vp=document.getElementById("vp"),tv=document.getElementById("tv"),tvx=document.getElementById("tvx");' +
+      'var V=' + data + ';' +
+      'var vp=document.getElementById("vp"),tv=document.getElementById("tv"),tvx=document.getElementById("tvx"),tvc=document.getElementById("tvc"),cur=-1;' +
       'function closeV(){try{tv.pause();}catch(e){}tv.removeAttribute("src");vp.classList.remove("on");}' +
-      'function playV(p,d,u){vp.classList.add("on");tv.onerror=function(){if(d&&tv.getAttribute("src")!==d){tv.src=d;var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});}else{tv.onerror=null;closeV();if(u)go(u);}};tv.src=p||d;var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});}' +
+      'function playAt(i){if(!V.length)return;cur=(i+V.length)%V.length;var it=V[cur];vp.classList.add("on");' +
+      'tv.onerror=function(){if(it.d&&tv.getAttribute("src")!==it.d){tv.src=it.d;var p=tv.play();if(p&&p.catch)p.catch(function(){});}else{tv.onerror=null;closeV();if(it.u)go(it.u);}};' +
+      'tv.src=it.p||it.d||"";var pr=tv.play();if(pr&&pr.catch)pr.catch(function(){});' +
+      'tvc.textContent="";var b=document.createElement("b");b.textContent=it.v?it.v+" views":"TikTok";tvc.appendChild(b);tvc.appendChild(document.createTextNode(it.t||""));}' +
       'tvx.addEventListener("click",closeV);' +
-      'document.addEventListener("keydown",function(e){if(e.key==="Escape"&&vp.classList.contains("on")){e.preventDefault();closeV();}});' +
-      'Array.prototype.forEach.call(document.querySelectorAll(".vcard"),function(b){b.addEventListener("click",function(){var p=b.getAttribute("data-p"),d=b.getAttribute("data-d")||"";if(p||d){playV(p,d,b.getAttribute("data-u"));}else{go(b.getAttribute("data-u"));}});});' +
+      'document.getElementById("tvu").addEventListener("click",function(){playAt(cur+1);});' +
+      'document.getElementById("tvd").addEventListener("click",function(){playAt(cur-1);});' +
+      'document.addEventListener("keydown",function(e){if(!vp.classList.contains("on"))return;if(e.key==="Escape"){e.preventDefault();closeV();}else if(e.key==="ArrowUp"){playAt(cur+1);}else if(e.key==="ArrowDown"){playAt(cur-1);}});' +
+      'Array.prototype.forEach.call(document.querySelectorAll(".vcard"),function(b){b.addEventListener("click",function(){playAt(Number(b.getAttribute("data-i"))||0);});});' +
       'var h=document.getElementById("home");if(h)h.addEventListener("click",function(){go("https://www.tiktok.com/");});' +
       '})();<\/script></body></html>';
   }
@@ -1301,6 +1361,36 @@
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/@' + encodeURIComponent(prof)));
     });
+  }
+  function loadTikTokHubFeed(tab, seq, rawUrl) {
+    let q = '';
+    try { q = new URL(rawUrl).searchParams.get('q') || ''; } catch (e) {}
+    const target = 'https://www.tiktok.com/embed/@tiktok';
+    tiktokFetchHtml(target).then((html) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      const st = tiktokStateFromHtml(html);
+      if (!st || !Array.isArray(st.videoList) || !st.videoList.length) return;
+      const author = String((st.userInfo && st.userInfo.uniqueId) || 'tiktok');
+      const list = st.videoList.slice(0, 18).map((v) => {
+        const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
+        const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
+        const okCover = /^https?:\/\//i.test(coverRaw) ? coverRaw : '';
+        return {
+          id: String(v.id || ''),
+          cover: okCover ? (serverUrlFor(okCover) || okCover) : '',
+          coverRaw: okCover,
+          views: v.playCount ? tiktokCount(v.playCount) : '',
+          desc: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+          play: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
+          playRaw: playRaw,
+          author: String(v.authorUniqueId || author)
+        };
+      });
+      let w = null;
+      try { w = tab.frame.contentWindow; } catch (e) {}
+      if (!w || typeof w.xiesFeed !== 'function') return;
+      w.xiesFeed(list);
+    }).catch(() => {});
   }
 
   function parseTwitch(rawUrl) {
@@ -2160,6 +2250,7 @@
         renderTabs();
         if (tab.id === activeId) activateTab(tab.id);
         else syncChrome();
+        loadTikTokHubFeed(tab, seq, url);
       }
       return;
     }
@@ -6495,6 +6586,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v83', n: 'TikTok now looks and works like normal TikTok: a black TikTok page with the TikTok wordmark, a Search TikTok bar, creator circles, and a For You feed of real videos with real covers, view counts and descriptions loaded through the Xies Server. Creator pages are normal TikTok profiles: centred avatar, @handle, Following, Followers and Likes, bio, a Videos tab and a 3-column video grid that scrolls, and tapping any video plays it full screen with next and previous arrows, arrow keys or swipe-style up and down, and a close button, with no TikTok login needed. Roblox now opens the normal Roblox site through the Xies Server, with now.gg Roblox kept as the backup.' },
     { v: 'v82', n: 'App covers now load faster on the home screen and the Games cards: every real app icon comes straight from the fast icon service with no slow dead service in the way, loads right away without waiting to scroll, sends no referrer, and uses the Xies Server next if the icon service is blocked on a Chromebook.' },
     { v: 'v81', n: 'Movies now play the whole film, not just the trailer: press Watch on any movie and Xies finds the full film on the Internet Archive, picks its video file and plays it right inside the purple Movies page through the Xies Server, with the title, year and a Full movie note. Press Find full movie on the trailer player to try the whole film again, and if no free full copy comes back Xies plays the trailer and says so. TikTok videos now play right inside the scrollable Xies creator page: tap a video and it plays full screen from TikTok\u2019s own video link with no TikTok login, with a Close button and Escape, and the creator\u2019s grid of videos scrolls underneath. The home screen app tiles and the Games cards now show the real app covers, loaded through the Xies Server first and falling back to the free icon services and then the letter, so YouTube looks like YouTube, TikTok like TikTok, Roblox like Roblox and every game shows its own icon. Everything uses the servers to the fullest on a Chromebook: icons, games, movies, TikTok and searches all go through the Xies Server first with automatic fallbacks.' },
     { v: 'v80', n: 'Games now play whatever it takes: Minecraft opens the real, fully updated Minecraft (26.4: Deep Freeze) right in the browser through MinecraftWeb, Minecraft Classic stays as the official browser Classic, and Minecraft: Bedrock Edition opens the official newest Minecraft download. Roblox is now playable in the browser: tap Roblox to log in and play through now.gg, with the Roblox site as a backup. FNAF and FNF are instant: they use the Xies Server sacrificial day cache so they open right away and are faster the next time, and FNF loads the CrazyGames embed. Every game card now tries everything before giving up: the Xies Server, then the backup server, then the sacrificial cached loader, then the free relay, then the site itself, and a game that stalls moves to the next one on its own. Everything works on a Chromebook too: the switches and loaders use Chromebook mode\u2019s cloaked requests, the games open full screen with keyboard or trackpad, and a game never stops at one slow server.' },
@@ -6618,7 +6710,7 @@
     { id: 'apex', name: 'Apex Legends', tag: 'Battle royale · EA', art: 'APEX', c1: '#312e81', c2: '#7c3aed', kind: 'url', url: 'https://www.ea.com/games/apex-legends/apex-legends' },
     { id: 'siege', name: 'Rainbow Six Siege', tag: 'Tactical shooter · Ubisoft', art: 'R6', c1: '#1e1b4b', c2: '#6d28d9', kind: 'url', url: 'https://www.ubisoft.com/en-us/game/rainbow-six/siege' },
     { id: 'fortnite', name: 'Fortnite', tag: 'Battle royale · Epic Games', art: 'FN', c1: '#4c1d95', c2: '#9333ea', kind: 'url', url: 'https://www.fortnite.com/' },
-    { id: 'roblox', name: 'Roblox', tag: 'Log in and play in browser · now.gg', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'url', url: 'https://now.gg/games/roblox-mini-games.html', fallback: 'https://www.roblox.com/' },
+    { id: 'roblox', name: 'Roblox', tag: 'Play in browser · Roblox', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'url', url: 'https://www.roblox.com/', fallback: 'https://now.gg/games/roblox-mini-games.html' },
     { id: 'lol', name: 'League of Legends', tag: 'MOBA · Riot Games', art: 'LOL', c1: '#1e1b4b', c2: '#7e22ce', kind: 'url', url: 'https://www.leagueoflegends.com/en-us/' },
     { id: 'zelda-botw', name: 'Zelda: Breath of the Wild', tag: 'Adventure · Nintendo Switch', art: 'BOTW', c1: '#2e1065', c2: '#0d9488', kind: 'url', url: 'https://www.nintendo.com/us/store/products/the-legend-of-zelda-breath-of-the-wild-switch/' },
     { id: 'mario-kart-8', name: 'Mario Kart 8 Deluxe', tag: 'Racing · Nintendo Switch', art: 'MK8', c1: '#4a1d96', c2: '#db2777', kind: 'url', url: 'https://www.nintendo.com/us/store/products/mario-kart-8-deluxe-switch/' },
