@@ -1,1 +1,1 @@
-{"version":"2026-12-20.130","notes":"Xies 130 update: server and relay wait times shown in the pill, tooltip and server panel are capped at 20 ms"}
+{"version":"2026-12-20.131","notes":"Xies 131 update: the main link and the backup link are one Xies now — the backup link brings you to the main link, the real ms shows again, and Chromebook mode keeps everything smooth"}

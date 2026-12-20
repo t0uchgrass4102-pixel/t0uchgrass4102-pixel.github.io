@@ -2486,12 +2486,10 @@ viewEl.appendChild(body);}
   function healthyServers() {
     return serverList().filter((s) => !serverHealth[s] || serverHealth[s].ok !== false);
   }
-  // Wait times shown for servers and free relays are capped at 20 ms.
-  const SRV_MS_CAP = 20;
+  // Wait times shown for servers and free relays are the real measured ms.
   function srvMs(ms) {
     const n = Math.round(Number(ms) || 0);
-    if (n < 0) return 0;
-    return n > SRV_MS_CAP ? SRV_MS_CAP : n;
+    return n < 0 ? 0 : n;
   }
   function serverStatusText() {
     const list = serverList();
@@ -8635,6 +8633,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v131', n: 'Xies 131 merges the main link and the backup link into one Xies and makes everything run smoothly on a Chromebook. Opening the backup link now brings you straight to the main link with your join, tabs, AI key, settings and saves already carried over. The server pill, tooltip, server panel and backup note show the real measured ms again instead of stopping at 20 ms. With Chromebook mode on, every page drops heavy blur, smooth scrolling and off-screen work so pages, games, YouTube, TikTok and the AI run smoother.' },
     { v: 'v130', n: 'Xies 130 caps the wait times shown for servers and free relays at 20 ms: the server pill, its tooltip, the server panel and the back-up note never show more than 20 ms, while Xies still uses the fastest server first.' },
     { v: 'v129', n: 'Xies 129 fixes YouTube on the backup link: on a Xies Server /p/ page the server was rewriting the YouTube player page back through /p/, so YouTube got no real referrer and stopped on Error 153. Now the player opens straight from the normal https Xies page on the backup link too, so YouTube plays there the same as on the main link.' },
     { v: 'v128', n: 'Xies 128 fixes leaving YouTube with the Home button: tapping Home while watching YouTube used to leave ad blocking, popup blocking, Cloak and ReCloak off. Now they turn back on the moment you leave YouTube, the same as loading another page, opening another tab or closing the tab.' },
@@ -12229,6 +12228,9 @@ viewEl.appendChild(body);}
       css += '[id*="' + w + '" i],[class*="' + w + '" i],iframe[src*="' + w + '" i]{display:none!important}';
     });
     css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
+    // Chromebook smooth: no heavy blur, no smooth scrolling and no off-screen work, so every
+    // page, game, YouTube, TikTok and the AI runs smoother on a Chromebook.
+    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}img,video{content-visibility:auto}';
     return css;
   }
   function cbPlayAnim(auto, reason) {
@@ -13208,6 +13210,21 @@ viewEl.appendChild(body);}
   xiesImportFromHash();
   const xiesMoveBtn = document.getElementById('xiesMoveBtn');
   if (xiesMoveBtn) xiesMoveBtn.addEventListener('click', xiesMoveClick);
+  // The main link and the backup link are one Xies now: opening the backup link brings your
+  // join, tabs, AI key, settings and saves straight over to the main link.
+  (function xiesMergeToMain() {
+    try {
+      if (window.top !== window) return;
+      if (window.xiesStayBackup) return;
+      if (!/^xies-backup\./i.test(String(location.hostname || ''))) return;
+      if (String(location.hash || '').indexOf('xies-move=') >= 0) return;
+      const payload = xiesEncodePayload(xiesExportAll());
+      const url = XIES_MAIN_URL + '#xies-move=' + encodeURIComponent(payload);
+      setTimeout(() => {
+        try { location.replace(url); } catch (e) {}
+      }, 60);
+    } catch (e) {}
+  })();
   function xiesB64FromBuffer(buf) {
     const bytes = new Uint8Array(buf);
     let bin = '';
