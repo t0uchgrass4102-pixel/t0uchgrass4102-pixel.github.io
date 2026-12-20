@@ -1,1 +1,1 @@
-{"version":"2026-12-19.90","notes":"Chromebook mode says Chromebook mode on when it turns on by itself, and Chromebook mode, encoded server loads, Settings switches, search engine sync and Alt+S were tested with a ChromeOS browser"}
+{"version":"2026-12-19.91","notes":"Background prefetch with loading bars on app tiles and recently opened sites, instant tab switching, automatic retry on another Xies Server before errors, scrollable home screen, and one address bar at the top"}

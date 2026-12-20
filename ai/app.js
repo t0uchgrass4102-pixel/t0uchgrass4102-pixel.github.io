@@ -323,6 +323,50 @@
   let settingsOpen = false;
   let blockPopups = storageGet('xies_block_popups') !== '0';
   const pageCache = new Map();
+  // Recently opened sites, shown as tiles on the home screen and prefetched in the background.
+  const RECENT_KEY = 'xies_recent_sites';
+  const RECENT_MAX = 8;
+  function siteHostOf(url) {
+    try { return new URL(url).hostname.toLowerCase().replace(/^www\./, ''); } catch (e) { return ''; }
+  }
+  function searchUrlLike(url) {
+    try {
+      const u = new URL(url);
+      return /(^|\.)(bing|google|duckduckgo|brave|yahoo|ecosia|startpage)\./i.test(u.hostname) &&
+        /\/(search|webhp|html)(\/|\?|$)/i.test(u.pathname + '/');
+    } catch (e) { return false; }
+  }
+  function recentSites() {
+    let list = [];
+    try {
+      const parsed = JSON.parse(storageGet(RECENT_KEY) || '[]');
+      if (Array.isArray(parsed)) list = parsed;
+    } catch (e) { list = []; }
+    const out = [];
+    const seen = {};
+    list.forEach((item) => {
+      const u = typeof item === 'string' ? item : String((item && item.url) || '');
+      if (!/^https?:\/\//i.test(u)) return;
+      const host = siteHostOf(u);
+      if (!host || seen[host]) return;
+      const title = item && item.title ? String(item.title).trim().slice(0, 60) : '';
+      seen[host] = true;
+      out.push({ url: u, host: host, title: title || host, t: (item && item.t) || 0 });
+    });
+    return out.slice(0, RECENT_MAX);
+  }
+  function recordRecentSite(url, title) {
+    if (!/^https?:\/\//i.test(String(url || ''))) return;
+    const host = siteHostOf(url);
+    if (!host || host === location.hostname || searchUrlLike(url)) return;
+    const old = recentSites();
+    const prev = old.filter((s) => s.host === host)[0];
+    if (prev && !title && prev.url === url) return;
+    const list = old.filter((s) => s.host !== host);
+    list.unshift({ url: url, host: host, title: String(title || '').trim().slice(0, 60) || host, t: Date.now() });
+    try { storageSet(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX))); } catch (e) {}
+    if (typeof paintRecentTiles === 'function') paintRecentTiles();
+  }
   const ytCache = new Map();
   let fmMode = false;
   let fixOpen = false;
@@ -2154,6 +2198,10 @@
     progressEl.classList.toggle('on', !!(tab && tab.loading));
     if (tab) startEl.classList.toggle('active', url === '');
     document.body.classList.toggle('on-start', !tab || url === '');
+    if (!tab || url === '') {
+      if (typeof paintRecentTiles === 'function') paintRecentTiles();
+      if (typeof homePrefetchSoon === 'function') homePrefetchSoon();
+    }
     if (aiOpen) updateAiContext();
   }
 
@@ -2288,6 +2336,8 @@
       return;
     }
 
+    if (adoptPreloadedFrame(tab, url, seq)) return;
+
     const srv = serverUsable();
     const appHost = appHostOf(url);
     if (srv) {
@@ -2362,18 +2412,14 @@
       tab.pageUrl = url;
       tab.frame.srcdoc = isBlackApp(url, html) ? appFallbackDoc(url, html) : prepareHtml(html, url, blockAds, blockPopups);
       tab.loading = false;
+      tileBarState(url, 'done');
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
       watchBlankPage(tab, seq, url);
     }).catch((err) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-      tab.title = 'Can\u2019t load';
-      tab.loading = false;
-      tab.frame.srcdoc = errorDoc(url, err);
-      renderTabs();
-      if (tab.id === activeId) activateTab(tab.id);
-      else syncChrome();
+      showLoadError(tab, url, seq, err);
     });
   }
 
@@ -2381,15 +2427,67 @@
     const tried = tab.proxyTried || (tab.proxyTried = []);
     const up = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999));
     const next = up.find((s) => tried.indexOf(s) < 0);
-    if (!next) return false;
+    if (!next) {
+      proxiedFallback(tab, url, seq);
+      return true;
+    }
     tried.push(next);
     tab.proxyGotReport = false;
     loadEmbed(tab, next + '/p/' + url);
     setTimeout(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
+      // This Xies Server did not answer in time: retry automatically on the next one before any error shows.
+      tab.proxyGotReport = false;
       loadProxiedPage(tab, url, seq);
-    }, 9000);
+    }, cbModeOn() ? 6500 : 7500);
     return true;
+  }
+  function proxiedFallback(tab, url, seq) {
+    if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+    if (!/^https?:\/\//i.test(url)) {
+      showLoadError(tab, url, seq, new Error('All Xies Servers and free relays failed or timed out.'));
+      return;
+    }
+    const cached = pageCache.get(url);
+    if (cached) {
+      renderFetchedPage(tab, url, seq, cached);
+      return;
+    }
+    ensureSandboxFrame(tab);
+    tab.frame.srcdoc = LOADING_DOC;
+    fetchViaProxy(url).then((html) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      renderFetchedPage(tab, url, seq, html);
+    }).catch((err) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      showLoadError(tab, url, seq, err);
+    });
+  }
+  function renderFetchedPage(tab, url, seq, html) {
+    if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+    pageCache.set(url, html);
+    if (pageCache.size > 36) pageCache.delete(pageCache.keys().next().value);
+    tab.title = extractTitle(html, url);
+    tab.rawHtml = html;
+    tab.pageUrl = url;
+    tab.loading = false;
+    ensureSandboxFrame(tab);
+    tab.frame.srcdoc = prepareHtml(html, url, blockAds, blockPopups);
+    tileBarState(url, 'done');
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+  }
+  function showLoadError(tab, url, seq, err) {
+    if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+    tab.title = 'Can\u2019t load';
+    tab.loading = false;
+    ensureSandboxFrame(tab);
+    tab.frame.srcdoc = errorDoc(url, err);
+    tileBarState(url, 'fail');
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
   }
 
   function watchBlankPage(tab, seq, url) {
@@ -2449,6 +2547,8 @@
       tab.history.push(url);
       tab.index = tab.history.length - 1;
     }
+    recordRecentSite(url, '');
+    if (/^https?:\/\//i.test(url)) tileBarState(url, 'loading');
     loadUrl(tab, url);
   }
 
@@ -2480,6 +2580,18 @@
       '.explore{gap:8px;margin-top:34px}' +
       '.explore-btn{background:rgba(88,28,135,.34);border:1px solid rgba(168,85,247,.32);color:#d9c8f7;padding:8px 13px;font-size:.74rem}' +
       '.explore-btn:active{transform:scale(.97);background:rgba(126,34,206,.48)}' +
+      '.start{overflow-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+      '.start-inner{padding-bottom:8px}' +
+      '.tile-bar{position:absolute;left:8px;right:8px;bottom:6px;z-index:3;height:3px;border-radius:999px;background:rgba(10,5,20,.42);overflow:hidden;opacity:0;transition:opacity .25s;pointer-events:none}' +
+      '.tile.loading .tile-bar,.tile.done .tile-bar{opacity:1}' +
+      '.tile-bar i{display:block;height:100%;width:32%;border-radius:999px;background:linear-gradient(90deg,#c084fc,#f0abfc);opacity:0}' +
+      '.tile.loading .tile-bar i{opacity:1;animation:tileBarMove .9s ease-in-out infinite alternate}' +
+      '.tile.done .tile-bar i{width:100%;opacity:1;animation:none;transition:width .16s linear}' +
+      '@keyframes tileBarMove{from{transform:translateX(-45%)}to{transform:translateX(260%)}}' +
+      '#xiesPreloadHost{position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}' +
+      '.xies-preload-frame{position:fixed;left:-9999px;top:0;width:414px;height:760px;border:0;visibility:hidden;opacity:0;pointer-events:none}' +
+      '.recent-head{margin:26px 0 10px;text-align:left;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#b39ddb}' +
+      '#recentTiles{margin-top:0}' +
       '.start-note{color:#b9a3d6;font-size:.72rem;margin:24px auto 0;max-width:420px}' +
       '@media (max-width:640px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 8px}.tile{font-size:.68rem}.tile-icon{width:54px;height:54px;border-radius:16px;font-size:1.32rem}.xies-start-search{height:56px;border-radius:18px;padding:0 16px;margin-bottom:28px}.xies-start-search input{font-size:.98rem}}' +
       '@media (max-width:420px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tile{font-size:.62rem}.tile-icon{width:50px;height:50px;border-radius:15px;font-size:1.2rem}}';
@@ -2563,19 +2675,59 @@
     next();
   }
 
-  // Quick link tiles
-  QUICK_LINKS.forEach((item) => {
+  // ===== Start tiles: loading bar, recent sites and background prefetch =====
+  const startTileEls = {};
+  const tilePrefetchAt = {};
+  function startTileKey(url) {
+    try {
+      const u = new URL(url);
+      return (u.protocol + '//' + u.hostname.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '')).toLowerCase();
+    } catch (e) { return String(url || '').toLowerCase(); }
+  }
+  function tileBarState(url, state) {
+    const key = startTileKey(url);
+    const list = (startTileEls[key] || []).filter((el) => el && el.isConnected);
+    if (!list.length) return;
+    startTileEls[key] = list;
+    list.forEach((b) => {
+      const bar = b.querySelector('.tile-bar i');
+      if (state === 'loading') {
+        b.classList.remove('done');
+        b.classList.add('loading');
+        if (bar) bar.style.width = '';
+        return;
+      }
+      b.classList.remove('loading');
+      if (state === 'done') {
+        if (bar) bar.style.width = '100%';
+        b.classList.add('done');
+        setTimeout(() => {
+          b.classList.remove('done');
+          if (bar) bar.style.width = '';
+        }, 850);
+      } else {
+        b.classList.remove('done');
+        if (bar) bar.style.width = '';
+      }
+    });
+  }
+  function makeStartTile(item) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tile';
     const ic = document.createElement('span');
     ic.className = 'tile-icon';
-    ic.style.background = item.color;
+    ic.style.background = item.color || 'linear-gradient(135deg,#4c1d95,#7c3aed)';
     const letter = document.createElement('b');
     letter.className = 'tile-letter';
-    letter.textContent = item.letter;
+    letter.textContent = item.letter || String(item.name || '?').charAt(0).toUpperCase();
     ic.appendChild(letter);
     if (item.url) addAppCover(ic, item.url, letter);
+    const bar = document.createElement('span');
+    bar.className = 'tile-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    bar.appendChild(document.createElement('i'));
+    ic.appendChild(bar);
     const label = document.createElement('span');
     label.textContent = item.name;
     b.appendChild(ic);
@@ -2586,9 +2738,251 @@
         return;
       }
       const tab = activeTab();
-      if (tab) navigateTab(tab, item.url);
+      if (!tab || !item.url) return;
+      tileBarState(item.url, 'loading');
+      navigateTab(tab, item.url);
     });
-    tilesEl.appendChild(b);
+    if (item.url) {
+      const key = startTileKey(item.url);
+      (startTileEls[key] || (startTileEls[key] = [])).push(b);
+    }
+    return b;
+  }
+
+  // Quick link tiles
+  QUICK_LINKS.forEach((item) => {
+    tilesEl.appendChild(makeStartTile(item));
+  });
+
+  // Recently opened sites: same tiles, prefetched in the background.
+  let recentWrapEl = null;
+  let recentTilesEl = null;
+  function ensureRecentWrap() {
+    if (recentWrapEl) return recentWrapEl;
+    if (!tilesEl || !tilesEl.parentNode) return null;
+    const wrap = document.createElement('div');
+    wrap.id = 'recentWrap';
+    const head = document.createElement('div');
+    head.className = 'recent-head';
+    head.textContent = 'Recently opened';
+    const grid = document.createElement('div');
+    grid.className = 'tiles';
+    grid.id = 'recentTiles';
+    wrap.appendChild(head);
+    wrap.appendChild(grid);
+    const host = tilesEl.parentNode;
+    const explore = host.querySelector('.explore');
+    if (explore) host.insertBefore(wrap, explore);
+    else if (tilesEl.nextSibling) host.insertBefore(wrap, tilesEl.nextSibling);
+    else host.appendChild(wrap);
+    recentWrapEl = wrap;
+    recentTilesEl = grid;
+    return wrap;
+  }
+  function paintRecentTiles() {
+    const wrap = ensureRecentWrap();
+    if (!wrap || !recentTilesEl) return;
+    const list = recentSites();
+    const key = list.map((s) => s.url).join('|');
+    if (wrap.getAttribute('data-key') === key) return;
+    wrap.setAttribute('data-key', key);
+    recentTilesEl.textContent = '';
+    if (!list.length) {
+      wrap.style.display = 'none';
+      return;
+    }
+    wrap.style.display = 'block';
+    list.forEach((s) => {
+      const name = (s.title && s.title.length <= 20) ? s.title : s.host;
+      const tile = makeStartTile({ name: name, url: s.url, letter: s.host.charAt(0).toUpperCase() });
+      recentTilesEl.appendChild(tile);
+    });
+  }
+  paintRecentTiles();
+
+  // Background preload: load each tile's page through a Xies Server in a hidden frame, two at a
+  // time. Tapping the tile adopts that frame, so it opens instantly, and each tile shows a
+  // short loading bar while its page loads.
+  const preloadFrames = new Map();
+  const preloadQueue = [];
+  const preloadQueued = {};
+  let preloadRunning = 0;
+  const PRELOAD_WORKERS = 2;
+  const PRELOAD_MAX = 8;
+  const preloadHostEl = document.createElement('div');
+  preloadHostEl.id = 'xiesPreloadHost';
+  document.body.appendChild(preloadHostEl);
+  function prefetchableUrl(url) {
+    if (!/^https:\/\//i.test(String(url || ''))) return false;
+    const host = siteHostOf(url);
+    if (!host || host === location.hostname) return false;
+    if (searchUrlLike(url)) return false;
+    if (parseYouTube(url) || parseYouTubeHome(url) || parseTikTok(url) || isTikTokUrl(url)) return false;
+    if (parseTwitch(url) || parseKick(url) || parseArchiveMovie(url)) return false;
+    return true;
+  }
+  function removePreload(key) {
+    const item = preloadFrames.get(key);
+    if (!item) return;
+    preloadFrames.delete(key);
+    if (preloadQueued[key] === 'done') preloadQueued[key] = '';
+    if (item.iframe && item.iframe.parentNode) item.iframe.parentNode.removeChild(item.iframe);
+  }
+  function evictOldestPreload() {
+    if (!preloadFrames.size) return false;
+    let victim = '';
+    for (const entry of preloadFrames) {
+      if (entry[1].state === 'ready') { victim = entry[0]; break; }
+    }
+    if (!victim) victim = preloadFrames.keys().next().value;
+    removePreload(victim);
+    return true;
+  }
+  function preloadHTMLFallback(url) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.resolve('');
+    const cached = pageCache.get(url);
+    if (cached) return Promise.resolve(cached);
+    const fast = fastCache.get(url);
+    if (fast && fast.html && Date.now() - fast.t < 300000) return Promise.resolve(fast.html);
+    return fetchViaProxy(url).then((html) => (html && html.length > 40 ? html : '')).catch(() => '');
+  }
+  function queueTilePrefetch(url) {
+    if (!prefetchableUrl(url)) return;
+    const key = startTileKey(url);
+    if (preloadQueued[key]) return;
+    preloadQueued[key] = 'queued';
+    preloadQueue.push({ url: url, key: key });
+    runTilePrefetch();
+  }
+  function runTilePrefetch() {
+    while (preloadRunning < PRELOAD_WORKERS && preloadQueue.length) {
+      const job = preloadQueue.shift();
+      if (preloadFrames.has(job.key)) { preloadQueued[job.key] = 'done'; continue; }
+      const srv = serverUsable();
+      preloadRunning++;
+      tileBarState(job.url, 'loading');
+      if (!srv) {
+        // No Xies Server right now: fetch the HTML through the free relays and keep it ready.
+        preloadHTMLFallback(job.url).then((html) => {
+          preloadRunning--;
+          if (html) {
+            pageCache.set(job.url, html);
+            if (pageCache.size > 36) pageCache.delete(pageCache.keys().next().value);
+            preloadQueued[job.key] = 'done';
+            tilePrefetchAt[job.key] = Date.now();
+            tileBarState(job.url, 'done');
+          } else {
+            preloadQueued[job.key] = '';
+            tileBarState(job.url, 'fail');
+          }
+          setTimeout(runTilePrefetch, 160);
+        });
+        continue;
+      }
+      let guard = 0;
+      while (preloadFrames.size >= PRELOAD_MAX && guard < PRELOAD_MAX + 2) {
+        guard++;
+        if (!evictOldestPreload()) break;
+      }
+      const frame = document.createElement('iframe');
+      frame.className = 'xies-preload-frame';
+      frame.setAttribute('title', 'Preloaded page');
+      frame.setAttribute('tabindex', '-1');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+      frame.setAttribute('allowfullscreen', '');
+      frame.allowFullscreen = true;
+      frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      const item = { key: job.key, url: job.url, iframe: frame, state: 'loading', title: '', servers: [srv] };
+      preloadFrames.set(job.key, item);
+      preloadQueued[job.key] = 'done';
+      let finished = false;
+      const finish = (ok) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timer);
+        preloadRunning--;
+        if (preloadFrames.get(job.key) !== item) {
+          setTimeout(runTilePrefetch, 120);
+          return;
+        }
+        if (ok) {
+          item.state = 'ready';
+          tilePrefetchAt[job.key] = Date.now();
+          tileBarState(job.url, 'done');
+        } else {
+          removePreload(job.key);
+          preloadQueued[job.key] = '';
+          tileBarState(job.url, 'fail');
+        }
+        setTimeout(runTilePrefetch, 160);
+      };
+      frame.addEventListener('load', () => finish(true));
+      const timer = setTimeout(() => finish(false), cbModeOn() ? 9000 : 11000);
+      frame.src = srv + '/p/' + job.url;
+      preloadHostEl.appendChild(frame);
+    }
+  }
+  function claimPreloadedFrame(url) {
+    const key = startTileKey(url);
+    const item = preloadFrames.get(key);
+    if (!item) return null;
+    preloadFrames.delete(key);
+    preloadQueued[key] = '';
+    if (item.state !== 'ready') {
+      if (item.iframe.parentNode) item.iframe.parentNode.removeChild(item.iframe);
+      setTimeout(runTilePrefetch, 80);
+      return null;
+    }
+    return item;
+  }
+  function adoptPreloadedFrame(tab, url, seq) {
+    const item = claimPreloadedFrame(url);
+    if (!item) return false;
+    const frame = item.iframe;
+    frame.className = 'frame';
+    frame.removeAttribute('title');
+    frame.removeAttribute('tabindex');
+    frame.removeAttribute('aria-hidden');
+    const old = tab.frame;
+    if (old && old !== frame && old.parentNode) old.parentNode.removeChild(old);
+    viewportEl.appendChild(frame);
+    tab.frame = frame;
+    tab.loading = false;
+    tab.rawHtml = null;
+    tab.title = item.title || siteHostOf(url) || 'Page';
+    tab.pageUrl = url;
+    tab.proxyGotReport = true;
+    tab.proxyTried = (item.servers || []).slice();
+    tileBarState(url, 'done');
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+    setTimeout(runTilePrefetch, 100);
+    return true;
+  }
+  function startHomePrefetch() {
+    const seen = {};
+    const add = (url) => {
+      if (!prefetchableUrl(url)) return;
+      const k = startTileKey(url);
+      if (seen[k]) return;
+      seen[k] = true;
+      queueTilePrefetch(url);
+    };
+    QUICK_LINKS.forEach((item) => { if (item.url && !item.action) add(item.url); });
+    recentSites().forEach((s) => add(s.url));
+  }
+  let homePrefetchAt = 0;
+  function homePrefetchSoon() {
+    if (Date.now() - homePrefetchAt < 12000) return;
+    homePrefetchAt = Date.now();
+    setTimeout(startHomePrefetch, 400);
+  }
+  window.addEventListener('online', () => { setTimeout(startHomePrefetch, 600); });
+  window.addEventListener('offline', () => {
+    Object.keys(preloadQueued).forEach((k) => { if (preloadQueued[k] === 'queued') preloadQueued[k] = ''; });
+    preloadQueue.length = 0;
   });
 
   document.querySelectorAll('.explore-btn').forEach((btn) => {
@@ -2951,7 +3345,20 @@
         break;
       }
     }
-    if (!tab) return;
+    if (!tab) {
+      for (const entry of preloadFrames) {
+        const item = entry[1];
+        if (item && item.iframe && item.iframe.contentWindow === e.source) {
+          if (data.type === 'proxy-url') {
+            if (typeof data.title === 'string' && data.title.trim()) item.title = data.title.trim().slice(0, 80);
+            item.state = 'ready';
+            tileBarState(item.url, 'done');
+          }
+          return;
+        }
+      }
+      return;
+    }
     if (data.type === 'navigate' && typeof data.url === 'string') {
       const u = normalizeUrl(data.url);
       if (u) navigateTab(tab, u);
@@ -2973,8 +3380,12 @@
       const u = data.url;
       tab.proxyGotReport = true;
       tab.pageUrl = u;
-      tab.title = String(data.title || '').trim() || (function () { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Page'; } })();
+      const reportTitle = String(data.title || '').trim();
+      tab.title = reportTitle || (function () { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Page'; } })();
       tab.loading = false;
+      tileBarState(u, 'done');
+      if (reportTitle) recordRecentSite(u, reportTitle);
+      paintRecentTiles();
       if (tab.history && tab.history[tab.index] !== u) tab.history[tab.index] = u;
       renderTabs();
       if (tab.id === activeId) syncChrome();
@@ -6676,6 +7087,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v91', n: 'Xies now loads pages before you tap them: the home screen app tiles and your recently opened sites each show a short loading bar while their page is preloaded in the background through your Xies Servers, and recently opened sites get their own row of tiles on the home screen. Opening a prefetched page and switching between tabs is instant because every open tab and prefetched page stays loaded, and when a page fails on one Xies Server Xies retries it automatically on the next server and then the free relays before any error shows. The home screen scrolls freely, and the extra second search bar is gone so there is one address bar at the top.' },
     { v: 'v90', n: 'Chromebook mode now says the right thing when it turns on by itself: on a Chromebook the banner says Chromebook mode on, and it only says Linewize detected when Linewize was really found on the page. Chromebook mode was also tested with a ChromeOS browser: it turns itself on, it stays off after you turn it off yourself, its cloaked server requests and its encoded Xies Server fetch work, the Settings switches, the search engine sync between Settings and the second bar, and Alt+S all work on a Chromebook.' },
     { v: 'v89', n: 'The Blocked page now fits a short Chromebook window: the whole page shows from the top and scrolls, so the door, the Blocked title, the address and the Try again button are always visible instead of the top being cut off.' },
     { v: 'v88', n: 'The Effects button on the home screen now opens the Effects soundboard like it should. Before, tapping Effects opened the Background picker instead, so the soundboard never appeared; now Effects is the soundboard, and Background still opens from its own button in the top bar. Everything else in the top bar and on the home screen was checked and already opens its right panel.' },
@@ -10293,7 +10705,8 @@
       '.start,.gh-grid,.mh-scroll,.ch-list,.settings-card,.bg-card,.sound-body,.review-body,.ai-body{scrollbar-width:thin;scrollbar-color:rgba(168,85,247,.45) transparent}' +
       '.start::-webkit-scrollbar,.gh-grid::-webkit-scrollbar,.mh-scroll::-webkit-scrollbar{width:8px;height:8px}' +
       '.start::-webkit-scrollbar-thumb,.gh-grid::-webkit-scrollbar-thumb,.mh-scroll::-webkit-scrollbar-thumb{background:rgba(168,85,247,.42);border-radius:999px}' +
-      '.frame{touch-action:pan-x pan-y}';
+      '.frame{display:block!important;visibility:hidden;pointer-events:none;touch-action:pan-x pan-y}' +
+      '.frame.active{visibility:visible;pointer-events:auto}';
     document.head.appendChild(st);
   })();
   function xiesPageScrollable() {
@@ -10414,7 +10827,9 @@
   });
   window.addEventListener('keydown', (e) => {
     if (e.altKey && !e.ctrlKey && !e.metaKey && (e.code === 'KeyS' || e.key === 's' || e.key === 'S')) {
-      if (cleanInput) { e.preventDefault(); cleanInput.focus(); }
+      e.preventDefault();
+      if (cleanInput) cleanInput.focus();
+      else if (urlInput) { urlInput.focus(); try { urlInput.select(); } catch (err) {} }
     }
   });
   rcInit();
