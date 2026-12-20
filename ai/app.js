@@ -4047,22 +4047,28 @@ viewEl.appendChild(body);}
     return AI_TIMES[v] ? v : 'normal';
   }
 
+  function aiOwnerNow() {
+    try { return typeof rcIsOwnerEmail === 'function' && rcIsOwnerEmail(rcEmail()); } catch (e) { return false; }
+  }
+
   function aiPlan() {
     const sKey = aiStrengthKey();
     const tKey = aiTimeKey();
     const s = AI_STRENGTHS[sKey];
     const t = AI_TIMES[tKey];
-    const waitMs = Math.max(6000, Math.round(t.baseMs * s.waitFactor));
+    const dev = aiOwnerNow();
+    const waitMs = dev ? 300000 : Math.max(6000, Math.round(t.baseMs * s.waitFactor));
     return {
       strength: sKey,
-      strengthLabel: s.label,
+      strengthLabel: s.strengthLabel || s.label,
       time: tKey,
       timeLabel: t.label,
       models: s.models,
-      maxTokens: s.maxTokens,
+      maxTokens: dev ? 4000 : s.maxTokens,
       temperature: s.temperature,
       timeoutMs: waitMs,
-      waitSec: Math.round(waitMs / 1000)
+      waitSec: Math.round(waitMs / 1000),
+      dev: dev
     };
   }
 
@@ -4074,6 +4080,7 @@ viewEl.appendChild(body);}
       const k = typeof akActive === 'function' ? akActive() : null;
       if (k) return 'Your key \u00b7 ' + (k.name || k.provider) + ' \u00b7 ' + String(k.model).slice(0, 30);
     }
+    if (p.dev) return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Developer \u00b7 unlimited, runs until you stop it';
     return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
   }
 
@@ -4081,7 +4088,7 @@ viewEl.appendChild(body);}
     const p = aiPlan();
     [aiStrengthSel, aiStrengthQuick].forEach((el) => { if (el) el.value = p.strength; });
     [aiTimeSel, aiTimeQuick].forEach((el) => { if (el) el.value = p.time; });
-    if (aiTuneNote) aiTuneNote.textContent = p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+    if (aiTuneNote) aiTuneNote.textContent = p.dev ? 'Developer \u00b7 unlimited' : (p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's');
     syncAiScreenTuning();
   }
 
@@ -4277,6 +4284,31 @@ viewEl.appendChild(body);}
         const div = document.createElement('div');
         div.className = 'ai-msg ' + (m.role === 'user' ? 'user' : m.role === 'error' ? 'error' : 'bot');
         div.textContent = m.role === 'assistant' ? safeWords(m.content) : m.content;
+        if (m.image) {
+          const img = document.createElement('img');
+          img.alt = m.imageAlt || 'Xies AI image';
+          img.loading = 'lazy';
+          img.style.cssText = 'display:block;max-width:100%;border-radius:12px;margin-top:8px;background:rgba(255,255,255,.06)';
+          img.src = m.image;
+          img.addEventListener('error', () => {
+            if (img.getAttribute('data-fallback') === '1') {
+              img.alt = 'The picture could not load. Tap Make image to try again.';
+              return;
+            }
+            img.setAttribute('data-fallback', '1');
+            if (m.imageDirect && img.src !== m.imageDirect) img.src = m.imageDirect;
+          });
+          div.appendChild(img);
+          if (m.imageDirect) {
+            const link = document.createElement('a');
+            link.href = m.imageDirect;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = 'Open picture in a new tab';
+            link.style.cssText = 'display:inline-block;margin-top:6px;font-size:.76rem';
+            div.appendChild(link);
+          }
+        }
         if (m.role === 'assistant') {
           const blocks = wsCodeBlocks(m.content);
           if (blocks.length) {
@@ -4885,6 +4917,7 @@ viewEl.appendChild(body);}
     storageSet('xies_daily_used', JSON.stringify({ day: dailyDayStr(), n: Math.max(0, Math.round(n)) }));
   }
   function dailyLeft() {
+    if (aiOwnerNow()) return Infinity;
     const max = dailyMax();
     if (!max) return Infinity;
     return Math.max(0, max - dailyUsed());
@@ -4893,6 +4926,7 @@ viewEl.appendChild(body);}
     const max = dailyMax();
     const used = dailyUsed();
     const has = dailyHasKey();
+    if (aiOwnerNow()) return 'Developer email: unlimited AI \u2014 it runs for as long as you want until you stop it. ' + used + ' AI request' + (used === 1 ? '' : 's') + ' today.';
     const head = has ? 'Personal API key is saved on this device. ' : 'Xies AI is completely free \u2014 no key and no account needed. ';
     if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 no daily limit, free forever.';
     const left = Math.max(0, max - used);
@@ -4919,6 +4953,7 @@ viewEl.appendChild(body);}
     return { id: 'daily', name: 'Personal key', key: key, provider: provider, model: model, base: '' };
   }
   function dailyBlockedMessage() {
+    if (aiOwnerNow()) return '';
     const max = dailyMax();
     if (!max) return '';
     if (dailyLeft() > 0) return '';
@@ -4927,6 +4962,7 @@ viewEl.appendChild(body);}
   function dailyUse() {
     dailySetUsed(dailyUsed() + 1);
     paintDailyNote();
+    if (aiOwnerNow()) return;
     const max = dailyMax();
     const left = dailyLeft();
     if (max && left > 0 && left <= 2) {
@@ -5137,6 +5173,55 @@ viewEl.appendChild(body);}
     }
     return 'Try breaking the question into smaller steps: write what you know, what you need to find, and one step that gets you closer. Ask again in a few seconds if you want the free AI to explain it in more detail.';
   }
+  function aiImageUrl(prompt) {
+    const clean = String(prompt || '').replace(/[^\w\s.,'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) || 'a simple picture';
+    const seed = Math.floor(Math.random() * 1000000);
+    return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(clean + ', school safe, clean digital art, no text') +
+      '?width=768&height=768&seed=' + seed + '&nologo=true';
+  }
+  function aiImageServe(url) {
+    try {
+      const srv = serverUsable();
+      if (srv) return srv + '/fetch?url=' + encodeURIComponent(url);
+    } catch (e) {}
+    return url;
+  }
+  function aiAskImage(text) {
+    if (aiMaintBlocked()) {
+      aiMessages.push({ role: 'error', content: aiMaintMessage() });
+      aiRender();
+      return;
+    }
+    const dblock = dailyBlockedMessage();
+    if (dblock) {
+      aiMessages.push({ role: 'error', content: dblock });
+      aiRender();
+      paintDailyNote();
+      return;
+    }
+    const typed = String(text || '').trim().slice(0, 300);
+    if (!typed) {
+      aiMessages.push({ role: 'error', content: 'Type what you want the picture to show, then tap Make image. For example: a frog riding a bike.' });
+      aiRender();
+      try { aiInput.focus(); } catch (e) {}
+      return;
+    }
+    dailyUse();
+    aiMessages.push({ role: 'user', content: 'Make an image: ' + typed });
+    const direct = aiImageUrl(typed);
+    aiMessages.push({
+      role: 'assistant',
+      content: 'Here is your picture of \u201c' + typed + '\u201d.',
+      image: aiImageServe(direct),
+      imageDirect: direct,
+      imageAlt: 'Xies AI image of ' + typed
+    });
+    aiRender();
+    aiInput.value = '';
+    aiInput.style.height = 'auto';
+    if (aiFoot) aiFoot.textContent = aiStatusText();
+  }
+
   async function aiAsk(text) {
     if (aiBusy) return;
     const question = String(text || '').trim().slice(0, 1200);
@@ -5560,6 +5645,10 @@ viewEl.appendChild(body);}
     chip.addEventListener('click', () => {
       if (chip.id === 'aiScreen') {
         aiAskScreen();
+        return;
+      }
+      if (chip.id === 'aiImg') {
+        aiAskImage(aiInput.value);
         return;
       }
       aiAsk(chip.getAttribute('data-prompt') || chip.textContent);
@@ -7792,6 +7881,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v105', n: 'Xies 105 makes the codes, Developer tools and the AI much more open. There are now six daily codes A to F: A everything 1 day, B everything 7 days, C everything 1 hour, D AI only 1 day, E everything 30 days and F everything 1 year; codes ignore spaces and dashes and yesterday\u2019s code still works today. Developer tools now lists every email you assigned with its own controls: pick the access level, type how many days they get (0 means until you stop it), save it, block them from the app or remove them, and search the whole list. Developer emails get unlimited AI that runs for as long as you want until you stop it with bigger answers, the coding workspace is not cut short, Xies AI can make pictures with the new Make image button, and Eaglercraft asks all your Xies Servers for the fastest copy at once and keeps a second saved copy in the browser so it opens fast on low end Chromebooks.' },
     { v: 'v104', n: 'Xies 104 keeps people\u2019s emails private. An email entered at the join screen is only checked on this device to see if it is a developer email: Xies no longer sends anyone\u2019s email to the server, no longer keeps an accounts list of other people, and nothing else about them is collected. Only the four owner emails are ever listed, under Developer tools. The join screen, Developer tools and the update notes say so plainly.' },
     { v: 'v103', n: 'Xies 103 cleans up the forms that made Google think Xies was a phishing page. There are no password boxes on Xies any more: the TikTok sign in only asks for your TikTok username (saved on this device, no password needed, nothing sent anywhere) and Xies Access saves a username and an optional note for each site instead of a password, and the AI key boxes are plain text fields. The Hide screen and the Cloak button now show a plain Untitled document instead of a Google Docs title, and the start page says Xies never asks for your password.' },
     { v: 'v102', n: 'Xies 102 puts the real games back in the Games hub. Roblox, Brookhaven RP, FNAF, FNF, Vampire Survivors, Bonk.io and Slope are back as real games that open the real game page itself through the Xies Servers, next to Eaglercraft, Minecraft Classic, Minecraft: Java Edition, Bloxd, Slither, Diep, Agar, Skribbl, Smash Karts, Shell Shockers, Krunker, Townscaper, 2048, Tetris, Pac-Man, Wordle and Lichess. The Xies-made PS5 boot animation is gone, every card still shows the game\u2019s own icon and is marked through Xies, and FNAF and FNF now open their real game embeds instead of a store page.' },
@@ -8147,14 +8237,16 @@ viewEl.appendChild(body);}
       tx.objectStore('files').put(blob, 'ec188');
     } catch (e) {}
   }
-  async function ecFetchZip(url, onProgress) {
-    const r = await fetch(url, { cache: 'force-cache' });
+  async function ecFetchZip(url, onProgress, signal) {
+    const r = await fetch(url, { cache: 'force-cache', signal: signal || undefined });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const total = Number(r.headers.get('content-length') || 0);
     if (!r.body || !r.body.getReader) {
       const b = await r.blob();
       if (onProgress) onProgress(1);
-      return await b.arrayBuffer();
+      const buf = await b.arrayBuffer();
+      ecZipCheck(buf);
+      return buf;
     }
     const reader = r.body.getReader();
     const chunks = [];
@@ -8169,7 +8261,36 @@ viewEl.appendChild(body);}
     const all = new Uint8Array(got);
     let off = 0;
     chunks.forEach((ch) => { all.set(ch, off); off += ch.length; });
+    ecZipCheck(all.buffer);
     return all.buffer;
+  }
+  function ecZipCheck(buf) {
+    const u8 = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+    if (!(u8[0] === 0x50 && u8[1] === 0x4b)) throw new Error('Not a zip');
+    if (buf.byteLength < 100000) throw new Error('Too small');
+  }
+  function ecCacheOpen() {
+    try {
+      if (window.caches && typeof caches.open === 'function') return caches.open('xies-eaglercraft');
+    } catch (e) {}
+    return Promise.resolve(null);
+  }
+  async function ecCacheGet() {
+    try {
+      const c = await ecCacheOpen();
+      if (!c) return null;
+      const hit = await c.match('/__xies_eaglercraft_game');
+      if (!hit) return null;
+      const b = await hit.blob();
+      return b && b.size > 100000 ? b : null;
+    } catch (e) { return null; }
+  }
+  async function ecCachePut(blob) {
+    try {
+      const c = await ecCacheOpen();
+      if (!c) return;
+      await c.put('/__xies_eaglercraft_game', new Response(blob, { headers: { 'Content-Type': 'text/html' } }));
+    } catch (e) {}
   }
   async function ecUnzipHtml(buf) {
     const dv = new DataView(buf);
@@ -8252,40 +8373,62 @@ viewEl.appendChild(body);}
       ecShow(tab, existing);
       return;
     }
+    const cached = await ecCacheGet();
+    if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+    if (cached) {
+      ecIdbPut(cached);
+      ecShow(tab, cached);
+      return;
+    }
     const zips = [
       'https://cdn.eaglercraft.net/objects/dl/1.8.8-wasm/1.8.8-wasm-4f737b4a.zip',
       'https://cdn.eaglercraft.net/objects/dl/1.8.8/1.8.8-b22437bf.zip',
       'https://cdn.eaglercraft.net/objects/dl/1.5.2/Eaglercraft_1.5.2-sp2.01_Offline.zip'
     ];
-    const candidates = (u) => {
-      const list = [];
-      try {
-        healthyServers().slice(0, 4).forEach((s) => {
-          list.push(s + '/fetch?' + gameQuery(u));
-          list.push(s + '/fetch?url=' + encodeURIComponent(u));
-          list.push(s + '/p/' + u);
-        });
-      } catch (e) {}
-      return list;
+    // Ask every Xies Server for the same zip at once: the first one to answer wins, so low end
+    // Chromebooks do not sit through slow servers one after another.
+    const ctrls = [];
+    let bestPct = 0;
+    const onP = (p) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      const pct = Math.round(p * 92);
+      if (pct <= bestPct) return;
+      bestPct = pct;
+      tab.frame.srcdoc = ecLoadingDoc(Math.min(92, pct), p >= 1 ? 'Unpacking Eaglercraft\u2026' : 'Downloading Eaglercraft\u2026 ' + Math.round(p * 100) + '%');
     };
+    const stopOthers = () => {
+      ctrls.forEach((c) => { try { c.abort(); } catch (e) {} });
+    };
+    const downloadOne = (z) => new Promise((resolve) => {
+      const srvs = healthyServers().slice(0, 4);
+      if (!srvs.length) { resolve(null); return; }
+      let left = srvs.length;
+      let won = false;
+      srvs.forEach((s) => {
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+        if (ctl) ctrls.push(ctl);
+        ecFetchZip(s + '/fetch?' + gameQuery(z), onP, ctl ? ctl.signal : undefined).then((buf) => {
+          if (won) return;
+          won = true;
+          resolve(buf);
+        }, () => {
+          if (won) return;
+          left -= 1;
+          if (left <= 0) resolve(null);
+        });
+      });
+    });
     let blob = null;
     for (const z of zips) {
-      if (blob) break;
-      const urls = candidates(z);
-      for (const u of urls) {
-        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-        try {
-          const buf = await ecFetchZip(u, (p) => {
-            if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-            tab.frame.srcdoc = ecLoadingDoc(Math.min(92, Math.round(p * 92)), p >= 1 ? 'Unpacking Eaglercraft\u2026' : 'Downloading Eaglercraft\u2026 ' + Math.round(p * 100) + '%');
-          });
-          if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-          tab.frame.srcdoc = ecLoadingDoc(96, 'Unpacking Eaglercraft\u2026');
-          const html = await ecUnzipHtml(buf);
-          blob = new Blob([html], { type: 'text/html' });
-          break;
-        } catch (err) {}
-      }
+      if (blob || tab.loadSeq !== seq || !tabs.includes(tab)) break;
+      const buf = await downloadOne(z);
+      if (!buf || tab.loadSeq !== seq || !tabs.includes(tab)) continue;
+      stopOthers();
+      tab.frame.srcdoc = ecLoadingDoc(95, 'Unpacking Eaglercraft\u2026');
+      try {
+        const html = await ecUnzipHtml(buf);
+        blob = new Blob([html], { type: 'text/html' });
+      } catch (err) { blob = null; }
     }
     if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
     if (!blob) {
@@ -8294,6 +8437,7 @@ viewEl.appendChild(body);}
       return;
     }
     ecIdbPut(blob);
+    ecCachePut(blob);
     ecShow(tab, blob);
   }
   function openXiesGame(g) {
@@ -9483,11 +9627,14 @@ viewEl.appendChild(body);}
     custom: null
   };
   const RC_TIERS = {
-    A: { label: 'Everything \u00b7 1 day (owner emails unlimited)', days: 0, all: true },
-    B: { label: 'Everything \u00b7 1 day', days: 7, all: true },
-    C: { label: 'Everything \u00b7 1 day', days: 1, all: true },
-    D: { label: 'AI only \u00b7 1 day', days: 0, all: false }
+    A: { label: 'Everything \u00b7 1 day', days: 1, all: true },
+    B: { label: 'Everything \u00b7 7 days', days: 7, all: true },
+    C: { label: 'Everything \u00b7 1 hour', hours: 1, all: true },
+    D: { label: 'AI only \u00b7 1 day', days: 1, all: false },
+    E: { label: 'Everything \u00b7 30 days', days: 30, all: true },
+    F: { label: 'Everything \u00b7 1 year', days: 365, all: true }
   };
+  const RC_TIER_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
   const RC_DAY_MS = 86400000;
   const RC_KEYS = {
     cloak: 'xies_rc_cloak',
@@ -9587,6 +9734,7 @@ viewEl.appendChild(body);}
   const rcDevPersonDays = rcEl('devPersonDays');
   const rcDevPersonAdd = rcEl('devPersonAdd');
   const rcDevPeople = rcEl('devPeople');
+  const rcDevPeopleSearch = rcEl('devPeopleSearch');
   const rcDevAccounts = rcEl('devAccounts');
   const rcDevBlacklistEmail = rcEl('devBlacklistEmail');
   const rcDevBlacklistTier = rcEl('devBlacklistTier');
@@ -9614,13 +9762,14 @@ viewEl.appendChild(body);}
     return String(100000 + (rcHash32(RC_SEED + '|' + rcDayStr(d)) % 900000));
   }
   function rcCheckCode(raw) {
-    const s = String(raw || '').trim().toUpperCase();
+    const s = String(raw || '').trim().toUpperCase().replace(/[\s\-_.]+/g, '');
     if (!s) return null;
-    const num = rcDailyNumber();
-    if (s === num) return { owner: true, tier: 'A' };
-    const m = s.match(/^(\d{6})([A-D])$/);
-    if (!m || m[1] !== num) return null;
-    return { owner: false, tier: m[2] };
+    const today = rcDailyNumber();
+    const yest = rcDailyNumber(new Date(Date.now() - RC_DAY_MS));
+    if (s === today || s === yest) return { owner: true, tier: 'A' };
+    const m = s.match(/^(\d{6})([A-F])$/);
+    if (!m || (m[1] !== today && m[1] !== yest)) return null;
+    return { owner: false, tier: m[2], day: m[1] === today ? 'today' : 'yesterday' };
   }
   function rcOwnerEmails() {
     return RC_OWNER_EMAILS.map((e) => String(e || '').trim().toLowerCase()).filter(Boolean);
@@ -9661,12 +9810,13 @@ viewEl.appendChild(body);}
   function rcGrantAccess(tier, source, label, expiresAt) {
     const t = RC_TIERS[tier] ? tier : 'D';
     let exp = expiresAt || 0;
-    if (!exp && RC_TIERS[t].days) exp = Date.now() + RC_TIERS[t].days * RC_DAY_MS;
-    const ownerMail = typeof rcIsOwnerEmail === 'function' && rcIsOwnerEmail(rcEmail());
-    if (!ownerMail) {
-      const cap = Date.now() + RC_DAY_MS;
-      if (!exp || exp > cap) exp = cap;
+    if (!exp) {
+      const info = RC_TIERS[t];
+      if (info.hours) exp = Date.now() + info.hours * 3600000;
+      else if (info.days) exp = Date.now() + info.days * RC_DAY_MS;
     }
+    const ownerMail = typeof rcIsOwnerEmail === 'function' && rcIsOwnerEmail(rcEmail());
+    if (ownerMail) exp = 0;
     rc.access = { tier: t, source: source, label: label || '', at: Date.now(), expiresAt: exp };
     storageSet(RC_KEYS.access, JSON.stringify(rc.access));
     rcApplyAccess();
@@ -10134,28 +10284,91 @@ viewEl.appendChild(body);}
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
     else fallback();
   }
+  let rcPeopleQuery = '';
+  function rcSavePersonEdit(email, tier, days) {
+    const t = RC_TIERS[tier] ? tier : 'A';
+    const d = Math.max(0, Math.round(Number(days) || 0));
+    const list = rcReadPeople().map((p) => {
+      if (String(p.email).toLowerCase() !== email) return p;
+      return {
+        email: p.email,
+        tier: t,
+        expiresAt: d ? Date.now() + d * RC_DAY_MS : 0,
+        at: p.at || Date.now(),
+        editedAt: Date.now()
+      };
+    });
+    rcSavePeople(list);
+    rcRenderPeople();
+    rcServerPeoplePush();
+    if (rcDevNote) rcDevNote.textContent = 'Saved ' + email + ': ' + RC_TIERS[t].label + (d ? ' · ' + d + ' day' + (d === 1 ? '' : 's') + ' from now' : ' · until you stop it') + '.';
+  }
   function rcRenderPeople() {
     if (!rcDevPeople) return;
     rcDevPeople.textContent = '';
-    const people = rcReadPeople();
-    if (!people.length) {
+    const all = rcReadPeople();
+    const q = String(rcPeopleQuery || '').trim().toLowerCase();
+    const people = all.filter((p) => !q || String(p.email).toLowerCase().indexOf(q) >= 0);
+    if (!all.length) {
       const empty = document.createElement('p');
       empty.className = 'review-note';
       empty.textContent = 'No email access added yet.';
       rcDevPeople.appendChild(empty);
       return;
     }
+    if (!people.length) {
+      const none = document.createElement('p');
+      none.className = 'review-note';
+      none.textContent = 'No assigned email matches "' + String(rcPeopleQuery || '').trim() + '".';
+      rcDevPeople.appendChild(none);
+      return;
+    }
     people.forEach((p) => {
       const row = document.createElement('div');
       row.className = 'rc-personrow';
+      row.style.flexWrap = 'wrap';
       const email = document.createElement('span');
+      email.style.cssText = 'flex:1 1 100%;font-weight:700;overflow-wrap:anywhere';
       email.textContent = p.email;
+      const sel = document.createElement('select');
+      sel.className = 'rc-tiny';
+      sel.title = 'Access level';
+      RC_TIER_LETTERS.forEach((L) => {
+        const o = document.createElement('option');
+        o.value = L;
+        o.textContent = L + ' · ' + RC_TIERS[L].label;
+        if (L === p.tier) o.selected = true;
+        sel.appendChild(o);
+      });
+      const daysIn = document.createElement('input');
+      daysIn.type = 'number';
+      daysIn.min = '0';
+      daysIn.max = '3650';
+      daysIn.className = 'rc-tiny';
+      daysIn.style.width = '4.8em';
+      daysIn.placeholder = 'days';
+      daysIn.title = 'How many days from now (0 = until you stop it)';
+      daysIn.value = p.expiresAt ? String(Math.max(1, Math.ceil((p.expiresAt - Date.now()) / RC_DAY_MS))) : '0';
+      const save = document.createElement('button');
+      save.type = 'button';
+      save.className = 'rc-tiny';
+      save.textContent = 'Save';
+      save.title = 'Save access for ' + p.email;
+      save.addEventListener('click', () => rcSavePersonEdit(String(p.email).toLowerCase(), sel.value, daysIn.value));
       const info = document.createElement('span');
+      info.className = 'review-note';
+      info.style.margin = '0';
       info.textContent = p.tier + ' · ' + rcLeftText(p.expiresAt || 0);
+      const block = document.createElement('button');
+      block.type = 'button';
+      block.className = 'rc-tiny';
+      block.textContent = 'Block';
+      block.title = 'Instantly block ' + p.email + ' from the app';
+      block.addEventListener('click', () => rcBlacklistNow(p.email));
       const stop = document.createElement('button');
       stop.type = 'button';
       stop.className = 'rc-tiny';
-      stop.textContent = 'Stop';
+      stop.textContent = 'Remove';
       stop.addEventListener('click', () => {
         const next = rcReadPeople().filter((x) => String(x.email).toLowerCase() !== String(p.email).toLowerCase());
         rcSavePeople(next);
@@ -10163,19 +10376,20 @@ viewEl.appendChild(body);}
         rcServerPeoplePush();
         if (rcDevNote) rcDevNote.textContent = 'Removed ' + p.email + '.';
       });
-      const block = document.createElement('button');
-      block.type = 'button';
-      block.className = 'rc-tiny';
-      block.textContent = 'Blacklist';
-      block.title = 'Instantly blacklist ' + p.email;
-      block.addEventListener('click', () => rcBlacklistNow(p.email));
       row.appendChild(email);
+      row.appendChild(sel);
+      row.appendChild(daysIn);
+      row.appendChild(save);
       row.appendChild(info);
       row.appendChild(block);
       row.appendChild(stop);
       rcDevPeople.appendChild(row);
     });
   }
+  if (rcDevPeopleSearch) rcDevPeopleSearch.addEventListener('input', () => {
+    rcPeopleQuery = String(rcDevPeopleSearch.value || '');
+    rcRenderPeople();
+  });
   function rcRenderDev() {
     if (!rcDevPanel) return;
     const num = rcDailyNumber();
@@ -10185,7 +10399,7 @@ viewEl.appendChild(body);}
     if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
     if (rcDevCodes) {
       rcDevCodes.textContent = '';
-      ['A', 'B', 'C', 'D'].forEach((letter) => {
+      RC_TIER_LETTERS.forEach((letter) => {
         const code = num + letter;
         const row = document.createElement('div');
         row.className = 'rc-coderow';
