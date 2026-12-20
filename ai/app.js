@@ -35,6 +35,8 @@
     'fortnite.com': 'Fortnite',
     'roblox.com': 'Roblox',
     'scottgames.com': 'FNAF',
+    'fnaffree.io': 'FNAF',
+    'fivenightsatfreddysgame.io': 'FNAF',
     'minecraft.net': 'Minecraft',
     'newgrounds.com': 'Newgrounds',
     'poki.com': 'Poki',
@@ -55,7 +57,7 @@
     'agar.io': 'Agar.io'
   };
 
-  const GAME_HOSTS = ['fortnite.com', 'roblox.com', 'scottgames.com', 'minecraft.net', 'newgrounds.com',
+  const GAME_HOSTS = ['fortnite.com', 'roblox.com', 'scottgames.com', 'fnaffree.io', 'fivenightsatfreddysgame.io', 'minecraft.net', 'newgrounds.com',
     'poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com', 'y8.com', 'miniclip.com', 'silvergames.com',
     'blooket.com', 'gimkit.com', 'kahoot.it', 'chess.com', 'krunker.io', '1v1.lol', 'shellshock.io',
     'slither.io', 'agar.io'];
@@ -71,8 +73,8 @@
     { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
     { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
     { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
-    { name: 'FNAF', url: 'https://www.scottgames.com/', color: '#7c3aed', letter: 'F' },
-    { name: 'FNF', url: 'https://www.newgrounds.com/portal/view/770371', color: '#facc15', letter: 'F' },
+    { name: 'FNAF', url: 'https://fnaffree.io/', color: '#7c3aed', letter: 'F' },
+    { name: 'FNF', url: 'https://www.crazygames.com/game/friday-night-funkin', color: '#facc15', letter: 'F' },
     { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
     { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
     { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
@@ -421,8 +423,8 @@
     roblox: 'https://www.roblox.com/',
     fortnite: 'https://www.fortnite.com/',
     minecraft: 'https://www.minecraft.net/',
-    fnf: 'https://www.newgrounds.com/portal/view/770371',
-    fnaf: 'https://www.scottgames.com/',
+    fnf: 'https://www.crazygames.com/game/friday-night-funkin',
+    fnaf: 'https://fnaffree.io/',
     discord: 'https://discord.com/',
     twitch: 'https://www.twitch.tv/',
     kick: 'https://kick.com/',
@@ -1120,7 +1122,7 @@
     frame.removeAttribute('allowfullscreen');
     frame.removeAttribute('referrerpolicy');
     frame.allowFullscreen = false;
-    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.srcdoc = LOADING_DOC;
   }
@@ -1686,7 +1688,7 @@
     const id = nextId++;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
-    frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.title = 'Web page';
     frame.srcdoc = LOADING_DOC;
@@ -1807,6 +1809,12 @@
   }
 
   function loadUrl(tab, url) {
+    try {
+      const hu = new URL(url);
+      const hh = hu.hostname.toLowerCase().replace(/^www\./, '');
+      if (hh === 'scottgames.com') url = 'https://fnaffree.io/';
+      else if (hh === 'newgrounds.com' && /\/portal\/view\/770371/.test(hu.pathname)) url = 'https://www.crazygames.com/game/friday-night-funkin';
+    } catch (e) {}
     const seq = ++tab.loadSeq;
     tab.loading = true;
     tab.rawHtml = null;
@@ -1951,6 +1959,7 @@
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
+      watchBlankPage(tab, seq, url);
     }).catch((err) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       tab.title = 'Can\u2019t load';
@@ -1960,6 +1969,31 @@
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
     });
+  }
+
+  function watchBlankPage(tab, seq, url) {
+    setTimeout(() => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      try {
+        const doc = tab.frame.contentDocument;
+        if (!doc || !doc.body) return;
+        const txt = String(doc.body.innerText || doc.body.textContent || '').trim();
+        const media = doc.querySelector('canvas,img,video,svg,iframe,object,embed,input,button');
+        if (txt.length >= 2 || media) return;
+        if (tab.blankRetriedFor === url) return;
+        tab.blankRetriedFor = url;
+        const srvPage = serverUsable();
+        if (srvPage) {
+          tab.loading = false;
+          renderTabs();
+          loadEmbed(tab, srvPage + '/page?url=' + encodeURIComponent(url));
+          if (tab.id === activeId) activateTab(tab.id);
+          else syncChrome();
+        } else {
+          loadUrl(tab, url);
+        }
+      } catch (e) {}
+    }, 5500);
   }
 
   function shouldOpenDirect(url) {
@@ -2107,8 +2141,8 @@
     ['Kick', 'https://kick.com/', 'ok'],
     ['Twitch', 'https://www.twitch.tv/', 'ok'],
     ['Roblox', 'https://www.roblox.com/', 'ok'],
-    ['FNAF', 'https://www.scottgames.com/', 'ok'],
-    ['FNF', 'https://www.newgrounds.com/portal/view/770371', 'fail'],
+    ['FNAF', 'https://fnaffree.io/', 'ok'],
+    ['FNF', 'https://www.crazygames.com/game/friday-night-funkin', 'ok'],
     ['Fortnite', 'https://www.fortnite.com/', 'ok'],
     ['Minecraft', 'https://www.minecraft.net/', 'fail'],
     ['Example', 'https://example.com/', 'ok'],
@@ -3518,14 +3552,34 @@
 
   function checkForUpdate() {
     if (!/^https?:$/.test(window.location.protocol)) return;
-    const today = new Date().toISOString().slice(0, 10);
-    if (storageGet('xies_update_day') === today) return;
-    storageSet('xies_update_day', today);
     fetch('/version.json?ts=' + Date.now(), { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data || !data.version) return;
+        const online = String(data.version).split('.').pop();
+        const curTag = (document.querySelector('script[src*="app.js?v="]') || {}).src || '';
+        const cur = (curTag.match(/app\.js\?v=([^&]+)/) || [])[1] || '';
         const seen = storageGet('xies_seen_version');
+        if (cur && online && cur !== online) {
+          let done = '';
+          try { done = sessionStorage.getItem('xies_auto_update') || ''; } catch (e) {}
+          if (done !== data.version) {
+            try { sessionStorage.setItem('xies_auto_update', data.version); } catch (e) {}
+            storageSet('xies_seen_version', data.version);
+            pendingUpdate = String(data.version);
+            updateText.textContent = 'Updating Xies to the newest version\u2026';
+            updateToast.classList.add('show');
+            updateToast.setAttribute('aria-hidden', 'false');
+            setTimeout(() => {
+              try {
+                const next = new URL(window.location.href);
+                next.searchParams.set('v', online + '-' + Date.now());
+                window.location.replace(next.toString());
+              } catch (e) { window.location.reload(); }
+            }, 900);
+            return;
+          }
+        }
         if (!seen) {
           storageSet('xies_seen_version', data.version);
           return;
@@ -4067,6 +4121,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v47', n: 'Fixed blank pages for good: pages now run with same-origin so apps that need storage or modules load fully, a page that still comes up blank retries automatically through your Xies Server, and Xies updates itself to the newest version when it opens instead of waiting a day. FNF now opens the playable CrazyGames build and FNAF opens FNAF Free.' },
     { v: 'v46', n: 'Xies now shows a live server pill in the top left all the time: the fastest server in milliseconds and how many servers are up (for example 216 ms \u00b7 7/7). Tap it to see every server and free relay as UP with its ms or DOWN, tap Check now to recheck, and a small message tells you the moment a server goes down or comes back up.' },
     { v: 'v45', n: 'The Xies Server code is now a single file, xies-server.js, with a Download file button in Settings \u2192 Xies Server \u2192 Free servers, so you can put it into Cloudflare faster.' },
     { v: 'v44', n: 'Settings now has a Free servers guide that costs $0: Cloudflare Workers (no card, 100,000 requests a day) with a one-tap Copy server code button, plus Oracle Cloud Always Free and Google Cloud always free steps for running Xies Server on a free VM.' },
@@ -5899,4 +5954,5 @@
   activateTab(first.id);
   applyDocumentChrome();
   setTimeout(checkForUpdate, 1500);
+  setInterval(checkForUpdate, 300000);
 })();

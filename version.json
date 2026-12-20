@@ -1,1 +1,1 @@
-{"version":"2026-12-19.46","notes":"Live server status pill in the top left: fastest ms and servers up, tap for every server UP/DOWN with ms, Check now, and alerts when a server goes down or comes back"}
+{"version":"2026-12-19.47","notes":"Blank pages fixed for good: same-origin pages, automatic blank-page retry through Xies Server, auto update when Xies opens; FNF and FNAF now open playable games"}
