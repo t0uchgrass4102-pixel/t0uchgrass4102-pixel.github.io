@@ -1091,7 +1091,7 @@
     try { q = new URL(rawUrl).searchParams.get('q') || ''; } catch (e) {}
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok</title><style>' +
-      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
+      '*{box-sizing:border-box}html{height:auto;min-height:100%}html,body{margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}body{min-height:100%}' +
       'body{background:radial-gradient(900px 600px at 50% -10%,#3a1250 0%,#170a2c 48%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
       'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(12,6,24,.75)}' +
       'header strong{font-size:1rem;font-weight:900}' +
@@ -1132,6 +1132,162 @@
       '});' +
       'Array.prototype.forEach.call(document.querySelectorAll(".chip[data-u]"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});' +
       '})();<\/script></body></html>';
+  }
+  function tiktokStateFromHtml(html) {
+    const m = String(html || '').match(/<script[^>]*id=["']__FRONTITY_CONNECT_STATE__["'][^>]*>([\s\S]*?)<\/script>/i);
+    if (!m) return null;
+    let data = null;
+    try { data = JSON.parse(m[1]); } catch (e) { return null; }
+    let found = null;
+    const walk = (o, d) => {
+      if (found || !o || typeof o !== 'object' || d > 6) return;
+      if (Array.isArray(o.videoList)) { found = o; return; }
+      for (const k in o) {
+        if (Object.prototype.hasOwnProperty.call(o, k)) walk(o[k], d + 1);
+        if (found) return;
+      }
+    };
+    walk(data, 0);
+    return found;
+  }
+  function tiktokCount(n) {
+    n = Number(n) || 0;
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(n);
+  }
+  function tiktokImage(u, alt) {
+    const safe = String(u || '');
+    if (!/^https?:\/\//i.test(safe)) return '';
+    const srv = serverUrlFor(safe);
+    const direct = escapeHtml(safe);
+    if (!srv) return '<img loading="lazy" src="' + direct + '" alt="' + escapeHtml(alt || '') + '">';
+    return '<img loading="lazy" src="' + escapeHtml(srv) + '" alt="' + escapeHtml(alt || '') + '" onerror="this.onerror=null;this.src=&#39;' + direct.replace(/'/g, '&#39;') + '&#39;">';
+  }
+  function tiktokLoadingDoc(prof) {
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok @' + escapeHtml(prof) + '</title><style>' +
+      '*{box-sizing:border-box}html,body{height:100%;margin:0}' +
+      'body{display:grid;place-items:center;background:radial-gradient(700px 460px at 50% -8%,#3a1250 0%,#170a2c 50%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.box{text-align:center;padding:24px}' +
+      '.box i{display:block;width:38px;height:38px;margin:0 auto 14px;border-radius:50%;border:3px solid rgba(255,255,255,.16);border-top-color:#25f4ee;border-right-color:#fe2c55;animation:spin .9s linear infinite}' +
+      '@keyframes spin{to{transform:rotate(360deg)}}' +
+      '.box strong{display:block;font-size:1.05rem;font-weight:800}' +
+      '.box span{display:block;margin-top:6px;font-size:.76rem;color:#c7b8ff}' +
+      '</style></head><body><div class="box"><i></i><strong>@' + escapeHtml(prof) + '</strong><span>Loading this creator\u2019s TikTok videos\u2026</span></div></body></html>';
+  }
+  function tiktokProfileDoc(prof, info, vids) {
+    const safeProf = escapeHtml(prof);
+    const disp = String(info.nickname || info.uniqueId || prof);
+    const uniq = '@' + String(info.uniqueId || prof);
+    const bio = info.signature ? '<p class="bio">' + escapeHtml(String(info.signature)) + '</p>' : '';
+    const avatar = tiktokImage(info.avatarThumbUrl || info.avatarLarger || '', uniq);
+    const cards = vids.map((v) => {
+      const id = String(v.id || '');
+      if (!id) return '';
+      const cover = tiktokImage(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '', '');
+      const views = v.playCount ? '<em>' + escapeHtml(tiktokCount(v.playCount)) + '</em>' : '';
+      const desc = escapeHtml(String(v.desc || '').replace(/\s+/g, ' ').trim() || 'TikTok video');
+      return '<button class="vcard" type="button" data-u="https://www.tiktok.com/@' + encodeURIComponent(prof) + '/video/' + encodeURIComponent(id) + '">' +
+        '<span class="vcover">' + cover +
+        '<span class="vplay" aria-hidden="true">\u25b6</span>' + views + '</span>' +
+        '<span class="vdesc">' + desc + '</span></button>';
+    }).join('');
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>TikTok @' + safeProf + '</title><style>' +
+      '*{box-sizing:border-box}html{height:auto;min-height:100%}html,body{margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}' +
+      'body{min-height:100%;background:radial-gradient(900px 560px at 50% -10%,#3a1250 0%,#170a2c 50%,#0b0518 100%);color:#f7f3ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}' +
+      'header{position:sticky;top:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,.1);background:rgba(12,6,24,.86)}' +
+      'header strong{font-size:.98rem;font-weight:900}' +
+      'header strong i{font-style:normal;color:#25f4ee}header strong b{color:#fe2c55}' +
+      'header button{appearance:none;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(30,14,52,.75);color:#f7f3ff;padding:8px 12px;font:700 .7rem/1 inherit;cursor:pointer}' +
+      'main{max-width:920px;margin:0 auto;padding:16px 14px 46px}' +
+      '.who{display:flex;align-items:center;gap:14px;flex-wrap:wrap}' +
+      '.who img,.who .av{width:76px;height:76px;border-radius:50%;object-fit:cover;border:2px solid rgba(37,244,238,.7);background:#2a1450;display:grid;place-items:center;font-size:1.4rem;font-weight:900;color:#25f4ee}' +
+      '.who h1{margin:0;font-size:1.16rem;font-weight:900;display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+      '.who h1 small{font-size:.76rem;font-weight:700;color:#c7b8ff}' +
+      '.who h1 span{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#25f4ee;color:#08101c;font-size:.68rem}' +
+      '.stats{display:flex;gap:18px;margin-top:10px}' +
+      '.stats div{text-align:left}.stats b{display:block;font-size:.95rem;font-weight:900}.stats span{font-size:.68rem;color:#c7b8ff}' +
+      '.bio{margin:12px 0 0;font-size:.82rem;line-height:1.45;color:#e6dcff;max-width:620px}' +
+      'h2{margin:20px 0 10px;font-size:.86rem;color:#f7f3ff}' +
+      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}' +
+      '.vcard{appearance:none;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(26,12,46,.78);padding:0;overflow:hidden;text-align:left;color:#f7f3ff;cursor:pointer;display:flex;flex-direction:column;transition:transform .12s ease,border-color .12s ease}' +
+      '.vcard:hover{transform:translateY(-2px);border-color:rgba(37,244,238,.65)}' +
+      '.vcard:active{transform:scale(.98)}' +
+      '.vcover{position:relative;display:block;width:100%;aspect-ratio:9/14;background:linear-gradient(160deg,#3b1d6e,#170a2c);overflow:hidden}' +
+      '.vcover img{display:block;width:100%;height:100%;object-fit:cover}' +
+      '.vplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;background:rgba(8,4,18,.62);display:grid;place-items:center;font-size:.9rem;color:#fff;border:1px solid rgba(255,255,255,.25)}' +
+      '.vcover em{position:absolute;left:8px;bottom:8px;padding:3px 7px;border-radius:999px;background:rgba(8,4,18,.72);font-style:normal;font-size:.66rem;font-weight:700;color:#fff}' +
+      '.vdesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:8px 9px 10px;font-size:.7rem;line-height:1.35;color:#e9e1ff}' +
+      '.empty{margin:26px 0;text-align:center;font-size:.8rem;color:#c7b8ff}' +
+      'footer{margin-top:22px;text-align:center;font-size:.7rem;color:#a48bd0}' +
+      '@media (max-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.who img,.who .av{width:62px;height:62px}main{padding:14px 10px 40px}}' +
+      '</style></head><body>' +
+      '<header><strong><i>Xies</i> <b>TikTok</b></strong><button type="button" id="home">TikTok home</button></header>' +
+      '<main>' +
+      '<section class="who">' +
+      (avatar || '<span class="av">' + escapeHtml(String(prof).charAt(0).toUpperCase()) + '</span>') +
+      '<div><h1>' + escapeHtml(uniq) + (info.verified ? '<span title="Verified">\u2713</span>' : '') + '<small>' + escapeHtml(disp) + '</small></h1>' +
+      '<div class="stats"><div><b>' + escapeHtml(tiktokCount(info.followerCount)) + '</b><span>Followers</span></div>' +
+      '<div><b>' + escapeHtml(tiktokCount(info.heartCount)) + '</b><span>Likes</span></div>' +
+      '<div><b>' + escapeHtml(tiktokCount(info.followingCount)) + '</b><span>Following</span></div></div>' +
+      bio + '</div></section>' +
+      '<h2>' + (vids.length ? vids.length + (vids.length === 1 ? ' video' : ' videos') + ' on TikTok' : 'Videos') + '</h2>' +
+      (cards ? '<div class="grid">' + cards + '</div>' : '<p class="empty">This creator has no public videos to show right now.</p>') +
+      '<footer>Scroll for more videos \u00b7 tap a video to play it inside Xies</footer>' +
+      '</main>' +
+      '<script>(function(){' +
+      'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
+      'Array.prototype.forEach.call(document.querySelectorAll(".vcard[data-u]"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});' +
+      'var h=document.getElementById("home");if(h)h.addEventListener("click",function(){go("https://www.tiktok.com/");});' +
+      '})();<\/script></body></html>';
+  }
+  function tiktokFetchHtml(target) {
+    return new Promise((resolve, reject) => {
+      const srv = serverUsable();
+      const cands = [];
+      if (srv) cands.push(srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(target) : 'url=' + encodeURIComponent(target)));
+      cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
+      let i = 0;
+      const next = () => {
+        if (i >= cands.length) { reject(new Error('TikTok did not answer')); return; }
+        const u = cands[i++];
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = setTimeout(() => { if (ctrl) { try { ctrl.abort(); } catch (e) {} } }, cbModeOn() ? 6500 : 9000);
+        fetch(u, ctrl ? { signal: ctrl.signal } : undefined)
+          .then((r) => (r.ok ? r.text() : Promise.reject(new Error('bad status'))))
+          .then((t) => { clearTimeout(timer); resolve(t); })
+          .catch(() => { clearTimeout(timer); next(); });
+      };
+      next();
+    });
+  }
+  function loadTikTokProfile(tab, prof, url, seq) {
+    ensureSandboxFrame(tab);
+    tab.loading = false;
+    tab.gameFrame = false;
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    tab.title = 'TikTok @' + prof;
+    tab.frame.srcdoc = tiktokLoadingDoc(prof);
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+    const target = 'https://www.tiktok.com/embed/@' + encodeURIComponent(prof);
+    tiktokFetchHtml(target).then((html) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      const st = tiktokStateFromHtml(html);
+      if (!st || !Array.isArray(st.videoList) || !st.videoList.length) throw new Error('empty');
+      tab.frame.srcdoc = tiktokProfileDoc(prof, st.userInfo || {}, st.videoList);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+    }).catch(() => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/@' + encodeURIComponent(prof)));
+    });
   }
 
   function parseTwitch(rawUrl) {
@@ -1979,20 +2135,19 @@
 
     if (isTikTokUrl(url)) {
       const prof = tiktokProfileOf(url);
-      tab.loading = false;
-      tab.rawHtml = null;
-      tab.pageUrl = url;
       if (prof) {
-        tab.title = 'TikTok @' + prof;
-        loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/@' + encodeURIComponent(prof)));
+        loadTikTokProfile(tab, prof, url, seq);
       } else {
+        tab.loading = false;
+        tab.rawHtml = null;
+        tab.pageUrl = url;
         tab.title = 'TikTok';
         ensureSandboxFrame(tab);
         tab.frame.srcdoc = tiktokHubDoc(url);
+        renderTabs();
+        if (tab.id === activeId) activateTab(tab.id);
+        else syncChrome();
       }
-      renderTabs();
-      if (tab.id === activeId) activateTab(tab.id);
-      else syncChrome();
       return;
     }
 
@@ -6277,6 +6432,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v79', n: 'The Games hub now opens the real games instead of Xies mini versions: tap a card and the actual game\u2019s own page opens through the Xies Server, with Minecraft Classic, Townscaper, Vampire Survivors, FNAF and FNF playable right in the browser and VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft, Zelda: Breath of the Wild, Mario Kart 8 Deluxe, Astro Bot, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight and GeForce NOW opening their real game pages. The Cloud button in the Games top bar is a real on/off switch: Cloud on opens every game through the Xies Server and Cloud off uses the free relay, and the note under the games says which one is on. There is a new PS5 Mode card that plays a cool boot animation with a light sweep, glowing shapes, swirling particles, a big glowing PS5 mark and a soft startup sound, and Escape or Back to games returns to the hub. TikTok creator pages are now scrollable Xies pages: tapping a creator shows all of their videos in a scrollable grid with views and covers, and tapping any video plays it inside Xies. The whole app is smoother on a Chromebook with thinner purple scrollbars, no tap flash, smoother panel scrolling and faster Games and TikTok cards.' },
     { v: 'v78', n: 'With a custom background on, the purple home screen now stays clean: the page behind it is blurred into a soft purple glass, so a loading page never shows through the Xies logo, the Search or enter URL bar or the app tiles.' },
     { v: 'v77', n: 'The Xies home screen now looks like a real launcher: a big glowing cursive Xies logo in purple with a purple tint across the whole page, a large rounded Search or enter URL bar right under it that searches with the engine you choose or opens any address through the Xies Server, and bigger rounded square app tiles laid out in a wide grid, with YouTube, TikTok, Roblox, Fortnite, Minecraft, Music, Kick, Twitch, Snapchat, Instagram and Discord first. The tiles are bigger and easier to tap on a Chromebook, iPad or phone, and the Guest mode chip and the long subtitle are gone so the page stays clean.' },
     { v: 'v76', n: 'There is now a second, uncloaked search and address bar under the tabs, so the top bar can stay cloaked to look like your school site. Type words to search with the engine you choose in the bar (Bing, DuckDuckGo, Google or Brave, the same choice as Settings), or type a site address to open it; it always shows the real page address and goes through the Xies Server first. Alt+S jumps to it from anywhere, and everything opens clean inside Xies.' },
@@ -6382,32 +6538,35 @@
   updatesClose.addEventListener('click', () => openUpdates(false));
   updatesReload.addEventListener('click', () => window.location.reload());
   updatesPanel.addEventListener('click', (e) => { if (e.target === updatesPanel) openUpdates(false); });
-  // ===== Xies Games hub (original purple launchpad with playable games) =====
+  // ===== Xies Games hub (purple launchpad that opens the real games) =====
   const XIES_GAMES = [
-    { id: 'valorant', name: 'VALORANT', tag: 'Tactical 5v5 · 2D', art: 'VAL', c1: '#4c1d95', c2: '#be185d', kind: 'arcade' },
-    { id: 'apex', name: 'Apex Legends', tag: 'Battle royale · 2D', art: 'APEX', c1: '#312e81', c2: '#7c3aed', kind: 'arcade' },
-    { id: 'siege', name: 'Rainbow Six Siege', tag: 'Breach · 2D', art: 'R6', c1: '#1e1b4b', c2: '#6d28d9', kind: 'arcade' },
-    { id: 'fortnite', name: 'Fortnite', tag: 'Build & survive · 2D', art: 'FN', c1: '#4c1d95', c2: '#9333ea', kind: 'arcade' },
-    { id: 'roblox', name: 'Roblox', tag: 'Obby · 2D', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'arcade' },
-    { id: 'lol', name: 'League of Legends', tag: 'MOBA · 2D', art: 'LOL', c1: '#1e1b4b', c2: '#7e22ce', kind: 'arcade' },
-    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'Voxel builder · 3D', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'local', file: 'games/minecraft.html' },
-    { id: 'zelda-botw', name: 'Zelda: Breath of the Wild', tag: 'Open world · 2D', art: 'BOTW', c1: '#2e1065', c2: '#0d9488', kind: 'arcade' },
-    { id: 'mario-kart-8', name: 'Mario Kart 8 Deluxe', tag: 'Racing · 2D', art: 'MK8', c1: '#4a1d96', c2: '#db2777', kind: 'arcade' },
-    { id: 'astro-bot', name: 'Astro Bot', tag: 'Platformer · 2D', art: 'ASTRO', c1: '#312e81', c2: '#6366f1', kind: 'arcade' },
-    { id: 'minecraft-bedrock', name: 'Minecraft: Bedrock Edition', tag: 'Sandbox · 2D · Google Play', art: 'MCB', c1: '#3b1d6e', c2: '#65a30d', kind: 'arcade' },
-    { id: 'terraria', name: 'Terraria', tag: 'Sandbox · 2D', art: 'TER', c1: '#3b0764', c2: '#059669', kind: 'arcade' },
-    { id: 'stardew', name: 'Stardew Valley', tag: 'Farming · 2D', art: 'SDV', c1: '#4c1d95', c2: '#ca8a04', kind: 'arcade' },
-    { id: 'dead-cells', name: 'Dead Cells', tag: 'Rogue action · 2D', art: 'DC', c1: '#2e1065', c2: '#db2777', kind: 'arcade' },
-    { id: 'among-us', name: 'Among Us', tag: 'Tasks · 2D', art: 'AU', c1: '#312e81', c2: '#e11d48', kind: 'arcade' },
-    { id: 'albion', name: 'Albion Online', tag: 'MMO lite · 2D', art: 'ALB', c1: '#3b1d6e', c2: '#0f766e', kind: 'arcade' },
-    { id: 'hades', name: 'Hades', tag: 'Rogue rooms · 2D', art: 'HAD', c1: '#4a1d96', c2: '#dc2626', kind: 'arcade' },
-    { id: 'half-life-2', name: 'Half-Life 2', tag: 'First person · 3D', art: 'HL2', c1: '#312e81', c2: '#7c3aed', kind: 'arcade' },
-    { id: 'factorio', name: 'Factorio', tag: 'Factory · 2D', art: 'FAC', c1: '#3b0764', c2: '#c2410c', kind: 'arcade' },
-    { id: 'hollow-knight', name: 'Hollow Knight', tag: 'Adventure · 2D', art: 'HK', c1: '#1e1b4b', c2: '#6d28d9', kind: 'arcade' },
-    { id: 'vampire-survivors', name: 'Vampire Survivors', tag: 'Survivor · 2D', art: 'VS', c1: '#2e1065', c2: '#c026d3', kind: 'arcade' },
-    { id: 'townscaper', name: 'Townscaper', tag: 'Town builder · 2D', art: 'TOWN', c1: '#4c1d95', c2: '#a855f7', kind: 'arcade' },
-    { id: 'fnaf', name: 'FNAF', tag: 'Horror · Cloud', art: 'FNAF', c1: '#4a1d96', c2: '#be123c', kind: 'url', url: 'https://fnaffree.io/' },
-    { id: 'fnf', name: 'FNF', tag: 'Rhythm · Cloud', art: 'FNF', c1: '#3b0764', c2: '#d946ef', kind: 'url', url: 'https://www.crazygames.com/game/friday-night-funkin' }
+    { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Play now in browser · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/' },
+    { id: 'townscaper', name: 'Townscaper', tag: 'Play now in browser · Oskar St\u00e5lberg', art: 'TOWN', c1: '#4c1d95', c2: '#a855f7', kind: 'url', url: 'https://oskarstalberg.com/Townscaper/' },
+    { id: 'vampire-survivors', name: 'Vampire Survivors', tag: 'Play now in browser · poncle', art: 'VS', c1: '#2e1065', c2: '#c026d3', kind: 'url', url: 'https://poncle.itch.io/vampire-survivors' },
+    { id: 'fnaf', name: 'FNAF', tag: 'Play now in browser', art: 'FNAF', c1: '#4a1d96', c2: '#be123c', kind: 'url', url: 'https://fnaffree.io/' },
+    { id: 'fnf', name: 'FNF', tag: 'Play now in browser · CrazyGames', art: 'FNF', c1: '#3b0764', c2: '#d946ef', kind: 'url', url: 'https://www.crazygames.com/game/friday-night-funkin' },
+    { id: 'ps5-mode', name: 'PS5 Mode', tag: 'Boot animation · tap to play', art: 'PS5', c1: '#1e1b4b', c2: '#2563eb', kind: 'ps5' },
+    { id: 'geforce-now', name: 'GeForce NOW', tag: 'Cloud gaming · real PC games', art: 'GFN', c1: '#1e1b4b', c2: '#16a34a', kind: 'url', url: 'https://play.geforcenow.com/' },
+    { id: 'valorant', name: 'VALORANT', tag: 'Tactical shooter · Riot Games', art: 'VAL', c1: '#4c1d95', c2: '#be185d', kind: 'url', url: 'https://playvalorant.com/en-us/' },
+    { id: 'apex', name: 'Apex Legends', tag: 'Battle royale · EA', art: 'APEX', c1: '#312e81', c2: '#7c3aed', kind: 'url', url: 'https://www.ea.com/games/apex-legends/apex-legends' },
+    { id: 'siege', name: 'Rainbow Six Siege', tag: 'Tactical shooter · Ubisoft', art: 'R6', c1: '#1e1b4b', c2: '#6d28d9', kind: 'url', url: 'https://www.ubisoft.com/en-us/game/rainbow-six/siege' },
+    { id: 'fortnite', name: 'Fortnite', tag: 'Battle royale · Epic Games', art: 'FN', c1: '#4c1d95', c2: '#9333ea', kind: 'url', url: 'https://www.fortnite.com/' },
+    { id: 'roblox', name: 'Roblox', tag: 'Play millions of games · Roblox', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'url', url: 'https://www.roblox.com/' },
+    { id: 'lol', name: 'League of Legends', tag: 'MOBA · Riot Games', art: 'LOL', c1: '#1e1b4b', c2: '#7e22ce', kind: 'url', url: 'https://www.leagueoflegends.com/en-us/' },
+    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'Sandbox · Mojang', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://www.minecraft.net/en-us' },
+    { id: 'zelda-botw', name: 'Zelda: Breath of the Wild', tag: 'Adventure · Nintendo Switch', art: 'BOTW', c1: '#2e1065', c2: '#0d9488', kind: 'url', url: 'https://www.nintendo.com/us/store/products/the-legend-of-zelda-breath-of-the-wild-switch/' },
+    { id: 'mario-kart-8', name: 'Mario Kart 8 Deluxe', tag: 'Racing · Nintendo Switch', art: 'MK8', c1: '#4a1d96', c2: '#db2777', kind: 'url', url: 'https://www.nintendo.com/us/store/products/mario-kart-8-deluxe-switch/' },
+    { id: 'astro-bot', name: 'Astro Bot', tag: 'Platformer · PS5', art: 'ASTRO', c1: '#312e81', c2: '#6366f1', kind: 'url', url: 'https://www.playstation.com/en-us/games/astro-bot/' },
+    { id: 'minecraft-bedrock', name: 'Minecraft: Bedrock Edition', tag: 'Sandbox · Mojang', art: 'MCB', c1: '#3b1d6e', c2: '#65a30d', kind: 'url', url: 'https://www.minecraft.net/en-us/about' },
+    { id: 'terraria', name: 'Terraria', tag: 'Adventure · Re-Logic', art: 'TER', c1: '#3b0764', c2: '#059669', kind: 'url', url: 'https://terraria.org/' },
+    { id: 'stardew', name: 'Stardew Valley', tag: 'Farming · ConcernedApe', art: 'SDV', c1: '#4c1d95', c2: '#ca8a04', kind: 'url', url: 'https://www.stardewvalley.net/' },
+    { id: 'dead-cells', name: 'Dead Cells', tag: 'Action · Motion Twin', art: 'DC', c1: '#2e1065', c2: '#db2777', kind: 'url', url: 'https://deadcells.com/' },
+    { id: 'among-us', name: 'Among Us', tag: 'Party · Innersloth', art: 'AU', c1: '#312e81', c2: '#e11d48', kind: 'url', url: 'https://www.innersloth.com/games/among-us/' },
+    { id: 'albion', name: 'Albion Online', tag: 'MMO · Sandbox Interactive', art: 'ALB', c1: '#3b1d6e', c2: '#0f766e', kind: 'url', url: 'https://albiononline.com/' },
+    { id: 'hades', name: 'Hades', tag: 'Action · Supergiant Games', art: 'HAD', c1: '#4a1d96', c2: '#dc2626', kind: 'url', url: 'https://www.supergiantgames.com/games/hades/' },
+    { id: 'half-life-2', name: 'Half-Life 2', tag: 'First person · Valve', art: 'HL2', c1: '#312e81', c2: '#7c3aed', kind: 'url', url: 'https://store.steampowered.com/app/220/Half_Life_2/' },
+    { id: 'factorio', name: 'Factorio', tag: 'Factory · Wube Software', art: 'FAC', c1: '#3b0764', c2: '#c2410c', kind: 'url', url: 'https://www.factorio.com/' },
+    { id: 'hollow-knight', name: 'Hollow Knight', tag: 'Adventure · Team Cherry', art: 'HK', c1: '#1e1b4b', c2: '#6d28d9', kind: 'url', url: 'https://www.hollowknight.com/' }
   ];
   let gamesHubOn = false;
   function gamesHubStyle() {
@@ -6422,14 +6581,14 @@
       '.gh-brand span{color:#a855f7;font-weight:800}' +
       '.gh-search{flex:1;max-width:460px;margin-left:26px;display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:11px;background:rgba(8,4,20,.55);border:1px solid rgba(167,139,250,.24);color:#b9a3ea}' +
       '.gh-search input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:#efe9ff;font:500 .82rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
-      '.gh-cloud{appearance:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#d8c9ff;font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '.gh-cloud{appearance:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#d8c9ff;font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;flex:none}' +
       '.gh-cloud i{display:inline-block;position:relative;width:28px;height:15px;border-radius:999px;background:#7c3aed}' +
       '.gh-cloud i:after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#f5f3ff}' +
       '.gh-cloud[aria-pressed="false"] i{background:#3f2a72}' +
       '.gh-cloud[aria-pressed="false"] i:after{right:auto;left:2px;background:#c4b5fd}' +
       '.gh-count{font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#b9a3ea;white-space:nowrap}' +
       '.gh-close{appearance:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#efe9ff;font-size:1.05rem;cursor:pointer}' +
-      '.gh-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));grid-auto-rows:max-content;align-items:start;gap:14px;padding:18px 22px 26px;align-content:start}' +
+      '.gh-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));grid-auto-rows:max-content;align-items:start;gap:14px;padding:18px 22px 26px;align-content:start;overscroll-behavior:contain;scrollbar-width:thin;scroll-behavior:smooth}' +
       '.gh-card{appearance:none;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:#1b1038;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;flex:none;height:auto;min-height:148px;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}' +
       '.gh-card:hover{transform:translateY(-2px);border-color:#a78bfa;box-shadow:0 12px 28px rgba(76,29,149,.55)}' +
       '.gh-card:focus-visible{outline:2px solid #fde047;outline-offset:2px}' +
@@ -6441,7 +6600,7 @@
       '.gh-label strong{font:700 .78rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.gh-label span{font:600 .63rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a78bfa}' +
       '.gh-note{margin:0;padding:9px 18px 12px;font-size:.7rem;color:#b9a3ea;background:rgba(14,8,32,.72);border-top:1px solid rgba(167,139,250,.16);text-align:center}' +
-      '@media (max-width:640px){.gh-top{gap:8px;padding:10px}.gh-brand{font-size:1.02rem}.gh-search{margin-left:4px}.gh-count{display:none}.gh-grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;padding:12px 12px 22px}.gh-cover{flex-basis:78px;min-height:78px;height:78px;font-size:1.15rem}.gh-card{min-height:128px}}';
+      '@media (max-width:640px){.gh-top{gap:8px;padding:10px}.gh-brand{font-size:1.02rem}.gh-search{margin-left:4px}.gh-count{display:none}.gh-cloud{height:32px;padding:0 7px;gap:6px}.gh-cloud span{font-size:.62rem}.gh-grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;padding:12px 12px 22px}.gh-cover{flex-basis:78px;min-height:78px;height:78px;font-size:1.15rem}.gh-card{min-height:128px}}';
     document.head.appendChild(st);
   }
   function gamesCloudOn() {
@@ -6450,12 +6609,18 @@
   function paintGamesCloud() {
     const on = gamesCloudOn();
     const host = gameServerHost();
-    if (ghCloud) ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (ghCloud) {
+      ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
+      ghCloud.setAttribute('aria-label', 'Cloud loading ' + (on ? 'on' : 'off') + ', click to turn it ' + (on ? 'off' : 'on'));
+      ghCloud.title = on ? 'Cloud on: real games open through the Xies Server \u00b7 click to turn it off' : 'Cloud off: real games open with the free relay \u00b7 click to turn it on';
+      const lbl = ghCloud.querySelector('span');
+      if (lbl) lbl.textContent = on ? 'Cloud on' : 'Cloud off';
+    }
     if (ghNote) ghNote.textContent = on
       ? (host
-        ? 'Cloud on \u00b7 Xies Server: ' + host + ' \u00b7 every game loads through the server and is cached for a day \u00b7 keyboard, trackpad or mouse'
-        : 'Cloud on \u00b7 checking Xies Server\u2026 games load through the server as soon as it answers \u00b7 keyboard, trackpad or mouse')
-      : 'Cloud off \u00b7 games run straight on this device and full sites use free relays \u00b7 keyboard, trackpad or mouse';
+        ? 'Cloud on \u00b7 every game opens the real game through the Xies Server (' + host + ') \u00b7 tap Cloud to turn it off'
+        : 'Cloud on \u00b7 every game opens the real game through the Xies Server as soon as it answers \u00b7 tap Cloud to turn it off')
+      : 'Cloud off \u00b7 every game opens the real game through the free relay \u00b7 tap Cloud to turn it back on';
   }
   function renderGames(query) {
     if (!ghGrid) return;
@@ -6530,79 +6695,33 @@
   }
   function openXiesGame(g) {
     if (!g) return;
+    if (g.kind === 'ps5') {
+      closeGamesHub();
+      playPs5Mode();
+      return;
+    }
     closeGamesHub();
     const tab = activeTab();
     if (!tab) return;
     const srv = gamesCloudOn() ? serverUsable() : '';
-    if (g.kind === 'url') {
-      if (srv) { navigateTab(tab, g.url); return; }
-      startEl.classList.remove('active');
-      tab.loadSeq++;
-      tab.gameFrame = false;
-      tab.loading = false;
-      tab.title = g.name;
-      tab.rawHtml = null;
-      tab.pageUrl = g.url;
-      tab.history = [g.url];
-      tab.index = 0;
-      loadEmbed(tab, 'https://proxy.cors.dev/' + g.url);
-      renderTabs();
-      if (tab.id === activeId) activateTab(tab.id);
-      else syncChrome();
-      return;
-    }
+    if (srv) { navigateTab(tab, g.url); return; }
     startEl.classList.remove('active');
-    const file = g.kind === 'arcade' ? 'games/arcade.html?g=' + encodeURIComponent(g.id) : (g.file || 'games/minecraft.html');
-    const gameUrl = new URL(file, window.location.href).href;
-    const seq = ++tab.loadSeq;
-    tab.gameFrame = true;
+    tab.loadSeq++;
+    tab.gameFrame = false;
     tab.loading = false;
     tab.title = g.name;
     tab.rawHtml = null;
-    tab.pageUrl = gameUrl;
-    tab.history = [gameUrl];
+    tab.pageUrl = g.url;
+    tab.history = [g.url];
     tab.index = 0;
-    let framed = gameUrl;
-    if (srv) {
-      framed = srv + '/game?url=' + encodeURIComponent(gameUrl) + (g.kind === 'arcade' ? '&g=' + encodeURIComponent(g.id) : '');
-      tab.pageUrl = framed;
-      tab.history = [framed];
-    }
-    let loaded = false;
-    const onLoaded = () => { loaded = true; };
-    if (srv) { try { tab.frame.addEventListener('load', onLoaded, { once: true }); } catch (e) {} }
-    loadEmbed(tab, framed);
+    loadEmbed(tab, 'https://proxy.cors.dev/' + g.url);
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
-    if (srv) {
-      setTimeout(() => {
-        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-        let failed = !loaded;
-        if (!failed) {
-          try {
-            const doc = tab.frame.contentDocument;
-            if (doc && doc.body && String(doc.body.textContent || '').trim().length < 2 && !doc.querySelector('script')) failed = true;
-          } catch (e) {}
-        }
-        if (failed) {
-          tab.pageUrl = gameUrl;
-          tab.history = [gameUrl];
-          tab.index = 0;
-          loadEmbed(tab, gameUrl);
-          if (tab.id === activeId) syncChrome();
-        }
-      }, 6500);
-    }
     const grabKeys = () => {
-      try {
-        tab.frame.focus();
-        if (tab.frame.contentWindow) tab.frame.contentWindow.focus();
-      } catch (e) {}
+      try { tab.frame.focus(); } catch (e) {}
     };
-    setTimeout(grabKeys, 300);
-    setTimeout(grabKeys, 1000);
-    setTimeout(grabKeys, 2200);
+    setTimeout(grabKeys, 400);
   }
   if (gamesClose) gamesClose.addEventListener('click', () => openGames(false));
   if (gamesPanel) gamesPanel.addEventListener('click', (e) => { if (e.target === gamesPanel) openGames(false); });
@@ -6674,6 +6793,268 @@
     storageSet('xies_games_cloud', gamesCloudOn() ? '0' : '1');
     paintGamesCloud();
   });
+  // ===== PS5 Mode: a cool boot animation with glowing shapes, particles and a light sweep =====
+  function ps5ModeStyle() {
+    if (document.getElementById('ps5mode-style')) return;
+    const st = document.createElement('style');
+    st.id = 'ps5mode-style';
+    st.textContent =
+      '.ps5mode{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#02030c;overflow:hidden;cursor:pointer;animation:ps5In .45s ease both}' +
+      '@keyframes ps5In{from{opacity:0}to{opacity:1}}' +
+      '.ps5mode canvas{position:absolute;inset:0;width:100%;height:100%;display:block}' +
+      '.ps5-tag{position:absolute;left:0;right:0;top:calc(22px + env(safe-area-inset-top,0px));text-align:center;font:700 .66rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:.34em;text-transform:uppercase;color:#93c5fd;opacity:.72;pointer-events:none}' +
+      '.ps5-back{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);appearance:none;border:1px solid rgba(147,197,253,.45);border-radius:999px;background:rgba(12,24,58,.74);color:#e0edff;padding:11px 20px;font:700 .78rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;animation:ps5Btn .8s ease 4.8s forwards}' +
+      '@keyframes ps5Btn{to{opacity:1}}' +
+      '.ps5-back:active{transform:translateX(-50%) scale(.97)}' +
+      '@media (prefers-reduced-motion:reduce){.ps5mode,.ps5-back{animation:none;opacity:1}}';
+    document.head.appendChild(st);
+  }
+  function playPs5Mode() {
+    ps5ModeStyle();
+    const old = document.querySelector('.ps5mode');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.className = 'ps5mode';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-label', 'PS5 Mode boot animation');
+    const cv = document.createElement('canvas');
+    const tag = document.createElement('div');
+    tag.className = 'ps5-tag';
+    tag.textContent = 'PS5 Mode';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'ps5-back';
+    back.textContent = 'Back to games';
+    ov.appendChild(cv);
+    ov.appendChild(tag);
+    ov.appendChild(back);
+    document.body.appendChild(ov);
+    let closed = false;
+    let raf = 0;
+    let ac = null;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      try { cancelAnimationFrame(raf); } catch (e) {}
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', resize);
+      try { if (ac && ac.close) ac.close(); } catch (e) {}
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape' || e.key === 'Enter') {
+        e.preventDefault();
+        close();
+        openGames(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    ov.addEventListener('click', (e) => {
+      if (e.target === back) {
+        close();
+        openGames(true);
+        return;
+      }
+      close();
+    });
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !document.hidden) {
+        ac = new AC();
+        const t0 = ac.currentTime;
+        const o1 = ac.createOscillator();
+        const g1 = ac.createGain();
+        o1.type = 'sawtooth';
+        o1.frequency.setValueAtTime(46, t0);
+        o1.frequency.exponentialRampToValueAtTime(190, t0 + 1.6);
+        o1.frequency.exponentialRampToValueAtTime(88, t0 + 3.2);
+        g1.gain.setValueAtTime(0.0001, t0);
+        g1.gain.exponentialRampToValueAtTime(0.11, t0 + 0.9);
+        g1.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+        const f1 = ac.createBiquadFilter();
+        f1.type = 'lowpass';
+        f1.frequency.setValueAtTime(320, t0);
+        f1.frequency.exponentialRampToValueAtTime(2000, t0 + 2.4);
+        o1.connect(f1);
+        f1.connect(g1);
+        g1.connect(ac.destination);
+        o1.start(t0);
+        o1.stop(t0 + 3);
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          const at = t0 + 2.5 + i * 0.12;
+          o.type = 'sine';
+          o.frequency.setValueAtTime(f, at);
+          g.gain.setValueAtTime(0.0001, at);
+          g.gain.exponentialRampToValueAtTime(0.05, at + 0.12);
+          g.gain.exponentialRampToValueAtTime(0.0001, at + 1);
+          o.connect(g);
+          g.connect(ac.destination);
+          o.start(at);
+          o.stop(at + 1.1);
+        });
+      }
+    } catch (e) {}
+    const ctx = cv.getContext('2d');
+    let W = 0;
+    let H = 0;
+    let DPR = 1;
+    function resize() {
+      DPR = Math.min(2, window.devicePixelRatio || 1);
+      W = ov.clientWidth || window.innerWidth;
+      H = ov.clientHeight || window.innerHeight;
+      cv.width = Math.max(1, Math.round(W * DPR));
+      cv.height = Math.max(1, Math.round(H * DPR));
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    const start = performance.now();
+    const shapes = [];
+    for (let i = 0; i < 4; i++) shapes.push({ a: i * Math.PI / 2 + 0.6, s: 14 + i * 2, ph: i * 1.7 });
+    const parts = [];
+    for (let i = 0; i < 130; i++) {
+      parts.push({
+        a: Math.random() * Math.PI * 2,
+        r: 0.25 + Math.random() * 0.9,
+        sp: 0.4 + Math.random() * 1.4,
+        sz: 0.8 + Math.random() * 2.2,
+        ty: Math.random() < 0.5 ? 0 : 1
+      });
+    }
+    function drawShape(type, x, y, s, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = Math.max(1.4, s * 0.14);
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = 'rgba(56,189,248,.95)';
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      if (type === 0) {
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.92, s * 0.72);
+        ctx.lineTo(-s * 0.92, s * 0.72);
+        ctx.closePath();
+      } else if (type === 1) {
+        ctx.arc(0, 0, s * 0.86, 0, Math.PI * 2);
+      } else if (type === 2) {
+        ctx.moveTo(-s * 0.8, -s * 0.8);
+        ctx.lineTo(s * 0.8, s * 0.8);
+        ctx.moveTo(s * 0.8, -s * 0.8);
+        ctx.lineTo(-s * 0.8, s * 0.8);
+      } else {
+        ctx.rect(-s * 0.78, -s * 0.78, s * 1.56, s * 1.56);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    function frame(now) {
+      if (closed) return;
+      const t = (now - start) / 1000;
+      const w = W;
+      const h = H;
+      const cx = w / 2;
+      const cy = h / 2;
+      const unit = Math.min(w, h);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#02030c';
+      ctx.fillRect(0, 0, w, h);
+      const haze = ctx.createRadialGradient(cx, cy, 0, cx, cy, unit * 0.78);
+      haze.addColorStop(0, 'rgba(37,99,235,' + Math.min(0.4, 0.06 + t * 0.08) + ')');
+      haze.addColorStop(0.55, 'rgba(124,58,237,' + Math.min(0.22, 0.02 + t * 0.04) + ')');
+      haze.addColorStop(1, 'rgba(2,3,12,0)');
+      ctx.fillStyle = haze;
+      ctx.fillRect(0, 0, w, h);
+      if (t < 2.4) {
+        const p = Math.min(1, t / 2.4);
+        const sweepW = unit * (0.04 + p * p * 2.2);
+        const bh = Math.max(2, unit * 0.012 * (0.5 + p));
+        const lg = ctx.createLinearGradient(cx - sweepW, 0, cx + sweepW, 0);
+        lg.addColorStop(0, 'rgba(56,189,248,0)');
+        lg.addColorStop(0.5, 'rgba(191,232,255,' + (0.35 + p * 0.65) + ')');
+        lg.addColorStop(1, 'rgba(56,189,248,0)');
+        ctx.shadowColor = 'rgba(96,165,250,.95)';
+        ctx.shadowBlur = 28;
+        ctx.fillStyle = lg;
+        ctx.fillRect(cx - sweepW, cy - bh / 2, sweepW * 2, bh);
+        ctx.fillStyle = 'rgba(224,242,254,' + (0.5 + 0.5 * Math.sin(t * 12)) + ')';
+        ctx.beginPath();
+        ctx.arc(cx, cy, Math.max(1.5, bh * 2.1), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      const shapeIn = Math.max(0, Math.min(1, (t - 1.6) / 1.2));
+      if (shapeIn > 0) {
+        shapes.forEach((sh, i) => {
+          const ang = sh.a + t * 0.42 + Math.sin(t * 0.8 + sh.ph) * 0.25;
+          const rad = unit * 0.34;
+          const x = cx + Math.cos(ang) * rad;
+          const y = cy + Math.sin(ang) * rad * 0.82;
+          drawShape(i, x, y, sh.s, 0.55 * shapeIn * (0.65 + 0.35 * Math.sin(t * 2 + i)));
+        });
+      }
+      const swirl = Math.max(0, t - 1.2);
+      if (swirl > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        parts.forEach((pt) => {
+          const ang = pt.a + swirl * pt.sp * (0.6 - Math.min(0.45, swirl * 0.05));
+          const rr = pt.r * unit * (0.9 - Math.min(0.55, swirl * 0.09));
+          const x = cx + Math.cos(ang) * rr;
+          const y = cy + Math.sin(ang) * rr * 0.62;
+          const alpha = Math.min(0.85, swirl * 0.16) * (0.5 + 0.5 * Math.sin(swirl * 2 + pt.a * 3));
+          ctx.fillStyle = pt.ty ? 'rgba(125,211,252,' + alpha + ')' : 'rgba(196,181,253,' + alpha + ')';
+          ctx.beginPath();
+          ctx.arc(x, y, pt.sz, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      const markIn = Math.max(0, Math.min(1, (t - 2.4) / 1.5));
+      if (markIn > 0) {
+        const ease = 1 - Math.pow(1 - markIn, 3);
+        const fs = unit * (0.19 + 0.025 * ease);
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '900 ' + fs + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';
+        const grad = ctx.createLinearGradient(cx - fs * 1.6, cy - fs * 0.6, cx + fs * 1.6, cy + fs * 0.6);
+        grad.addColorStop(0, '#e0f2fe');
+        grad.addColorStop(0.45, '#93c5fd');
+        grad.addColorStop(1, '#a78bfa');
+        ctx.globalAlpha = ease;
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(59,130,246,.95)';
+        ctx.shadowBlur = 42 * ease;
+        ctx.fillText('PS5', cx, cy - fs * 0.08);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = ease * 0.85;
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 ' + (fs * 0.2) + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+        ctx.fillText('X I E S   M O D E', cx, cy + fs * 0.66);
+        ctx.restore();
+        const ring = Math.max(0, t - 2.5);
+        if (ring < 1.6) {
+          const rp = ring / 1.6;
+          ctx.save();
+          ctx.shadowColor = 'rgba(125,211,252,.95)';
+          ctx.shadowBlur = 26;
+          ctx.strokeStyle = 'rgba(147,197,253,' + (0.65 * (1 - rp)) + ')';
+          ctx.lineWidth = Math.max(1, unit * 0.006 * (1 - rp));
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, unit * 0.12 + rp * unit * 0.5, (unit * 0.12 + rp * unit * 0.5) * 0.72, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+  }
   function hubCards() {
     if (!ghGrid) return [];
     return Array.prototype.slice.call(ghGrid.querySelectorAll('.gh-card'));
@@ -9534,7 +9915,11 @@
     st.id = 'xies-scroll-style';
     st.textContent =
       'html,body{overscroll-behavior:none}' +
-      '.start,.settings,.settings-card,.bg-card,.sound-body,.review-body,.ai-body,.joinlock,.joincard,.fx-grid,.mu-list,.gh-grid,.mh-scroll,.ch-list{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}' +
+      '*{-webkit-tap-highlight-color:transparent}' +
+      '.start,.settings,.settings-card,.bg-card,.sound-body,.review-body,.ai-body,.joinlock,.joincard,.fx-grid,.mu-list,.gh-grid,.mh-scroll,.ch-list{-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-behavior:smooth}' +
+      '.start,.gh-grid,.mh-scroll,.ch-list,.settings-card,.bg-card,.sound-body,.review-body,.ai-body{scrollbar-width:thin;scrollbar-color:rgba(168,85,247,.45) transparent}' +
+      '.start::-webkit-scrollbar,.gh-grid::-webkit-scrollbar,.mh-scroll::-webkit-scrollbar{width:8px;height:8px}' +
+      '.start::-webkit-scrollbar-thumb,.gh-grid::-webkit-scrollbar-thumb,.mh-scroll::-webkit-scrollbar-thumb{background:rgba(168,85,247,.42);border-radius:999px}' +
       '.frame{touch-action:pan-x pan-y}';
     document.head.appendChild(st);
   })();
