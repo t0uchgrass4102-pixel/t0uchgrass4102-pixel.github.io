@@ -1,1 +1,1 @@
-{"version":"2026-12-19.41","notes":"Xies Server takes one or more free servers with health checks; fastest healthy server first for every page, search and game, Chromebook mode requests, next server then free relays if one goes down"}
+{"version":"2026-12-19.42","notes":"Chromebook mode is smoother: automatic on Chromebook when Linewize appears or requests are blocked, free servers first, relay retry on stalls, more blocker overlays hidden, drifting background paused"}

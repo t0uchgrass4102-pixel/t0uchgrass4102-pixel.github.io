@@ -1244,7 +1244,7 @@
         'function host(u){try{return new URL(u,document.baseURI||location.href).hostname.toLowerCase()}catch(e){return""}}' +
         'function isF(u){return FILTER.test(host(u))}' +
         'function relayUrls(u){try{var x=new URL(u,document.baseURI||location.href);if(!/^https?:$/i.test(x.protocol))return null;if(x.hostname.indexOf("cors.dev")!==-1||x.hostname.indexOf("cors.eu.org")!==-1||x.hostname.indexOf("cors.workers.dev")!==-1||x.hostname.indexOf("herokuapp.com")!==-1)return null;if(x.hostname===location.hostname)return null;var a=[];for(var i=0;i<SP.length;i++)a.push(SP[i]+encodeURIComponent(x.href));for(var j=0;j<RP.length;j++)a.push(RP[j]+x.href);return a}catch(e){return null}}' +
-        'try{var of=window.fetch;if(of){window.fetch=function(input,init){try{var m=init&&init.method?String(init.method).toUpperCase():"GET";var u=typeof input==="string"?input:(input&&input.url)||"";if(m==="GET"||m==="HEAD"){if(isF(u))return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}));var list=u?relayUrls(u):null;if(list&&list.length){var self=this,i=0;var go=function(){if(i>=list.length)return of.call(self,u,init);var r=list[i++];return of.call(self,r,init).then(function(res){if(res&&res.ok)return res;return go()},go)};return go()}}}catch(e){}return of.apply(this,arguments)}}}catch(e){}' +
+        'try{var of=window.fetch;if(of){window.fetch=function(input,init){try{var m=init&&init.method?String(init.method).toUpperCase():"GET";var u=typeof input==="string"?input:(input&&input.url)||"";if(m==="GET"||m==="HEAD"){if(isF(u))return Promise.resolve(new Response("{}",{status:200,headers:{"Content-Type":"application/json"}}));var list=u?relayUrls(u):null;if(list&&list.length){var self=this,i=0;var go=function(){if(i>=list.length)return of.call(self,u,init);var r=list[i++];return new Promise(function(res,rej){var done=false;var tm=setTimeout(function(){if(!done){done=true;rej(new Error("t"))}},4000);of.call(self,r,init).then(function(x){if(done)return;done=true;clearTimeout(tm);if(x&&x.ok)res(x);else rej(new Error("s"))},function(e){if(done)return;done=true;clearTimeout(tm);rej(e)})}).then(function(x){return x},go)};return go()}}}catch(e){}return of.apply(this,arguments)}}}catch(e){}' +
         'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{if(/^get$/i.test(String(m||""))){if(isF(u))u="data:application/json,%7B%7D";else{var l=relayUrls(u);if(l&&l.length)u=l[0]}}}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
         '})();<\/script>';
     }
@@ -3843,6 +3843,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v42', n: 'Chromebook mode is smoother on Chromebooks: it turns on by itself when Linewize appears or any request gets blocked, uses your free servers first and retries another relay automatically when one stalls, hides more blocker overlays, and pauses the drifting background so pages scroll without lag.' },
     { v: 'v41', n: 'Xies Server now takes a list of free servers (Cloudflare Workers, Render, Deno, Oracle): paste one or more addresses, Xies checks each one, uses the fastest healthy server first for every page, search and game, and switches to the next server \u2014 then free relays \u2014 if one goes down. Chromebook mode uses the same servers first for its cloaked requests.' },
     { v: 'v40', n: 'Xies Server is now plugged in for free servers from Cloudflare Workers, Render, Deno or Oracle: paste the free server address and Xies checks it, shows Connected, and sends every page, search and game through it first with free relays as backup. A Node copy (server/node-server.mjs) is included for Render, Oracle and Deno.' },
     { v: 'v39', n: 'Xies now races more free public servers (cors.eu.org, test.cors.workers.dev and cors-anywhere) alongside the old ones, so sites and games load from whichever free server answers first.' },
@@ -5412,12 +5413,13 @@
     } catch (e) { return ''; }
   }
   function cbDefenseCss() {
-    const words = ['lightspeed', 'light-speed', 'linewize', 'linewise', 'goguardian', 'go-guardian', 'blocksi',
+    const words = ['lightspeed', 'light-speed', 'linewize', 'linewise', 'qoria', 'goguardian', 'go-guardian', 'blocksi',
       'securly', 'hapara', 'impero', 'contentkeeper', 'classroom-relay', 'classroomrelay', 'gaggle', 'lanschool', 'netop', 'dyknow'];
     let css = '';
     words.forEach((w) => {
       css += '[id*="' + w + '" i],[class*="' + w + '" i],iframe[src*="' + w + '" i]{display:none!important}';
     });
+    css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
     return css;
   }
   function cbPlayAnim(auto) {
@@ -5441,9 +5443,11 @@
     let st = document.getElementById('cb-defense');
     if (cbModeOn()) {
       if (!st) { st = document.createElement('style'); st.id = 'cb-defense'; document.head.appendChild(st); }
-      st.textContent = cbDefenseCss();
+      st.textContent = cbDefenseCss() + 'body.has-bg{animation:none!important}';
+      document.documentElement.classList.add('cb-on');
     } else if (st) {
       st.remove();
+      document.documentElement.classList.remove('cb-on');
     }
     if (setCbMode) setCbMode.setAttribute('aria-checked', cbModeOn() ? 'true' : 'false');
     if (cbBtn) {
@@ -5466,7 +5470,8 @@
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
   }
   function cbIsChromebook() {
-    return /CrOS|Chromebook/i.test(String(navigator.userAgent || '') + ' ' + String((navigator.userAgentData && navigator.userAgentData.platform) || ''));
+    const ua = String(navigator.userAgent || '') + ' ' + String((navigator.userAgentData && navigator.userAgentData.platform) || '') + ' ' + String(navigator.platform || '');
+    return /CrOS|Chromebook|Chrome OS/i.test(ua);
   }
   function cbLinewizeMarkers() {
     try {
@@ -5495,6 +5500,24 @@
   function cbAutoCheck() {
     if (cbLinewizeMarkers()) cbAutoEnable('Linewize detected');
   }
+  try {
+    if (window.fetch) {
+      const nativeFetch = window.fetch.bind(window);
+      window.fetch = function () {
+        return nativeFetch.apply(null, arguments).catch((err) => {
+          try {
+            const u = arguments && arguments[0];
+            const url = typeof u === 'string' ? u : (u && u.url) || '';
+            if (cbIsChromebook() && !cbModeOn()) {
+              if (/linewize|linewise|qoria/i.test(url)) cbAutoEnable('Linewize blocked a request');
+              else cbAutoEnable('a network request was blocked');
+            }
+          } catch (e) {}
+          throw err;
+        });
+      };
+    }
+  } catch (e) {}
   window.addEventListener('error', (e) => {
     try {
       const t = e && e.target;
@@ -5508,9 +5531,11 @@
       }
     } catch (err) {}
   }, true);
-  setTimeout(cbAutoCheck, 600);
-  setTimeout(cbAutoCheck, 2200);
-  setInterval(cbAutoCheck, 5000);
+  setTimeout(cbAutoCheck, 300);
+  setTimeout(cbAutoCheck, 900);
+  setTimeout(cbAutoCheck, 2000);
+  setTimeout(cbAutoCheck, 4000);
+  setInterval(cbAutoCheck, 4000);
   try {
     if (storageGet('xies_ai_maint_ver') !== '36') {
       storageSet('xies_ai_maintenance', '1');
