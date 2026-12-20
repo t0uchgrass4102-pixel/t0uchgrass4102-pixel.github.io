@@ -1218,6 +1218,15 @@
       '})();<\/script></body></html>';
   }
 
+  function searchFallbacks(info) {
+    // Google often stops the Xies Servers on its "unusual traffic" robot check, so when Google
+    // (or another engine) sends no results, Xies asks the engines that do not block Xies.
+    const q = encodeURIComponent(info.query || '');
+    const list = [];
+    if (info.name !== 'DuckDuckGo') list.push({ name: 'DuckDuckGo', url: 'https://html.duckduckgo.com/html/?q=' + q });
+    if (info.name !== 'Bing') list.push({ name: 'Bing', url: 'https://www.bing.com/search?q=' + q });
+    return list;
+  }
   function loadSearchPage(tab, url, info) {
     const seq = ++tab.loadSeq;
     tab.loading = true;
@@ -1228,30 +1237,42 @@
     tab.frame.srcdoc = searchResultsDoc(info, null);
     renderTabs();
     syncChrome();
-    const finish = (html) => {
+    const finish = (html, results) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-      let results = [];
-      try { results = parseSearchResults(info.name, html); } catch (e) {}
       pageCache.set(url, html);
       if (pageCache.size > 20) pageCache.delete(pageCache.keys().next().value);
       tab.rawHtml = html;
       tab.loading = false;
-      if (results.length) {
-        tab.title = info.query.slice(0, 40) + ' - ' + info.name;
-        tab.frame.srcdoc = searchResultsDoc(info, results);
-      } else {
-        tab.title = extractTitle(html, url);
-        tab.frame.srcdoc = prepareHtml(html, url, blockAds, blockPopups);
-      }
+      tab.title = info.query.slice(0, 40) + ' - ' + info.name;
+      tab.frame.srcdoc = searchResultsDoc(info, results || [], !results || !results.length);
       renderTabs();
       syncChrome();
     };
     const cached = pageCache.get(url);
     if (cached) {
-      finish(cached);
-      return;
+      let cachedResults = [];
+      try { cachedResults = parseSearchResults(info.name, cached); } catch (e) {}
+      if (cachedResults.length) { finish(cached, cachedResults); return; }
     }
-    fetchViaProxy(url).then(finish).catch((err) => {
+    fetchViaProxy(url).then((html) => {
+      let results = [];
+      try { results = parseSearchResults(info.name, html); } catch (e) {}
+      if (results.length) return { html: html, results: results };
+      let chain = Promise.resolve(null);
+      searchFallbacks(info).forEach((fb) => {
+        chain = chain.then((got) => {
+          if (got) return got;
+          return fetchViaProxy(fb.url).then((h) => {
+            let rr = [];
+            try { rr = parseSearchResults(fb.name, h); } catch (e) {}
+            return rr.length ? { html: h, results: rr } : null;
+          }).catch(() => null);
+        });
+      });
+      return chain.then((got) => got || { html: html, results: [] });
+    }).then((out) => {
+      finish(out.html, out.results);
+    }).catch((err) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       tab.loading = false;
       tab.title = info.name + ' search';
@@ -8767,6 +8788,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v139', n: 'Xies 139 fixes Google search: Google often stops the Xies Servers on its unusual traffic robot check, so when Google sends no results Xies now asks DuckDuckGo and Bing and shows their results in the same clean Xies results page, with Try again instead of the broken reCAPTCHA page.' },
     { v: 'v138', n: 'Xies 138 keeps the free AI trying when the free text service is busy or says its model name is bad for a moment: Xies waits a few seconds and asks again by itself (up to three tries) before showing the short-pause note, and Make image does the same.' },
     { v: 'v137', n: 'Xies 137 fixes the free AI for real: the free text service now only makes its openai-fast model free and broke its old default model name, so Xies now asks for openai-fast and its prompt stays on one line, waits the seconds the free service says and asks again by itself, so the free AI answers again.' },
     { v: 'v136', n: 'Xies 136 makes the free AI wait and ask again: the free text service makes one reply every 45 seconds and says how long to wait, so Xies waits that time and asks again by itself (and Make image does the same), and the free AI also retries its own text model over the Xies Servers as another way in, so the free AI and pictures really come out instead of stopping on busy.' },
