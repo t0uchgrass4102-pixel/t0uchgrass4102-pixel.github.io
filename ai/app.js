@@ -1254,9 +1254,9 @@
       try { cachedResults = parseSearchResults(info.name, cached); } catch (e) {}
       if (cachedResults.length) { finish(cached, cachedResults); return; }
     }
-    fetchViaProxy(url).then((html) => {
+    fetchViaProxy(url).catch(() => '').then((html) => {
       let results = [];
-      try { results = parseSearchResults(info.name, html); } catch (e) {}
+      try { if (html) results = parseSearchResults(info.name, html); } catch (e) {}
       if (results.length) return { html: html, results: results };
       let chain = Promise.resolve(null);
       searchFallbacks(info).forEach((fb) => {
@@ -8788,6 +8788,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v141', n: 'Xies 141 makes search work even when the engine itself is blocked: if Google (or Bing or DuckDuckGo) cannot be fetched at all, Xies now still asks the other search engines and shows their results in the clean Xies results page instead of an error.' },
     { v: 'v140', n: 'Xies 140 makes the Google search fix work with the Xies Servers on: search pages now always open the clean Xies results page (Google, Bing, DuckDuckGo or Brave), so Google results are read and shown there, and when Google sends its unusual traffic robot check Xies shows DuckDuckGo and Bing results instead of the broken reCAPTCHA page.' },
     { v: 'v139', n: 'Xies 139 fixes Google search: Google often stops the Xies Servers on its unusual traffic robot check, so when Google sends no results Xies now asks DuckDuckGo and Bing and shows their results in the same clean Xies results page, with Try again instead of the broken reCAPTCHA page.' },
     { v: 'v138', n: 'Xies 138 keeps the free AI trying when the free text service is busy or says its model name is bad for a moment: Xies waits a few seconds and asks again by itself (up to three tries) before showing the short-pause note, and Make image does the same.' },

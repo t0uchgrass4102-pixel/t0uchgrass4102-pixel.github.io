@@ -1,1 +1,1 @@
-{"version":"2026-12-20.140","notes":"Xies 140 update: search pages always open the clean Xies results page — Google results are shown there, or DuckDuckGo and Bing results when Google sends its robot check"}
+{"version":"2026-12-20.141","notes":"Xies 141 update: search still works when the chosen engine cannot be fetched — Xies asks DuckDuckGo and Bing and shows their results in the clean Xies results page"}
