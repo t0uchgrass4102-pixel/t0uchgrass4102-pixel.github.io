@@ -3256,6 +3256,12 @@ viewEl.appendChild(body);}
       return;
     }
 
+    const sinfo = searchInfo(url);
+    if (sinfo) {
+      loadSearchPage(tab, url, sinfo);
+      return;
+    }
+
     if (adoptPreloadedFrame(tab, url, seq)) return;
 
     const srv = serverUsable();
@@ -3284,12 +3290,6 @@ viewEl.appendChild(body);}
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
-      return;
-    }
-
-    const sinfo = searchInfo(url);
-    if (sinfo) {
-      loadSearchPage(tab, url, sinfo);
       return;
     }
 
@@ -8788,6 +8788,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v140', n: 'Xies 140 makes the Google search fix work with the Xies Servers on: search pages now always open the clean Xies results page (Google, Bing, DuckDuckGo or Brave), so Google results are read and shown there, and when Google sends its unusual traffic robot check Xies shows DuckDuckGo and Bing results instead of the broken reCAPTCHA page.' },
     { v: 'v139', n: 'Xies 139 fixes Google search: Google often stops the Xies Servers on its unusual traffic robot check, so when Google sends no results Xies now asks DuckDuckGo and Bing and shows their results in the same clean Xies results page, with Try again instead of the broken reCAPTCHA page.' },
     { v: 'v138', n: 'Xies 138 keeps the free AI trying when the free text service is busy or says its model name is bad for a moment: Xies waits a few seconds and asks again by itself (up to three tries) before showing the short-pause note, and Make image does the same.' },
     { v: 'v137', n: 'Xies 137 fixes the free AI for real: the free text service now only makes its openai-fast model free and broke its old default model name, so Xies now asks for openai-fast and its prompt stays on one line, waits the seconds the free service says and asks again by itself, so the free AI answers again.' },
