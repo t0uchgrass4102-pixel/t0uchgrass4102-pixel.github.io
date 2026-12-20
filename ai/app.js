@@ -2020,6 +2020,8 @@ viewEl.appendChild(body);}
     params.set('modestbranding', '1');
     params.set('playsinline', '1');
     params.set('widget_referrer', ytReferrer());
+    params.set('enablejsapi', '1');
+    try { params.set('origin', window.location.origin); } catch (e) {}
     if (yt.start) params.set('start', yt.start);
     if (yt.id) {
       if (yt.list) params.set('list', yt.list);
@@ -2029,6 +2031,20 @@ viewEl.appendChild(body);}
     params.set('listType', 'playlist');
     return 'https://www.youtube.com/embed/videoseries?' + params.toString();
   }
+  // YouTube sends messages to the page once its player is working (enablejsapi=1). If nothing
+  // comes back it means the player hit an Error 153 page, so Xies reloads the player by itself.
+  let ytWatchTimer = null;
+  function ytPlayerAlive() {
+    if (ytWatchTimer) { clearTimeout(ytWatchTimer); ytWatchTimer = null; }
+  }
+  try {
+    window.addEventListener('message', (e) => {
+      try {
+        if (!e || !e.origin || e.origin.indexOf('youtube') < 0) return;
+        ytPlayerAlive();
+      } catch (err) {}
+    });
+  } catch (e) {}
 
   function resetFrame(tab) {
     const frame = tab.frame;
@@ -2056,6 +2072,19 @@ viewEl.appendChild(body);}
     frame.allowFullscreen = true;
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
     frame.src = youtubeEmbedUrl(yt);
+    const seq = tab.loadSeq;
+    ytPlayerAlive();
+    let tries = 0;
+    const watch = () => {
+      ytWatchTimer = setTimeout(() => {
+        if (!tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        tries += 1;
+        if (tries > 3) return;
+        frame.src = youtubeEmbedUrl(yt) + '&retry=' + tries;
+        watch();
+      }, tries === 0 ? 6000 : 5500);
+    };
+    watch();
   }
 
   function youtubeDoc(yt, originalUrl) {
@@ -5212,7 +5241,6 @@ viewEl.appendChild(body);}
 
   function aiLocalAnswer(question) {
     const q = String(question || '').trim();
-    const low = q.toLowerCase();
     const math = q.replace(/what is|what's|calculate|solve|compute|equals?|=|\?/gi, ' ').trim();
     if (/^[\d\s+\-*/().,%^]+$/.test(math) && /\d/.test(math)) {
       try {
@@ -5221,19 +5249,7 @@ viewEl.appendChild(body);}
         if (typeof val === 'number' && isFinite(val)) return q.replace(/\?+$/, '') + ' = ' + Math.round(val * 10000) / 10000 + '.';
       } catch (e) {}
     }
-    if (/(make|create|build|write|code|coding|program|script|website|webpage|web page|game|app\b|html|javascript|python|calculator|todo|to-do)/i.test(low)) {
-      return 'Here is a working game you can play right away:\n\n```html\n' +
-        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Star Catcher</title>' +
-        '<style>html,body{margin:0;height:100%;background:#0b1020;color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center}canvas{border-radius:12px;background:#101a35;max-width:100vw;max-height:100vh;touch-action:none}</style></head>' +
-        '<body><canvas id="c" width="360" height="520"></canvas>' +
-        '<script>const c=document.getElementById("c"),x=c.getContext("2d");let p={x:180,y:260,r:14},s=0;' +
-        'function star(){return {x:34+Math.random()*292,y:48+Math.random()*420,r:13}}let g=star();' +
-        'function draw(){x.fillStyle="#101a35";x.fillRect(0,0,c.width,c.height);x.fillStyle="#fde047";x.beginPath();x.arc(g.x,g.y,g.r,0,7);x.fill();' +
-        'x.fillStyle="#a78bfa";x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill();x.fillStyle="#fff";x.font="600 20px system-ui";x.fillText("Score: "+s,14,30);requestAnimationFrame(draw)}' +
-        'function move(e){const b=c.getBoundingClientRect();p.x=(e.clientX-b.left)*c.width/b.width;p.y=(e.clientY-b.top)*c.height/b.height;if(Math.hypot(p.x-g.x,p.y-g.y)<g.r+p.r){s++}}' +
-        'c.addEventListener("pointermove",move);c.addEventListener("pointerdown",move);draw();<\/script></body></html>\n```\n\nMove the pointer or tap to catch the yellow star with the purple dot and raise your score.';
-    }
-    return 'Try breaking the question into smaller steps: write what you know, what you need to find, and one step that gets you closer. Ask again in a few seconds if you want the free AI to explain it in more detail.';
+    return '';
   }
   function aiImageUrl(prompt) {
     const clean = String(prompt || '').replace(/[^\w\s.,'-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240) || 'a simple picture';
@@ -8339,6 +8355,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v115', n: 'Xies 115 stops the AI from popping up a game that nobody asked for: when the free AI is busy, Xies no longer answers with a pretend game or an unrelated tip, it just says the AI is busy and keeps your prompt so you can tap Ask again. YouTube Error 153 now fixes itself: the player tells Xies when it is working, and if it does not answer in a few seconds Xies reloads the YouTube player by itself, up to three tries, until the video plays.' },
     { v: 'v114', n: 'Xies 114 puts the Xies logo font on the backup link too and adds a downloadable backup. The handwritten Xies font now loads from the main Xies address, so the start page logo looks right on the backup link as well. Settings has a new Download Xies backup button that packs the whole Xies app and its font into one file, xies-backup.html, so it opens straight from your Downloads even without internet.' },
     { v: 'v113', n: 'Xies 113 adds Chess.com to the Games hub: play chess against the computer inside Xies through the Xies Servers, right next to Lichess. The Xies Server code is more powerful too: text replies from /fetch (TikTok and YouTube data, AI answers, scripts and JSON) are now kept in Cloudflare\u2019s edge cache for two minutes and served instantly the next time, next to the one-day game page cache. It takes effect on the live Xies Servers the next time the server is deployed.' },
     { v: 'v112', n: 'Xies 112 makes Cheats work for real and adds a portable Xies AI while you share your screen. In Cheats, Botting now opens the real Kahoot, Gimkit or Blooket game in Xies through the Xies Servers and answers the question you paste using the real Xies AI at your thinking level, keeping the last answers on the device; the Locked Soon section is now a live Answer helper that opens the Quiz helper. When you share your screen with Xies AI, a small square Xies AI panel stays at the bottom of your screen: type a question about what you see (for example an IXL question) and tap Ask \u2014 it reads your screen and answers right in the square.' },
