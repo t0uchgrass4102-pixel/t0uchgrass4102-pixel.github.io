@@ -5501,6 +5501,96 @@
     }
   });
 
+  let reloadBarEl = null;
+  let reloadBarText = null;
+  let reloadGoing = false;
+  function ensureReloadBar() {
+    if (reloadBarEl) return reloadBarEl;
+    if (!document.getElementById('xies-reload-bar-style')) {
+      const st = document.createElement('style');
+      st.id = 'xies-reload-bar-style';
+      st.textContent =
+        '.reload-bar{position:fixed;top:0;left:0;right:0;z-index:2147483400;display:none;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:linear-gradient(90deg,#4c1d95,#2563eb);color:#fff;font:600 .82rem/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45)}' +
+        '.reload-bar.show{display:flex}' +
+        '.reload-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}' +
+        '.reload-bar button{appearance:none;flex:none;border:0;border-radius:999px;padding:7px 14px;background:#fff;color:#1e3a8a;font:800 .78rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+        '.reload-bar .reload-bar-x{background:rgba(255,255,255,.18);color:#fff;padding:7px 10px}';
+      document.head.appendChild(st);
+    }
+    reloadBarEl = document.createElement('div');
+    reloadBarEl.className = 'reload-bar';
+    reloadBarEl.id = 'reloadBar';
+    reloadBarEl.setAttribute('role', 'status');
+    reloadBarEl.setAttribute('aria-live', 'polite');
+    reloadBarText = document.createElement('span');
+    reloadBarText.textContent = 'New Xies version ready';
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.id = 'reloadBarGo';
+    go.textContent = 'Reload';
+    go.addEventListener('click', hardReloadToNewVersion);
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'reload-bar-x';
+    x.id = 'reloadBarClose';
+    x.setAttribute('aria-label', 'Dismiss reload bar');
+    x.textContent = '\u00d7';
+    x.addEventListener('click', () => {
+      hideReloadBar();
+      if (pendingUpdate) storageSet('xies_seen_version', pendingUpdate);
+    });
+    reloadBarEl.appendChild(reloadBarText);
+    reloadBarEl.appendChild(go);
+    reloadBarEl.appendChild(x);
+    document.body.appendChild(reloadBarEl);
+    return reloadBarEl;
+  }
+  function showReloadBar(version) {
+    const bar = ensureReloadBar();
+    const v = version ? String(version).split('.').pop() : '';
+    reloadBarText.textContent = 'New Xies version' + (v ? ' v' + v : '') + ' is ready \u2014 tap Reload to get it';
+    bar.classList.add('show');
+    bar.setAttribute('aria-hidden', 'false');
+  }
+  function hideReloadBar() {
+    if (!reloadBarEl) return;
+    reloadBarEl.classList.remove('show');
+    reloadBarEl.setAttribute('aria-hidden', 'true');
+  }
+  function hardReloadToNewVersion() {
+    if (reloadGoing) return;
+    reloadGoing = true;
+    if (pendingUpdate) {
+      try { storageSet('xies_seen_version', pendingUpdate); } catch (e) {}
+      try { sessionStorage.setItem('xies_auto_update', pendingUpdate); } catch (e) {}
+    }
+    let went = false;
+    const go = () => {
+      if (went) return;
+      went = true;
+      try {
+        const next = new URL(window.location.href);
+        next.searchParams.set('v', (pendingUpdate ? String(pendingUpdate).split('.').pop() + '-' : '') + Date.now());
+        window.location.replace(next.toString());
+      } catch (e) {
+        try { window.location.reload(); } catch (err) {}
+      }
+    };
+    const tasks = [];
+    try {
+      if (window.caches && caches.keys) {
+        tasks.push(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.indexOf('xies-shell-') === 0).map((k) => caches.delete(k)))).catch(() => {}));
+      }
+    } catch (e) {}
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        tasks.push(navigator.serviceWorker.getRegistrations().then((regs) => Promise.all(regs.map((r) => r.update().catch(() => {})))).catch(() => {}));
+      }
+    } catch (e) {}
+    Promise.all(tasks).then(() => setTimeout(go, 60));
+    setTimeout(go, 900);
+  }
+  try { window.xiesReloadBar = { show: showReloadBar, hide: hideReloadBar, reload: hardReloadToNewVersion }; } catch (e) {}
   function checkForUpdate() {
     if (!/^https?:$/.test(window.location.protocol)) return;
     fetch('/version.json?ts=' + Date.now(), { cache: 'no-store' })
@@ -5512,24 +5602,14 @@
         const cur = (curTag.match(/app\.js\?v=([^&]+)/) || [])[1] || '';
         const seen = storageGet('xies_seen_version');
         if (cur && online && cur !== online) {
-          let done = '';
-          try { done = sessionStorage.getItem('xies_auto_update') || ''; } catch (e) {}
-          if (done !== data.version) {
-            try { sessionStorage.setItem('xies_auto_update', data.version); } catch (e) {}
-            storageSet('xies_seen_version', data.version);
-            pendingUpdate = String(data.version);
-            updateText.textContent = 'Updating Xies to the newest version\u2026';
-            updateToast.classList.add('show');
-            updateToast.setAttribute('aria-hidden', 'false');
-            setTimeout(() => {
-              try {
-                const next = new URL(window.location.href);
-                next.searchParams.set('v', online + '-' + Date.now());
-                window.location.replace(next.toString());
-              } catch (e) { window.location.reload(); }
-            }, 900);
-            return;
-          }
+          pendingUpdate = String(data.version);
+          storageSet('xies_seen_version', data.version);
+          showReloadBar(data.version);
+          updateText.textContent = 'Xies update ready' + (data.notes ? ': ' + data.notes : '');
+          updateToast.classList.add('show');
+          updateToast.setAttribute('aria-hidden', 'false');
+          openUpdates(true);
+          return;
         }
         if (!seen) {
           storageSet('xies_seen_version', data.version);
@@ -5537,6 +5617,7 @@
         }
         if (seen !== data.version) {
           pendingUpdate = String(data.version);
+          showReloadBar(data.version);
           updateText.textContent = 'Xies update ready' + (data.notes ? ': ' + data.notes : '');
           updateToast.classList.add('show');
           updateToast.setAttribute('aria-hidden', 'false');
@@ -5547,17 +5628,11 @@
   }
 
   updateReload.addEventListener('click', () => {
-    if (pendingUpdate) storageSet('xies_seen_version', pendingUpdate);
-    try {
-      const next = new URL(window.location.href);
-      next.searchParams.set('v', String(Date.now()));
-      window.location.replace(next.toString());
-    } catch (e) {
-      window.location.reload();
-    }
+    hardReloadToNewVersion();
   });
   updateClose.addEventListener('click', () => {
     if (pendingUpdate) storageSet('xies_seen_version', pendingUpdate);
+    hideReloadBar();
     updateToast.classList.remove('show');
     updateToast.setAttribute('aria-hidden', 'true');
   });
@@ -7277,6 +7352,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
     { v: 'v95', n: 'Xies AI opens ready to answer right away after maintenance ends: the old AI is on maintenance welcome text is gone even on a device that already had the maintenance message saved.' },
     { v: 'v94', n: 'Xies AI is out of maintenance and available again for everyone, with no key and no daily limit. Open AI from the top bar and ask about homework or this page. The owner can still turn maintenance on or off any time from Developer tools.' },
