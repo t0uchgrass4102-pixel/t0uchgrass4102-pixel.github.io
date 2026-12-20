@@ -196,6 +196,7 @@ async function handleProxy(request, here) {
     return new Response('Bad gateway: ' + String((err && err.message) || err || ''), { status: 502 });
   }
   const out = new Headers();
+  out.set('Access-Control-Allow-Origin', '*');
   const ct = upstream.headers.get('content-type') || 'application/octet-stream';
   out.set('Content-Type', ct);
   ['Content-Range', 'Accept-Ranges', 'Cache-Control'].forEach((k) => {
