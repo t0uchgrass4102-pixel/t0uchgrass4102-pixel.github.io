@@ -3707,20 +3707,19 @@
     }
   });
 
-  const AI_ENDPOINT = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
-  const AI_MODELS = [
-    'Mistral-Small-3.2-24B-Instruct-2506',
-    'Meta-Llama-3_3-70B-Instruct',
-    'gpt-oss-20b',
-    'Qwen3.5-9B'
+  const AI_ENDPOINT = 'https://text.pollinations.ai/openai';
+  const AI_BACKENDS = [
+    { url: 'https://text.pollinations.ai/openai', models: ['openai-fast', 'openai'] },
+    { url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', models: ['Qwen3.5-9B', 'Mistral-Small-3.2-24B-Instruct-2506', 'Meta-Llama-3_3-70B-Instruct', 'gpt-oss-20b'] }
   ];
-  const AI_COOLDOWN = 20;
+  const AI_MODELS = ['openai-fast', 'openai'];
+  const AI_COOLDOWN = 12;
   let aiModelIndex = 0;
 
   const AI_STRENGTHS = {
     fast: {
       label: 'Fast',
-      models: ['Qwen3.5-9B', 'Mistral-Small-3.2-24B-Instruct-2506', 'Meta-Llama-3_3-70B-Instruct', 'gpt-oss-20b'],
+      models: AI_MODELS,
       maxTokens: 450,
       temperature: 0.4,
       waitFactor: 0.75
@@ -3734,7 +3733,7 @@
     },
     deep: {
       label: 'Deep',
-      models: ['gpt-oss-20b', 'Meta-Llama-3_3-70B-Instruct', 'Mistral-Small-3.2-24B-Instruct-2506', 'Qwen3.5-9B'],
+      models: AI_MODELS,
       maxTokens: 1200,
       temperature: 0.35,
       waitFactor: 1.6
@@ -4640,32 +4639,37 @@
     let lastRes = null;
     let lastRaw = '';
     let lastError = null;
-    const list = Array.isArray(models) && models.length ? models : AI_MODELS;
-    const startIndex = list === AI_MODELS ? aiModelIndex : 0;
     const limitMs = opts && opts.timeoutMs ? Number(opts.timeoutMs) : 0;
     const deadline = limitMs > 0 ? Date.now() + limitMs : 0;
     const maxTokens = opts && opts.maxTokens ? Number(opts.maxTokens) : 700;
     const temperature = opts && opts.temperature !== undefined && opts.temperature !== null ? Number(opts.temperature) : 0.5;
+    const attempts = [];
+    AI_BACKENDS.forEach((b) => {
+      (b.models || []).forEach((m) => attempts.push({ url: b.url, model: m }));
+    });
+    if (!attempts.length) (models || AI_MODELS).forEach((m) => attempts.push({ url: AI_ENDPOINT, model: m }));
 
-    for (let attempt = 0; attempt < list.length; attempt++) {
+    for (let attempt = 0; attempt < attempts.length; attempt++) {
       const remaining = deadline ? deadline - Date.now() : 0;
       if (deadline && remaining < 1200) {
         lastError = new Error('The AI took too long to think.');
         break;
       }
-      const model = list[(startIndex + attempt) % list.length];
+      const at = attempts[attempt];
+      const model = at.model;
+      const attemptMs = deadline ? Math.min(remaining, attempt < 2 ? Math.max(6000, Math.round(remaining * 0.65)) : remaining) : 0;
       let res;
       let raw;
       let ctrl = null;
       let timer = null;
-      if (deadline && typeof AbortController === 'function') {
+      if (attemptMs > 0 && typeof AbortController === 'function') {
         ctrl = new AbortController();
         timer = setTimeout(() => {
           try { ctrl.abort(); } catch (e) {}
-        }, remaining);
+        }, attemptMs);
       }
       try {
-        res = await fetch(AI_ENDPOINT, {
+        res = await fetch(at.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4690,7 +4694,7 @@
 
       lastRes = res;
       lastRaw = raw;
-      if (list === AI_MODELS) aiModelIndex = (startIndex + attempt + 1) % list.length;
+      aiModelIndex = (attempt + 1) % attempts.length;
 
       if (res.ok) {
         try {
@@ -4713,7 +4717,7 @@
         continue;
       }
 
-      if (res.status === 429 || res.status === 503 || res.status === 404 || res.status === 400) {
+      if (res.status === 429 || res.status === 503 || res.status === 404 || res.status === 400 || res.status === 402) {
         lastError = new Error('Model unavailable or busy.');
         continue;
       }
@@ -4737,14 +4741,11 @@
     }
 
     if (aiCooldownUntil > Date.now()) {
-      const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
-      aiMessages.push({
-        role: 'error',
-        content: 'The free AI is busy. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then ask again.'
-      });
-      aiRender();
-      updateAiCooldown();
-      return;
+      aiCooldownUntil = 0;
+      if (aiCooldownTimer) {
+        clearInterval(aiCooldownTimer);
+        aiCooldownTimer = null;
+      }
     }
     const dblock = dailyBlockedMessage();
     if (dblock) {
@@ -4761,6 +4762,16 @@
     aiRender();
     aiInput.value = '';
     aiInput.style.height = 'auto';
+    let gotAnswer = false;
+    const restorePrompt = () => {
+      try {
+        if (!aiInput || gotAnswer) return;
+        if (!String(aiInput.value || '').trim()) {
+          aiInput.value = question;
+          aiInput.style.height = 'auto';
+        }
+      } catch (e) {}
+    };
 
     const ctx = aiTabContext();
     const system = (fmMode
@@ -4797,6 +4808,7 @@
 
       if (res && res.ok && result.answer) {
         aiMessages.push({ role: 'assistant', content: result.answer.trim().slice(0, 4000) });
+        gotAnswer = true;
         aiCooldownUntil = 0;
         if (aiCooldownTimer) {
           clearInterval(aiCooldownTimer);
@@ -4825,18 +4837,21 @@
           let wait = AI_COOLDOWN;
           const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
           if (retry && /^\d+$/.test(retry.trim())) {
-            wait = Math.min(60, Math.max(5, parseInt(retry.trim(), 10)));
+            wait = Math.min(15, Math.max(5, parseInt(retry.trim(), 10)));
           }
+          restorePrompt();
           aiMessages.push({ role: 'error', content: 'The AI is busy right now. Wait ' + wait + ' seconds, then ask again.' });
           aiRender();
           startAiCooldown(wait);
         } else {
+          restorePrompt();
           aiMessages.push({ role: 'error', content: 'AI error: ' + (reason || 'try again') });
           aiRender();
         }
       }
     } catch (err) {
       const msg = err && err.message ? String(err.message) : '';
+      restorePrompt();
       if (msg && /long|time limit/i.test(msg)) {
         aiMessages.push({ role: 'error', content: msg + ' Try Fast, or choose a longer time limit.' });
       } else if (msg && /provider|base URL|API key|model|HTTP \d|blocked|invalid/i.test(msg)) {
@@ -7352,6 +7367,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
     { v: 'v95', n: 'Xies AI opens ready to answer right away after maintenance ends: the old AI is on maintenance welcome text is gone even on a device that already had the maintenance message saved.' },
@@ -10473,9 +10489,23 @@
     btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>';
     document.body.appendChild(btn);
     let target = null;
+    let lastEditable = null;
     let listening = false;
     let rec = null;
     let session = null;
+    function micToast(msg) {
+      let el = document.getElementById('xiesMicToast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'xiesMicToast';
+        el.style.cssText = 'position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:2147483600;padding:8px 12px;border-radius:10px;background:#111827;color:#f9fafb;border:1px solid rgba(127,127,127,.4);font:600 .78rem/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:280px;text-align:center;display:none;box-shadow:0 8px 24px rgba(0,0,0,.45)';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
     function editable(el) {
       if (!el || !el.tagName) return false;
       if (el.tagName === 'TEXTAREA') return !el.disabled && !el.readOnly;
@@ -10487,9 +10517,32 @@
       return !!el.isContentEditable;
     }
     function fallbackField() {
+      if (lastEditable && document.contains(lastEditable) && editable(lastEditable)) return lastEditable;
+      const aiP = document.getElementById('aiPanel');
+      if (aiP && aiP.classList.contains('show') && aiInput && editable(aiInput)) return aiInput;
+      const s = document.getElementById('startSearchInput');
+      if (s && s.offsetParent && editable(s)) return s;
       return document.getElementById('urlInput') || document.getElementById('aiInput');
     }
-    document.addEventListener('focusin', (e) => { if (editable(e.target)) target = e.target; });
+    function placeMic() {
+      const aiP = document.getElementById('aiPanel');
+      const open = aiP && aiP.classList.contains('show');
+      btn.style.right = open ? 'auto' : '12px';
+      btn.style.left = open ? '12px' : 'auto';
+    }
+    document.addEventListener('focusin', (e) => {
+      if (editable(e.target)) {
+        target = e.target;
+        lastEditable = e.target;
+      }
+    });
+    try {
+      const aiP = document.getElementById('aiPanel');
+      if (aiP && typeof MutationObserver === 'function') {
+        new MutationObserver(placeMic).observe(aiP, { attributes: true, attributeFilter: ['class', 'aria-hidden'] });
+      }
+    } catch (e) {}
+    placeMic();
     btn.addEventListener('mousedown', (e) => e.preventDefault());
     function paint(on) {
       btn.style.background = on ? '#e11d48' : '#111';
@@ -10517,9 +10570,9 @@
     }
     btn.addEventListener('click', () => {
       if (listening) { stopListen(); return; }
-      if (!SR) { btn.title = 'Voice typing is not available in this browser'; btn.style.opacity = '.55'; return; }
+      if (!SR) { btn.title = 'Voice typing is not available in this browser'; btn.style.opacity = '.55'; micToast('Voice typing is not available in this browser. Use the keyboard microphone instead.'); return; }
       let el = target && editable(target) && document.contains(target) ? target : fallbackField();
-      if (!el) return;
+      if (!el) { micToast('Tap a text box first, then tap the mic.'); return; }
       el.focus();
       session = el.isContentEditable
         ? { el, prefix: '', suffix: '', inserted: '' }
@@ -10537,13 +10590,18 @@
           if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
         }
         applyText(finalText + interim);
-        if (finalText && !interim) {
-          // keep session going until onend; next result replaces this text
-        }
       };
-      rec.onerror = () => { stopListen(); };
+      rec.onerror = (ev) => {
+        const code = ev && ev.error ? ev.error : '';
+        if (code === 'not-allowed' || code === 'service-not-allowed') micToast('Allow microphone access to use voice typing.');
+        else if (code === 'network') micToast('Voice typing needs an internet connection.');
+        else if (code === 'no-speech') micToast('Did not hear anything. Tap the mic and try again.');
+        else if (code === 'audio-capture') micToast('No microphone was found on this device.');
+        else if (code !== 'aborted') micToast('Voice typing stopped. Tap the mic to try again.');
+        stopListen();
+      };
       rec.onend = () => { listening = false; rec = null; session = null; paint(false); };
-      try { rec.start(); } catch (e) { stopListen(); }
+      try { rec.start(); } catch (e) { stopListen(); micToast('Voice typing could not start. Try again.'); }
     });
   })();
   if ('serviceWorker' in navigator) {

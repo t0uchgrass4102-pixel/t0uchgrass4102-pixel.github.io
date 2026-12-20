@@ -1,1 +1,1 @@
-{"version":"2026-12-19.97","notes":"Reload bar at the top when a newer Xies version is out; Reload clears the old cache and brings the new version"}
+{"version":"2026-12-19.98","notes":"Xies AI works again on a new free backend with backup, prompts are kept when a request fails, and the microphone button works and explains errors"}
