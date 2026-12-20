@@ -6080,6 +6080,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v65', n: 'The Cloud switch in the Games hub now really uses the Xies servers: with Cloud on, every game card opens through the Xies Server /game endpoint and its day cache (the hub shows the server address), so a game opens instantly the next time, and if the server does not answer Xies falls back to the local copy on its own. FNAF and FNF load through the server proxy. With Cloud off, games run straight from this device and full sites use the free relays. Keys now reach games loaded through the server too, and Minecraft Block World can be played with the keyboard alone: arrows or WASD move the cursor, Space places, E erases and 1-7 pick a block.' },
     { v: 'v64', n: 'Escape now leaves a running game and opens the Games hub instead of closing it again straight away. Keys reach both the local arcade games and Block World, and game keys pause while you type in the address bar, search or AI box.' },
     { v: 'v63', n: 'Games now respond to the keyboard everywhere: Xies passes your key presses straight into the running game, so WASD, arrows, Space and E move, jump, shoot and build on a Chromebook even when the game page itself will not take focus, and Escape jumps back to the Games hub. Game keys stop while you type in the address bar or AI box, and everything is released when you switch away.' },
     { v: 'v62', n: 'The Games hub now shows every game card with its own purple cover art above the title, search, Cloud switch and count, and the whole Games page is usable with no mouse at all: arrow keys move between cards and Enter opens one, Space and Escape work too. Inside each game the keyboard is in charge, the page grabs the keyboard as soon as a game opens, Escape goes back to the Games hub, Factorio and Townscaper have an on-screen keyboard cursor so every single game can be played on a Chromebook with just the keys.' },
@@ -6238,10 +6239,13 @@
   }
   function paintGamesCloud() {
     const on = gamesCloudOn();
+    const host = gameServerHost();
     if (ghCloud) ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
     if (ghNote) ghNote.textContent = on
-      ? 'Every game runs inside Xies \u00b7 Cloud loads the full sites through Xies Server \u00b7 Chromebook ready: keyboard, trackpad or mouse \u00b7 free, school-safe, no accounts'
-      : 'Every game runs inside Xies \u00b7 Cloud off: full sites use the free relays \u00b7 Chromebook ready: keyboard, trackpad or mouse \u00b7 free, school-safe, no accounts';
+      ? (host
+        ? 'Cloud on \u00b7 Xies Server: ' + host + ' \u00b7 every game loads through the server and is cached for a day \u00b7 keyboard, trackpad or mouse'
+        : 'Cloud on \u00b7 checking Xies Server\u2026 games load through the server as soon as it answers \u00b7 keyboard, trackpad or mouse')
+      : 'Cloud off \u00b7 games run straight on this device and full sites use free relays \u00b7 keyboard, trackpad or mouse';
   }
   function renderGames(query) {
     if (!ghGrid) return;
@@ -6301,20 +6305,46 @@
     if (ghSearch) ghSearch.value = '';
     renderGames('');
     paintGamesCloud();
+    try {
+      const p = checkServers(true);
+      if (p && p.then) p.then(() => { if (gamesHubOn) paintGamesCloud(); }).catch(() => {});
+    } catch (e) {}
     if (ghSearch && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
       setTimeout(() => { try { ghSearch.focus(); } catch (e) {} }, 60);
     }
+  }
+  function gameServerHost() {
+    const s = serverUsable();
+    if (!s) return '';
+    try { return new URL(s).hostname; } catch (e) { return s; }
   }
   function openXiesGame(g) {
     if (!g) return;
     closeGamesHub();
     const tab = activeTab();
     if (!tab) return;
-    if (g.kind === 'url') { navigateTab(tab, g.url); return; }
+    const srv = gamesCloudOn() ? serverUsable() : '';
+    if (g.kind === 'url') {
+      if (srv) { navigateTab(tab, g.url); return; }
+      startEl.classList.remove('active');
+      tab.loadSeq++;
+      tab.gameFrame = false;
+      tab.loading = false;
+      tab.title = g.name;
+      tab.rawHtml = null;
+      tab.pageUrl = g.url;
+      tab.history = [g.url];
+      tab.index = 0;
+      loadEmbed(tab, 'https://proxy.cors.dev/' + g.url);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      return;
+    }
     startEl.classList.remove('active');
     const file = g.kind === 'arcade' ? 'games/arcade.html?g=' + encodeURIComponent(g.id) : (g.file || 'games/minecraft.html');
     const gameUrl = new URL(file, window.location.href).href;
-    tab.loadSeq++;
+    const seq = ++tab.loadSeq;
     tab.gameFrame = true;
     tab.loading = false;
     tab.title = g.name;
@@ -6322,10 +6352,38 @@
     tab.pageUrl = gameUrl;
     tab.history = [gameUrl];
     tab.index = 0;
-    loadEmbed(tab, gameUrl);
+    let framed = gameUrl;
+    if (srv) {
+      framed = srv + '/game?url=' + encodeURIComponent(gameUrl) + (g.kind === 'arcade' ? '&g=' + encodeURIComponent(g.id) : '');
+      tab.pageUrl = framed;
+      tab.history = [framed];
+    }
+    let loaded = false;
+    const onLoaded = () => { loaded = true; };
+    if (srv) { try { tab.frame.addEventListener('load', onLoaded, { once: true }); } catch (e) {} }
+    loadEmbed(tab, framed);
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
+    if (srv) {
+      setTimeout(() => {
+        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+        let failed = !loaded;
+        if (!failed) {
+          try {
+            const doc = tab.frame.contentDocument;
+            if (doc && doc.body && String(doc.body.textContent || '').trim().length < 2 && !doc.querySelector('script')) failed = true;
+          } catch (e) {}
+        }
+        if (failed) {
+          tab.pageUrl = gameUrl;
+          tab.history = [gameUrl];
+          tab.index = 0;
+          loadEmbed(tab, gameUrl);
+          if (tab.id === activeId) syncChrome();
+        }
+      }, 6500);
+    }
     const grabKeys = () => {
       try {
         tab.frame.focus();
@@ -6377,6 +6435,10 @@
       cw.dispatchEvent(ev);
       return true;
     } catch (err) {}
+    try {
+      cw.postMessage({ source: 'xies', type: 'game-key', code: code, down: down }, '*');
+      return true;
+    } catch (err) {}
     return false;
   }
   window.addEventListener('keydown', (e) => { forwardGameKey(e, true); }, true);
@@ -6391,7 +6453,9 @@
       try {
         if (typeof cw.__arcadeKey === 'function') cw.__arcadeKey(code, false);
         else cw.dispatchEvent(new cw.KeyboardEvent('keyup', { code: code, key: code, bubbles: true }));
-      } catch (err) {}
+      } catch (err) {
+        try { cw.postMessage({ source: 'xies', type: 'game-key', code: code, down: false }, '*'); } catch (e2) {}
+      }
     });
   });
   if (ghSearch) ghSearch.addEventListener('input', () => renderGames(ghSearch.value));

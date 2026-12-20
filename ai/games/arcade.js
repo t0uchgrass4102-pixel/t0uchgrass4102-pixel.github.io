@@ -1367,6 +1367,14 @@
     keys[e.code] = 1;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].indexOf(e.code) >= 0) e.preventDefault();
   });
+  window.addEventListener('message', function (ev) {
+    var d = ev.data;
+    if (!d || d.source !== 'xies' || d.type !== 'game-key') return;
+    var code = d.code;
+    if (!code) return;
+    if (d.down) { if (!keys[code]) just[code] = 1; keys[code] = 1; }
+    else keys[code] = 0;
+  });
   window.addEventListener('keyup', function (e) { keys[e.code] = 0; });
   canvas.addEventListener('pointerdown', function (e) {
     var p = toCanvas(e); pointer.x = p.x; pointer.y = p.y; pointer.down = 1; pointer.just = 1;
@@ -1393,6 +1401,14 @@
   document.addEventListener('pointerdown', function () { try { window.focus(); } catch (e) {} });
 
   var params = new URLSearchParams(location.search);
-  start(params.get('g') || order[0]);
+  var startId = params.get('g');
+  if (!startId) {
+    var wrapped = params.get('url');
+    if (wrapped) { try { startId = new URL(wrapped).searchParams.get('g'); } catch (e) {} }
+  }
+  if (!startId && location.hash) {
+    try { startId = new URLSearchParams(location.hash.replace(/^#/, '')).get('g'); } catch (e) {}
+  }
+  start(startId || order[0]);
   requestAnimationFrame(frame);
 })();

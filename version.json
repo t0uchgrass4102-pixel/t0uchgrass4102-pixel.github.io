@@ -1,1 +1,1 @@
-{"version":"2026-12-19.64","notes":"Game keys reach every Xies game, Escape returns to the Games hub, and all 24 games are playable on a Chromebook with keyboard only"}
+{"version":"2026-12-19.65","notes":"Games hub Cloud switch now loads every game through the Xies Server cache, with local fallback, working keys, and keyboard-only Block World"}
