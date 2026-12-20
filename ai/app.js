@@ -2435,50 +2435,6 @@
       return;
     }
 
-    const yh = parseYouTubeHome(url);
-    if (yh) {
-      loadYouTubeHub(tab, yh.query);
-      return;
-    }
-
-    const ysr = parseYouTubeResults(url);
-    if (ysr) {
-      loadYouTubeHub(tab, ysr.query);
-      return;
-    }
-
-    const tt = parseTikTok(url);
-    if (tt) {
-      tab.loading = false;
-      tab.title = 'TikTok';
-      tab.rawHtml = null;
-      tab.pageUrl = url;
-      loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/v2/' + encodeURIComponent(tt.id)));
-      renderTabs();
-      if (tab.id === activeId) activateTab(tab.id);
-      else syncChrome();
-      return;
-    }
-
-    if (isTikTokUrl(url)) {
-      const prof = tiktokProfileOf(url);
-      if (prof) {
-        loadTikTokProfile(tab, prof, url, seq);
-      } else {
-        tab.loading = false;
-        tab.rawHtml = null;
-        tab.pageUrl = url;
-        tab.title = 'TikTok';
-        ensureSandboxFrame(tab);
-        tab.frame.srcdoc = tiktokHubDoc(url);
-        renderTabs();
-        if (tab.id === activeId) activateTab(tab.id);
-        else syncChrome();
-        loadTikTokHubFeed(tab, seq, url);
-      }
-      return;
-    }
-
     const tw = parseTwitch(url);
     if (tw) {
       tab.loading = false;
@@ -2988,7 +2944,7 @@
     const host = siteHostOf(url);
     if (!host || host === location.hostname) return false;
     if (searchUrlLike(url)) return false;
-    if (parseYouTube(url) || parseYouTubeHome(url) || parseYouTubeResults(url) || parseTikTok(url) || isTikTokUrl(url)) return false;
+    if (parseYouTube(url)) return false;
     if (parseTwitch(url) || parseKick(url) || parseArchiveMovie(url)) return false;
     return true;
   }
@@ -7471,7 +7427,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now uses the normal YouTube embed with the Xies referrer attached.' },
+    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153, and YouTube and TikTok now open as the normal websites through the Xies Servers instead of Xies-made pages.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
