@@ -6676,6 +6676,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v90', n: 'Chromebook mode now says the right thing when it turns on by itself: on a Chromebook the banner says Chromebook mode on, and it only says Linewize detected when Linewize was really found on the page. Chromebook mode was also tested with a ChromeOS browser: it turns itself on, it stays off after you turn it off yourself, its cloaked server requests and its encoded Xies Server fetch work, the Settings switches, the search engine sync between Settings and the second bar, and Alt+S all work on a Chromebook.' },
     { v: 'v89', n: 'The Blocked page now fits a short Chromebook window: the whole page shows from the top and scrolls, so the door, the Blocked title, the address and the Try again button are always visible instead of the top being cut off.' },
     { v: 'v88', n: 'The Effects button on the home screen now opens the Effects soundboard like it should. Before, tapping Effects opened the Background picker instead, so the soundboard never appeared; now Effects is the soundboard, and Background still opens from its own button in the top bar. Everything else in the top bar and on the home screen was checked and already opens its right panel.' },
     { v: 'v87', n: 'Xies now turns on Chromebook mode by itself on any Chromebook, even without Linewize on the screen: on a Chromebook, Chromebook mode switches on in the first second after opening Xies, hiding blocker pop-ups, cloaking app requests as relay requests and loading pages faster, and it stays on for every page, game, movie and TikTok. If you turn Chromebook mode off yourself, it stays off, and the CB button still turns it on and off any time.' },
@@ -9641,7 +9642,7 @@
     css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
     return css;
   }
-  function cbPlayAnim(auto) {
+  function cbPlayAnim(auto, reason) {
     try {
       const old = document.querySelector('.cb-anim');
       if (old) old.remove();
@@ -9649,7 +9650,7 @@
       el.className = 'cb-anim';
       const label = document.createElement('div');
       label.className = 'cb-label';
-      label.textContent = auto ? 'Chromebook mode on \u2014 Linewize detected' : 'Chromebook mode on';
+      label.textContent = auto ? ('Chromebook mode on' + (reason && /linewize/i.test(reason) ? ' \u2014 Linewize detected' : '')) : 'Chromebook mode on';
       const sub = document.createElement('small');
       sub.textContent = 'Lightspeed \u00b7 GoGuardian \u00b7 Blocksi \u00b7 Linewize \u00b7 Securly';
       label.appendChild(sub);
@@ -9675,10 +9676,10 @@
     }
     if (exploreCbMode) exploreCbMode.textContent = cbModeOn() ? 'Chromebook mode: on' : 'Chromebook mode';
   }
-  function cbSetMode(on, auto) {
+  function cbSetMode(on, auto, reason) {
     storageSet('xies_cb_mode', on ? '1' : '0');
     if (!auto) storageSet('xies_cb_manual', on ? '1' : '0');
-    if (on) cbPlayAnim(!!auto);
+    if (on) cbPlayAnim(!!auto, reason);
     cbApplyMode();
     tabs.forEach((t) => {
       if (t.rawHtml && t.pageUrl && !t.loading) {
@@ -9712,7 +9713,7 @@
     cbAutoTimer = setTimeout(() => {
       cbAutoTimer = null;
       if (cbModeOn() || storageGet('xies_cb_manual') === '0' || !cbIsChromebook()) return;
-      cbSetMode(true, true);
+      cbSetMode(true, true, reason);
       if (cbBtn) cbBtn.title = 'Chromebook mode on (' + reason + ')';
     }, 700);
   }
