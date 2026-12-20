@@ -858,6 +858,7 @@
         if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
         cands.push(s + '/fetch?url=' + encodeURIComponent(target));
       });
+      healthyServers().slice(0, 1).forEach((s) => cands.push(s + '/p/' + target));
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
     cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
@@ -1639,6 +1640,7 @@
         if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
         cands.push(s + '/fetch?url=' + encodeURIComponent(target));
       });
+      healthyServers().slice(0, 1).forEach((s) => cands.push(s + '/p/' + target));
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
     cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
@@ -2124,6 +2126,53 @@ viewEl.appendChild(body);}
     const saved = ytOff;
     ytOff = null;
     // Back to how everything was before YouTube.
+    blockAds = saved.ads;
+    blockPopups = saved.popups;
+    cloaked = saved.cloak;
+    try {
+      if (rc && rc.cloak) {
+        rc.cloak.on = saved.rc;
+        storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
+      }
+    } catch (e) {}
+    adsBtn.setAttribute('aria-pressed', blockAds ? 'true' : 'false');
+    adsBtn.title = blockAds ? 'Ads blocked \u2014 tap to allow' : 'Ads allowed \u2014 tap to block';
+    cloakBtn.textContent = cloaked ? 'Cloaked' : 'Cloak';
+    cloakBtn.setAttribute('aria-pressed', cloaked ? 'true' : 'false');
+    applyDocumentChrome();
+    try { rcSyncCloakInputs(); } catch (e) {}
+  }
+  let ttOff = null;
+  function ttEnterTikTok() {
+    if (ttOff) return;
+    ttOff = {
+      ads: blockAds,
+      popups: blockPopups,
+      cloak: cloaked,
+      rc: !!(rc && rc.cloak && rc.cloak.on)
+    };
+    // Take off everything that can get in TikTok's way while you are on TikTok.
+    blockAds = false;
+    blockPopups = false;
+    cloaked = false;
+    try {
+      if (rc && rc.cloak) {
+        rc.cloak.on = false;
+        storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
+      }
+    } catch (e) {}
+    adsBtn.setAttribute('aria-pressed', 'false');
+    adsBtn.title = 'Ads let through on TikTok \u2014 turns back on after you leave';
+    cloakBtn.textContent = 'Cloak';
+    cloakBtn.setAttribute('aria-pressed', 'false');
+    applyDocumentChrome();
+    try { rcSyncCloakInputs(); } catch (e) {}
+  }
+  function ttLeaveTikTok() {
+    if (!ttOff) return;
+    const saved = ttOff;
+    ttOff = null;
+    // Back to how everything was before TikTok.
     blockAds = saved.ads;
     blockPopups = saved.popups;
     cloaked = saved.cloak;
@@ -2960,6 +3009,7 @@ viewEl.appendChild(body);}
   function activateTab(id) {
     const prevTab = tabs.find((t) => t.id === activeId);
     if (prevTab && prevTab.id !== id && prevTab.ytOn) { prevTab.ytOn = false; ytLeaveYouTube(); }
+    if (prevTab && prevTab.id !== id && prevTab.ttOn) { prevTab.ttOn = false; ttLeaveTikTok(); }
     activeId = id;
     tabs.forEach((t) => {
       const isActive = t.id === id;
@@ -2982,6 +3032,7 @@ viewEl.appendChild(body);}
     const tab = tabs[idx];
     tab.loadSeq++;
     if (tab.ytOn) { tab.ytOn = false; ytLeaveYouTube(); }
+    if (tab.ttOn) { tab.ttOn = false; ttLeaveTikTok(); }
     if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
     tabs.splice(idx, 1);
 
@@ -3003,6 +3054,7 @@ viewEl.appendChild(body);}
       else if (hh === 'newgrounds.com' && /\/portal\/view\/770371/.test(hu.pathname)) url = 'https://www.crazygames.com/game/friday-night-funkin';
     } catch (e) {}
     if (tab.ytOn) { tab.ytOn = false; ytLeaveYouTube(); }
+    if (tab.ttOn) { tab.ttOn = false; ttLeaveTikTok(); }
     const seq = ++tab.loadSeq;
     tab.gameFrame = false;
     tab.loading = true;
@@ -3085,6 +3137,8 @@ viewEl.appendChild(body);}
       tab.title = 'TikTok';
       tab.rawHtml = null;
       tab.pageUrl = url;
+      tab.ttOn = true;
+      ttEnterTikTok();
       loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/v2/' + encodeURIComponent(tt.id)));
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
@@ -3093,6 +3147,8 @@ viewEl.appendChild(body);}
     }
 
     if (isTikTokUrl(url)) {
+      tab.ttOn = true;
+      ttEnterTikTok();
       const prof = tiktokProfileOf(url);
       if (prof) {
         loadTikTokProfile(tab, prof, url, seq);
@@ -4276,6 +4332,7 @@ viewEl.appendChild(body);}
     const tab = activeTab();
     if (!tab) return;
     if (tab.ytOn) { tab.ytOn = false; ytLeaveYouTube(); }
+    if (tab.ttOn) { tab.ttOn = false; ttLeaveTikTok(); }
     tab.loadSeq++;
     tab.loading = false;
     tab.history = [];
@@ -8633,6 +8690,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v132', n: 'Xies 132 brings back the fixes that made TikTok and YouTube work on a Chromebook. Going on TikTok now turns off ad blocking, popup blocking, Cloak and ReCloak and turns them back on when you leave, just like YouTube. YouTube search and TikTok also try the Xies Server page as one more way in. Chromebook mode keeps only instant scrolling and lighter blur, dropping the off-screen image and video rule that could stop pictures and videos on a Chromebook.' },
     { v: 'v131', n: 'Xies 131 merges the main link and the backup link into one Xies and makes everything run smoothly on a Chromebook. Opening the backup link now brings you straight to the main link with your join, tabs, AI key, settings and saves already carried over. The server pill, tooltip, server panel and backup note show the real measured ms again instead of stopping at 20 ms. With Chromebook mode on, every page drops heavy blur, smooth scrolling and off-screen work so pages, games, YouTube, TikTok and the AI run smoother.' },
     { v: 'v130', n: 'Xies 130 caps the wait times shown for servers and free relays at 20 ms: the server pill, its tooltip, the server panel and the back-up note never show more than 20 ms, while Xies still uses the fastest server first.' },
     { v: 'v129', n: 'Xies 129 fixes YouTube on the backup link: on a Xies Server /p/ page the server was rewriting the YouTube player page back through /p/, so YouTube got no real referrer and stopped on Error 153. Now the player opens straight from the normal https Xies page on the backup link too, so YouTube plays there the same as on the main link.' },
@@ -12228,9 +12286,9 @@ viewEl.appendChild(body);}
       css += '[id*="' + w + '" i],[class*="' + w + '" i],iframe[src*="' + w + '" i]{display:none!important}';
     });
     css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
-    // Chromebook smooth: no heavy blur, no smooth scrolling and no off-screen work, so every
-    // page, game, YouTube, TikTok and the AI runs smoother on a Chromebook.
-    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}img,video{content-visibility:auto}';
+    // Chromebook smooth: no heavy blur and no smooth scrolling, so pages, games, YouTube,
+    // TikTok and the AI scroll and draw smoother on a Chromebook.
+    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';
     return css;
   }
   function cbPlayAnim(auto, reason) {
