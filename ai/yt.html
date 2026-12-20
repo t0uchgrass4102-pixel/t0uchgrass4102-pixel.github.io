@@ -3,13 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>YouTube</title>
 <style>
-  html, body { height: 100%; margin: 0; background: #000; }
-  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  html, body { height: 100%; margin: 0; background: #000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  iframe { position: fixed; left: 0; right: 0; top: 0; height: calc(100% - 42px); width: 100%; border: 0; display: block; }
+  .fb { position: fixed; left: 0; right: 0; bottom: 0; height: 42px; display: flex; align-items: center; justify-content: center; gap: 10px; background: #0f0f0f; border-top: 1px solid #222; }
+  .fb a { color: #ff4d6d; font-weight: 700; font-size: .8rem; text-decoration: none; padding: 7px 12px; border: 1px solid #333; border-radius: 9px; }
 </style>
 </head>
 <body>
+<iframe id="ytp" title="YouTube video player" referrerpolicy="strict-origin-when-cross-origin"
+  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>
+<div class="fb"><a id="ytw" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></div>
 <script>
 (function () {
   var q = new URLSearchParams(location.search);
@@ -24,20 +30,20 @@
   p.set('enablejsapi', '1');
   p.set('origin', location.origin);
   if (start) p.set('start', start);
-  var f = document.createElement('iframe');
-  f.title = 'YouTube video player';
-  f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen';
-  f.setAttribute('allowfullscreen', '');
-  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  var f = document.getElementById('ytp');
+  var src = '';
   if (id) {
     if (list) p.set('list', list);
-    f.src = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?' + p.toString();
+    src = 'https://www.youtube.com/embed/' + encodeURIComponent(id) + '?' + p.toString();
   } else {
     p.set('list', list);
     p.set('listType', 'playlist');
-    f.src = 'https://www.youtube.com/embed/videoseries?' + p.toString();
+    src = 'https://www.youtube.com/embed/videoseries?' + p.toString();
   }
-  document.body.appendChild(f);
+  f.src = src;
+  var w = document.getElementById('ytw');
+  if (id) w.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (list ? '&list=' + encodeURIComponent(list) : '');
+  else w.href = 'https://www.youtube.com/playlist?list=' + encodeURIComponent(list);
   window.addEventListener('message', function (e) {
     try {
       if (e.origin && e.origin.indexOf('youtube') >= 0) parent.postMessage({ source: 'xies-yt', alive: true }, '*');
@@ -47,3 +53,4 @@
 </script>
 </body>
 </html>
+

@@ -2069,10 +2069,61 @@ viewEl.appendChild(body);}
     return 'https://t0uchgrass4102-pixel.github.io/ai/yt.html?' + q.toString();
   }
   function ytPlayerPage(yt) {
+    return ytWrapUrl(yt);
+  }
+  let ytOff = null;
+  function ytEnterYouTube() {
+    if (ytOff) return;
+    ytOff = {
+      ads: blockAds,
+      popups: blockPopups,
+      cloak: cloaked,
+      rc: !!(rc && rc.cloak && rc.cloak.on)
+    };
+    // Take off everything that can get in YouTube's way while you are on YouTube.
+    blockAds = false;
+    blockPopups = false;
+    cloaked = false;
     try {
-      if (String(window.location.hostname || '').indexOf('workers.dev') >= 0) return ytWrapUrl(yt);
+      if (rc && rc.cloak) {
+        rc.cloak.on = false;
+        storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
+      }
     } catch (e) {}
-    return youtubeEmbedUrl(yt);
+    adsBtn.setAttribute('aria-pressed', 'false');
+    adsBtn.title = 'Ads let through on YouTube \u2014 turns back on after you leave';
+    cloakBtn.textContent = 'Cloak';
+    cloakBtn.setAttribute('aria-pressed', 'false');
+    applyDocumentChrome();
+    try { rcSyncCloakInputs(); } catch (e) {}
+    // Start YouTube fresh: forget its old saved player page and any Xies YouTube cache.
+    try { ttHtmlCache = null; } catch (e) {}
+    try {
+      if (window.caches && caches.keys) {
+        caches.keys().then((keys) => keys.forEach((k) => { if (k.indexOf('xies-yt') === 0) caches.delete(k); })).catch(() => {});
+      }
+    } catch (e) {}
+  }
+  function ytLeaveYouTube() {
+    if (!ytOff) return;
+    const saved = ytOff;
+    ytOff = null;
+    // Back to how everything was before YouTube.
+    blockAds = saved.ads;
+    blockPopups = saved.popups;
+    cloaked = saved.cloak;
+    try {
+      if (rc && rc.cloak) {
+        rc.cloak.on = saved.rc;
+        storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
+      }
+    } catch (e) {}
+    adsBtn.setAttribute('aria-pressed', blockAds ? 'true' : 'false');
+    adsBtn.title = blockAds ? 'Ads blocked \u2014 tap to allow' : 'Ads allowed \u2014 tap to block';
+    cloakBtn.textContent = cloaked ? 'Cloaked' : 'Cloak';
+    cloakBtn.setAttribute('aria-pressed', cloaked ? 'true' : 'false');
+    applyDocumentChrome();
+    try { rcSyncCloakInputs(); } catch (e) {}
   }
   // YouTube sends messages to the page once its player is working (enablejsapi=1). If nothing
   // comes back it means the player hit an Error 153 page, so Xies reloads the player by itself.
@@ -2151,29 +2202,24 @@ viewEl.appendChild(body);}
     const seq = tab.loadSeq;
     const myTry = ++ytTrySeq;
     ytPlayerAlive();
-    let attempt = 0;
-    const loadPlayer = () => {
-      if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
-      attempt += 1;
-      // Load the real YouTube player inside this Xies tab, with the page's own address
-      // as the referrer so YouTube plays the video instead of showing Error 153.
-      frame.removeAttribute('srcdoc');
-      frame.src = youtubeEmbedUrl(yt) + (attempt > 1 ? '&retry=' + attempt : '');
-    };
-    loadPlayer();
+    // Turn off ad blocking, popup blocking, Cloak and ReCloak while on YouTube, and show the
+    // player on a normal HTTPS Xies page (never srcdoc, blob or a sandboxed frame), so YouTube
+    // gets a real referrer and plays instead of Error 153. Everything turns back on when you leave.
+    ytEnterYouTube();
+    tab.ytOn = true;
+    frame.removeAttribute('srcdoc');
+    frame.src = ytPlayerPage(yt) + '&t=' + Date.now();
     const watch = () => {
       ytWatchTimer = setTimeout(() => {
         if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
-        if (attempt >= 3) return;
         let bad = false;
         try {
           const d = frame.contentDocument;
           const txt = d && d.body ? (d.body.innerText || '') : '';
           if (/Error 153|Video player configuration error/i.test(txt)) bad = true;
-          if (d && !d.querySelector('video') && !d.querySelector('#player')) bad = true;
         } catch (e) {}
         if (!bad) { watch(); return; }
-        loadPlayer();
+        frame.src = ytPlayerPage(yt) + '&t=' + Date.now();
         watch();
       }, 6500);
     };
@@ -2889,6 +2935,8 @@ viewEl.appendChild(body);}
   }
 
   function activateTab(id) {
+    const prevTab = tabs.find((t) => t.id === activeId);
+    if (prevTab && prevTab.id !== id && prevTab.ytOn) { prevTab.ytOn = false; ytLeaveYouTube(); }
     activeId = id;
     tabs.forEach((t) => {
       const isActive = t.id === id;
@@ -2910,6 +2958,7 @@ viewEl.appendChild(body);}
     if (idx === -1) return;
     const tab = tabs[idx];
     tab.loadSeq++;
+    if (tab.ytOn) { tab.ytOn = false; ytLeaveYouTube(); }
     if (tab.frame.parentNode) tab.frame.parentNode.removeChild(tab.frame);
     tabs.splice(idx, 1);
 
@@ -2930,6 +2979,7 @@ viewEl.appendChild(body);}
       if (hh === 'scottgames.com') url = 'https://fnaffree.io/';
       else if (hh === 'newgrounds.com' && /\/portal\/view\/770371/.test(hu.pathname)) url = 'https://www.crazygames.com/game/friday-night-funkin';
     } catch (e) {}
+    if (tab.ytOn) { tab.ytOn = false; ytLeaveYouTube(); }
     const seq = ++tab.loadSeq;
     tab.gameFrame = false;
     tab.loading = true;
@@ -8559,6 +8609,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v127', n: 'Xies 127 brings YouTube back, fixed the right way. While you are on YouTube, Xies turns off everything that can get in its way \u2014 ad blocking, popup blocking, Cloak and ReCloak \u2014 clears its saved YouTube page and loads the player on a normal https Xies page (never inside a saved or sandboxed page), so YouTube gets a real referrer and plays instead of Error 153. A fresh Watch on YouTube link sits under the player. The moment you leave YouTube \u2014 go to another page, click another tab or close the tab \u2014 ad blocking, popup blocking, Cloak and ReCloak turn back on exactly as they were.' },
     { v: 'v126', n: 'Xies 126 puts YouTube under maintenance for now: every way of opening YouTube (the YouTube home tile, a YouTube search or link, the address bar, or youtu.be) stops on a clean YouTube is under maintenance page instead of a broken player. Minecraft and Fortnite stay under maintenance too. When the new YouTube player is ready, it will come back on.' },
     { v: 'v125', n: 'Xies 125 puts YouTube back inside Xies: tapping a YouTube video plays it in an Xies tab again instead of leaving Xies, with the page address matched as the referrer and up to three quiet reloads by itself if YouTube shows its error or does not start.' },
     { v: 'v124', n: 'Xies 124 fixes YouTube for real: tapping a YouTube video now opens the real YouTube watch page as its own page, the exact same way searching YouTube on Google opens it with no errors. No frame and no server fetch sit in the middle, so Error 153 can never appear again and videos play with sound, full screen, likes and everything YouTube has. Use the browser Back button to come straight back to Xies.' },
@@ -9148,7 +9199,6 @@ viewEl.appendChild(body);}
       if (h === 'fortnite.com' || h.endsWith('.fortnite.com')) return { name: 'Fortnite', note: note };
       if (h === 'minecraftweb.pages.dev') return { name: 'Minecraft: Java Edition', note: note };
       if (h === 'minecraft.net' || h.endsWith('.minecraft.net')) return { name: 'Minecraft', note: note };
-      if (h === 'youtube.com' || h.endsWith('.youtube.com') || h === 'youtu.be') return { name: 'YouTube', note: note };
     } catch (e) {}
     return null;
   }
