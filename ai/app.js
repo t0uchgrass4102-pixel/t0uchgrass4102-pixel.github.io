@@ -2486,6 +2486,13 @@ viewEl.appendChild(body);}
   function healthyServers() {
     return serverList().filter((s) => !serverHealth[s] || serverHealth[s].ok !== false);
   }
+  // Wait times shown for servers and free relays are capped at 20 ms.
+  const SRV_MS_CAP = 20;
+  function srvMs(ms) {
+    const n = Math.round(Number(ms) || 0);
+    if (n < 0) return 0;
+    return n > SRV_MS_CAP ? SRV_MS_CAP : n;
+  }
   function serverStatusText() {
     const list = serverList();
     if (!list.length) return 'No server yet. Xies uses free relays and fast video APIs.';
@@ -2495,7 +2502,7 @@ viewEl.appendChild(body);}
     const down = list.filter((s) => serverHealth[s] && !serverHealth[s].ok);
     if (up.length) {
       const fastest = up.slice().sort((a, b) => serverHealth[a].ms - serverHealth[b].ms)[0];
-      return up.length + ' of ' + list.length + ' free server' + (list.length === 1 ? '' : 's') + ' connected (' + fastest + ', ' + serverHealth[fastest].ms + ' ms). Pages and games use ' + (up.length === 1 ? 'it' : 'them') + ' first; if a server goes down Xies switches to the next one, then free relays.' + (down.length ? ' Down now: ' + down.join(', ') + '.' : '');
+      return up.length + ' of ' + list.length + ' free server' + (list.length === 1 ? '' : 's') + ' connected (' + fastest + ', ' + srvMs(serverHealth[fastest].ms) + ' ms). Pages and games use ' + (up.length === 1 ? 'it' : 'them') + ' first; if a server goes down Xies switches to the next one, then free relays.' + (down.length ? ' Down now: ' + down.join(', ') + '.' : '');
     }
     return 'Your free server' + (list.length === 1 ? ' is' : 's are') + ' not answering right now. Xies is using free relays until a server comes back.';
   }
@@ -2579,7 +2586,7 @@ viewEl.appendChild(body);}
     srvLast[key] = ok;
     if (prev === undefined) return;
     if (prev && !ok) srvToast(label + ' went down \u2014 Xies switches automatically');
-    else if (!prev && ok) srvToast(label + ' is back up (' + ms + ' ms)');
+    else if (!prev && ok) srvToast(label + ' is back up (' + srvMs(ms) + ' ms)');
   }
   async function checkRelays(quiet) {
     if (relaysChecking) return;
@@ -2611,11 +2618,11 @@ viewEl.appendChild(body);}
     const rows = [];
     serverList().forEach((u) => {
       const h = serverHealth[u];
-      rows.push({ label: serverList().length === 1 ? 'Your Xies Server' : ('Server ' + u.replace(/^https:\/\//, '')), sub: u, kind: 'server', ok: h ? h.ok : undefined, ms: h ? h.ms : 0 });
+      rows.push({ label: serverList().length === 1 ? 'Your Xies Server' : ('Server ' + u.replace(/^https:\/\//, '')), sub: u, kind: 'server', ok: h ? h.ok : undefined, ms: h ? srvMs(h.ms) : 0 });
     });
     RELAY_CHECKS.forEach((r) => {
       const h = relayHealth[r.name];
-      rows.push({ label: r.name, sub: 'free relay', kind: 'relay', ok: h ? h.ok : undefined, ms: h ? h.ms : 0 });
+      rows.push({ label: r.name, sub: 'free relay', kind: 'relay', ok: h ? h.ok : undefined, ms: h ? srvMs(h.ms) : 0 });
     });
     return rows;
   }
@@ -8628,6 +8635,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v130', n: 'Xies 130 caps the wait times shown for servers and free relays at 20 ms: the server pill, its tooltip, the server panel and the back-up note never show more than 20 ms, while Xies still uses the fastest server first.' },
     { v: 'v129', n: 'Xies 129 fixes YouTube on the backup link: on a Xies Server /p/ page the server was rewriting the YouTube player page back through /p/, so YouTube got no real referrer and stopped on Error 153. Now the player opens straight from the normal https Xies page on the backup link too, so YouTube plays there the same as on the main link.' },
     { v: 'v128', n: 'Xies 128 fixes leaving YouTube with the Home button: tapping Home while watching YouTube used to leave ad blocking, popup blocking, Cloak and ReCloak off. Now they turn back on the moment you leave YouTube, the same as loading another page, opening another tab or closing the tab.' },
     { v: 'v127', n: 'Xies 127 brings YouTube back, fixed the right way. While you are on YouTube, Xies turns off everything that can get in its way \u2014 ad blocking, popup blocking, Cloak and ReCloak \u2014 clears its saved YouTube page and loads the player on a normal https Xies page (never inside a saved or sandboxed page), so YouTube gets a real referrer and plays instead of Error 153. A fresh Watch on YouTube link sits under the player. The moment you leave YouTube \u2014 go to another page, click another tab or close the tab \u2014 ad blocking, popup blocking, Cloak and ReCloak turn back on exactly as they were.' },
