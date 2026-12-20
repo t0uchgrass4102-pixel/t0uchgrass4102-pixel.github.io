@@ -5186,7 +5186,7 @@ viewEl.appendChild(body);}
     } catch (e) {}
     return url;
   }
-  function aiAskImage(text) {
+  async function aiAskImage(text) {
     if (aiMaintBlocked()) {
       aiMessages.push({ role: 'error', content: aiMaintMessage() });
       aiRender();
@@ -5208,17 +5208,49 @@ viewEl.appendChild(body);}
     }
     dailyUse();
     aiMessages.push({ role: 'user', content: 'Make an image: ' + typed });
-    const direct = aiImageUrl(typed);
-    aiMessages.push({
-      role: 'assistant',
-      content: 'Here is your picture of \u201c' + typed + '\u201d.',
-      image: aiImageServe(direct),
-      imageDirect: direct,
-      imageAlt: 'Xies AI image of ' + typed
-    });
     aiRender();
-    aiInput.value = '';
-    aiInput.style.height = 'auto';
+    aiBusy = true;
+    if (aiSend) { aiSend.disabled = true; aiSend.textContent = '\u2026'; }
+    if (aiInput) { aiInput.value = ''; aiInput.style.height = 'auto'; }
+    const direct = aiImageUrl(typed);
+    let shown = false;
+    try {
+      const srv = serverUsable();
+      const tries = [];
+      if (srv) tries.push(srv + '/fetch?url=' + encodeURIComponent(direct));
+      tries.push(direct);
+      for (const u of tries) {
+        if (shown) break;
+        try {
+          const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+          const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 70000) : null;
+          const res = await fetch(u, { signal: ctl ? ctl.signal : undefined });
+          if (timer) clearTimeout(timer);
+          if (!res.ok) continue;
+          const type = String(res.headers.get('content-type') || '').toLowerCase();
+          if (type.indexOf('image/') !== 0) continue;
+          const blob = await res.blob();
+          if (!blob || blob.size < 500) continue;
+          let url = direct;
+          try { url = URL.createObjectURL(blob); } catch (e) {}
+          aiMessages.push({
+            role: 'assistant',
+            content: 'Here is your picture of \u201c' + typed + '\u201d.',
+            image: url,
+            imageDirect: direct,
+            imageAlt: 'Xies AI image of ' + typed
+          });
+          aiRender();
+          shown = true;
+        } catch (e) {}
+      }
+    } catch (e) {}
+    if (!shown) {
+      aiMessages.push({ role: 'error', content: 'The free picture service is busy right now (it makes one free image every 45 seconds). Wait a moment and tap Make image again.' });
+      aiRender();
+    }
+    aiBusy = false;
+    if (aiSend) { aiSend.disabled = false; aiSend.textContent = 'Ask'; }
     if (aiFoot) aiFoot.textContent = aiStatusText();
   }
 
@@ -7881,6 +7913,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v106', n: 'Xies 106 makes Make image reliable: the picture is fetched through your Xies Server first, checked to be a real picture, and shown right in the chat; if the free picture service is busy (it makes one free image every 45 seconds) Xies says so and asks you to tap Make image again instead of showing a broken picture.' },
     { v: 'v105', n: 'Xies 105 makes the codes, Developer tools and the AI much more open. There are now six daily codes A to F: A everything 1 day, B everything 7 days, C everything 1 hour, D AI only 1 day, E everything 30 days and F everything 1 year; codes ignore spaces and dashes and yesterday\u2019s code still works today. Developer tools now lists every email you assigned with its own controls: pick the access level, type how many days they get (0 means until you stop it), save it, block them from the app or remove them, and search the whole list. Developer emails get unlimited AI that runs for as long as you want until you stop it with bigger answers, the coding workspace is not cut short, Xies AI can make pictures with the new Make image button, and Eaglercraft asks all your Xies Servers for the fastest copy at once and keeps a second saved copy in the browser so it opens fast on low end Chromebooks.' },
     { v: 'v104', n: 'Xies 104 keeps people\u2019s emails private. An email entered at the join screen is only checked on this device to see if it is a developer email: Xies no longer sends anyone\u2019s email to the server, no longer keeps an accounts list of other people, and nothing else about them is collected. Only the four owner emails are ever listed, under Developer tools. The join screen, Developer tools and the update notes say so plainly.' },
     { v: 'v103', n: 'Xies 103 cleans up the forms that made Google think Xies was a phishing page. There are no password boxes on Xies any more: the TikTok sign in only asks for your TikTok username (saved on this device, no password needed, nothing sent anywhere) and Xies Access saves a username and an optional note for each site instead of a password, and the AI key boxes are plain text fields. The Hide screen and the Cloak button now show a plain Untitled document instead of a Google Docs title, and the start page says Xies never asks for your password.' },
