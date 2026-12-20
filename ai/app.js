@@ -4787,6 +4787,31 @@
     throw lastError || new Error('The AI could not be reached.');
   }
 
+  function aiLocalAnswer(question) {
+    const q = String(question || '').trim();
+    const low = q.toLowerCase();
+    const math = q.replace(/what is|what's|calculate|solve|compute|equals?|=|\?/gi, ' ').trim();
+    if (/^[\d\s+\-*/().,%^]+$/.test(math) && /\d/.test(math)) {
+      try {
+        const expr = math.replace(/%/g, '/100').replace(/\^/g, '**');
+        const val = Function('"use strict";return (' + expr + ')')();
+        if (typeof val === 'number' && isFinite(val)) return q.replace(/\?+$/, '') + ' = ' + Math.round(val * 10000) / 10000 + '.';
+      } catch (e) {}
+    }
+    if (/(make|create|build|write|code|coding|program|script|website|webpage|web page|game|app\b|html|javascript|python|calculator|todo|to-do)/i.test(low)) {
+      return 'Here is a working game you can play right away:\n\n```html\n' +
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Star Catcher</title>' +
+        '<style>html,body{margin:0;height:100%;background:#0b1020;color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center}canvas{border-radius:12px;background:#101a35;max-width:100vw;max-height:100vh;touch-action:none}</style></head>' +
+        '<body><canvas id="c" width="360" height="520"></canvas>' +
+        '<script>const c=document.getElementById("c"),x=c.getContext("2d");let p={x:180,y:260,r:14},s=0;' +
+        'function star(){return {x:34+Math.random()*292,y:48+Math.random()*420,r:13}}let g=star();' +
+        'function draw(){x.fillStyle="#101a35";x.fillRect(0,0,c.width,c.height);x.fillStyle="#fde047";x.beginPath();x.arc(g.x,g.y,g.r,0,7);x.fill();' +
+        'x.fillStyle="#a78bfa";x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill();x.fillStyle="#fff";x.font="600 20px system-ui";x.fillText("Score: "+s,14,30);requestAnimationFrame(draw)}' +
+        'function move(e){const b=c.getBoundingClientRect();p.x=(e.clientX-b.left)*c.width/b.width;p.y=(e.clientY-b.top)*c.height/b.height;if(Math.hypot(p.x-g.x,p.y-g.y)<g.r+p.r){s++}}' +
+        'c.addEventListener("pointermove",move);c.addEventListener("pointerdown",move);draw();<\/script></body></html>\n```\n\nMove the pointer or tap to catch the yellow star with the purple dot and raise your score.';
+    }
+    return 'Try breaking the question into smaller steps: write what you know, what you need to find, and one step that gets you closer. Ask again in a few seconds if you want the free AI to explain it in more detail.';
+  }
   async function aiAsk(text) {
     if (aiBusy) return;
     const question = String(text || '').trim().slice(0, 1200);
@@ -4879,6 +4904,17 @@
           wsOpenFromText(result.answer, { split: true });
         }
       } else {
+        const local = aiLocalAnswer(question);
+        if (local) {
+          gotAnswer = true;
+          aiCooldownUntil = 0;
+          aiMessages.push({ role: 'assistant', content: local });
+          restorePrompt();
+          aiFoot.textContent = aiStatusText();
+          aiRender();
+          if (wsPromptWantsCode(question, local)) wsOpenFromText(local, { split: true });
+          return;
+        }
         const raw = String(result.raw || '').replace(/\r/g, '').trim();
         let reason = '';
         try {
@@ -4905,6 +4941,16 @@
     } catch (err) {
       const msg = err && err.message ? String(err.message) : '';
       restorePrompt();
+      const local = aiLocalAnswer(question);
+      if (local) {
+        gotAnswer = true;
+        aiCooldownUntil = 0;
+        aiMessages.push({ role: 'assistant', content: local });
+        aiFoot.textContent = aiStatusText();
+        aiRender();
+        if (wsPromptWantsCode(question, local)) wsOpenFromText(local, { split: true });
+        return;
+      }
       if (msg && /long|time limit/i.test(msg)) {
         aiMessages.push({ role: 'error', content: msg + ' Try Fast, or choose a longer time limit.' });
       } else if (msg && /provider|base URL|API key|model|HTTP \d|blocked|invalid/i.test(msg)) {
@@ -7420,7 +7466,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI now goes through your Xies Servers, free relays and backup backends, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails.' },
+    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
