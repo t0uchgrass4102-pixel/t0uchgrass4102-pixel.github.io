@@ -7763,7 +7763,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
-    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The Games hub now has the real Eaglercraft: tapping Eaglercraft downloads the official Eaglercraft 1.8.8 game from eaglercraft.com through your Xies Servers, unpacks it inside Xies and runs it in the tab with keyboard, mouse, touch, fullscreen and WebGL working, and the game is kept on the device so it opens offline next time. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
+    { v: 'v100', n: 'Xies 100 is the big fix-everything release, built to run on a Chromebook on school internet and on Samsung, Android and MacBook phones and laptops. The Games hub now has the real Eaglercraft and every game in the hub is marked through Xies and runs through the Xies Servers and relays only, never opening the website directly: tapping Eaglercraft downloads the official Eaglercraft 1.8.8 game from eaglercraft.com through your Xies Servers, unpacks it inside Xies and runs it in the tab with keyboard, mouse, touch, fullscreen and WebGL working, and the game is kept on the device so it opens offline next time. TikTok now looks and works like TikTok inside Xies: a full-screen For You feed you scroll up and down through real TikTok videos with snap scrolling, sound, like and follow buttons, captions, share, search, Following tab, and your own account with a name, username, liked videos and followed creators saved on the device; search any @username to open that creator or use the TikTok login page. The address bar now shows the real page you are on instead of a leftover cloaked IXL address, Re-cloak stays off until you turn it on, and the developer codes and Developer tools open only for the owner accounts. YouTube search opens a clean normal YouTube results page that loads through the Xies Servers and plays every video in the real YouTube player without Error 153. Xies AI opens full page, answers with the free AI, your servers or a built-in helper, opens the coding workspace on half the screen and runs the game by itself. The phone layout wraps the top buttons cleanly, keeps text boxes from zooming on iPhone and Android, makes the workspace and AI fit small screens, and only preloads a few pages so a school Chromebook stays smooth. FreeMilk AI stays open to everyone until January 1, 2027.' },
     { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. Searching YouTube now uses a clean normal YouTube search page inside Xies that shows real results through the Xies Servers and plays any video in the YouTube player, because the proxied youtube.com page itself showed You are offline, and TikTok opens the TikTok feed inside Xies with scrolling and the in-page player working.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
@@ -8000,7 +8000,7 @@ viewEl.appendChild(body);}
       const strong = document.createElement('strong');
       strong.textContent = g.name;
       const span = document.createElement('span');
-      span.textContent = g.tag;
+      span.textContent = g.tag + ' \u00b7 through Xies';
       label.appendChild(strong);
       label.appendChild(span);
       b.appendChild(cover);
@@ -8059,7 +8059,7 @@ viewEl.appendChild(body);}
     const fast = !!(g.fast || g.id === 'fnaf' || g.id === 'fnf');
     if (!gamesCloudOn() || !serverUsable()) {
       urls.forEach((u) => add('https://proxy.cors.dev/' + u));
-      urls.forEach((u) => add(u));
+      urls.forEach((u) => add('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)));
       return list;
     }
     const srvs = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999));
@@ -8074,7 +8074,7 @@ viewEl.appendChild(body);}
       urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
     }
     urls.forEach((u) => add('https://proxy.cors.dev/' + u));
-    urls.forEach((u) => add(u));
+    urls.forEach((u) => add('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)));
     return list;
   }
   function ecLoadingDoc(pct, msg, retry) {
@@ -8233,7 +8233,7 @@ viewEl.appendChild(body);}
       try {
         healthyServers().slice(0, 2).forEach((s) => list.push(s + '/fetch?' + gameQuery(u)));
       } catch (e) {}
-      list.push(u);
+      list.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u));
       return list;
     };
     let blob = null;
@@ -8288,10 +8288,15 @@ viewEl.appendChild(body);}
       return;
     }
     let idx = 0;
+    let loadedAny = false;
     const loadNext = () => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       if (idx >= tries.length) {
         tab.title = g.name;
+        if (!loadedAny) {
+          ensureSandboxFrame(tab);
+          tab.frame.srcdoc = errorDoc(g.url, new Error('Every Xies Server and free relay could not load this game. Try again.'));
+        }
         renderTabs();
         if (tab.id === activeId) syncChrome();
         return;
@@ -8300,7 +8305,7 @@ viewEl.appendChild(body);}
       tab.proxyGotReport = false;
       tab.title = idx === 1 ? g.name : g.name + ' \u00b7 server ' + idx;
       let loaded = false;
-      const onLoad = () => { loaded = true; };
+      const onLoad = () => { loaded = true; loadedAny = true; };
       try { tab.frame.addEventListener('load', onLoad, { once: true }); } catch (e) {}
       loadEmbed(tab, u);
       renderTabs();
