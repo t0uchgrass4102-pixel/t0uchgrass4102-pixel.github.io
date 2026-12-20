@@ -1736,6 +1736,20 @@
           <div><strong>AI API keys</strong><span class="setting-desc">Use your own API key and pick any AI model; keys stay on this device.</span></div>
           <button class="settings-btn" id="apiKeyBtn" type="button">Open</button>
         </div>
+        <div class="setting-row" style="display:block">
+          <div>
+            <strong>Personal AI key &amp; daily limit</strong>
+            <span class="setting-desc">Paste your own AI API key (saved only on this device) and set how many AI requests you get today. Without a key, the shared limit is smaller.</span>
+          </div>
+          <div class="bg-url-row" style="margin-top:8px">
+            <input id="dailyKey" class="access-input" type="password" placeholder="Paste your own AI API key (optional)" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="bg-url-row" style="margin-top:8px">
+            <input id="dailyLimit" class="access-input" type="number" min="1" max="500" placeholder="Requests per day" inputmode="numeric">
+            <button class="ai-send" id="dailySave" type="button">Save</button>
+          </div>
+          <p class="review-note" id="dailyNote">AI requests left today: —</p>
+        </div>
         <div class="setting-row">
           <div><strong>Chromebook mode</strong><span class="setting-desc">Defend against Lightspeed, GoGuardian, Blocksi, Linewize and other blockers, cloak app requests, and load faster. Saved on this device.</span></div>
           <button class="switch" id="setCbMode" type="button" role="switch" aria-checked="false" aria-label="Chromebook mode"><span></span></button>
@@ -2050,6 +2064,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=54"></script>
+<script src="/ai/app.js?v=55"></script>
 </body>
 </html>

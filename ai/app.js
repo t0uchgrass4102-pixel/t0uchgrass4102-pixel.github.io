@@ -3374,8 +3374,80 @@
     updateAiCooldown();
   }
 
+  function dailyDayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function dailyKeyValue() {
+    return String(storageGet('xies_daily_key') || '').trim();
+  }
+  function dailyHasKey() {
+    return !!dailyKeyValue();
+  }
+  function dailyMax() {
+    let n = Math.round(Number(storageGet('xies_daily_limit')));
+    if (!n || n < 1) n = dailyHasKey() ? 100 : 10;
+    if (n > 500) n = 500;
+    return n;
+  }
+  function dailyUsed() {
+    try {
+      const o = JSON.parse(storageGet('xies_daily_used') || '{}');
+      if (o && o.day === dailyDayStr()) return Math.max(0, Math.round(Number(o.n) || 0));
+    } catch (e) {}
+    return 0;
+  }
+  function dailySetUsed(n) {
+    storageSet('xies_daily_used', JSON.stringify({ day: dailyDayStr(), n: Math.max(0, Math.round(n)) }));
+  }
+  function dailyLeft() {
+    return Math.max(0, dailyMax() - dailyUsed());
+  }
+  function dailyNoteText() {
+    const left = dailyLeft();
+    const max = dailyMax();
+    const has = dailyHasKey();
+    let s = (has ? 'Personal API key is saved on this device. ' : 'No personal key \u2014 shared limit. ') + left + ' of ' + max + ' AI requests left today. Resets at midnight.';
+    if (left <= 0) s += ' Daily limit reached \u2014 AI requests are stopped until midnight.';
+    else if (left <= 2) s += ' Only ' + left + ' request' + (left === 1 ? '' : 's') + ' left today \u2014 almost at the limit.';
+    return s;
+  }
+  function paintDailyNote() {
+    const note = document.getElementById('dailyNote');
+    if (note) note.textContent = dailyNoteText();
+  }
+  function dailyKeyConfig() {
+    const key = dailyKeyValue();
+    if (!key) return null;
+    let provider = 'openai';
+    let model = 'gpt-4o-mini';
+    try {
+      if (/^sk-ant-/i.test(key)) { provider = 'anthropic'; model = (AK_PROVIDERS.anthropic && AK_PROVIDERS.anthropic.models[0]) || 'claude-sonnet-4-20250514'; }
+      else if (/^AIza/i.test(key)) { provider = 'gemini'; model = (AK_PROVIDERS.gemini && AK_PROVIDERS.gemini.models[0]) || 'gemini-2.0-flash'; }
+      else if (/^gsk_/i.test(key)) { provider = 'groq'; model = (AK_PROVIDERS.groq && AK_PROVIDERS.groq.models[0]) || 'llama-3.3-70b-versatile'; }
+      else if (/^sk-or-/i.test(key)) { provider = 'openrouter'; model = (AK_PROVIDERS.openrouter && AK_PROVIDERS.openrouter.models[0]) || 'openrouter/auto'; }
+    } catch (e) {}
+    return { id: 'daily', name: 'Personal key', key: key, provider: provider, model: model, base: '' };
+  }
+  function dailyBlockedMessage() {
+    if (dailyLeft() > 0) return '';
+    return 'Daily AI limit reached (' + dailyMax() + ' requests today). It resets at midnight' +
+      (dailyHasKey() ? '.' : ', or paste your own API key in Settings for a higher limit.');
+  }
+  function dailyUse() {
+    dailySetUsed(dailyUsed() + 1);
+    paintDailyNote();
+    const left = dailyLeft();
+    if (left > 0 && left <= 2) {
+      aiMessages.push({ role: 'error', content: 'Only ' + left + ' AI request' + (left === 1 ? '' : 's') + ' left today. It resets at midnight.' });
+      aiRender();
+    }
+  }
+
   async function aiRequest(apiMessages, models, opts) {
     if (!(opts && opts.forceFree) && !fmMode) {
+      const dcfg = dailyKeyConfig();
+      if (dcfg) return await akRequest(apiMessages, dcfg, opts);
       const cfg = akActive();
       if (cfg) return await akRequest(apiMessages, cfg, opts);
     }
@@ -3487,6 +3559,13 @@
       updateAiCooldown();
       return;
     }
+    const dblock = dailyBlockedMessage();
+    if (dblock) {
+      aiMessages.push({ role: 'error', content: dblock });
+      aiRender();
+      paintDailyNote();
+      return;
+    }
 
     aiBusy = true;
     aiSend.disabled = true;
@@ -3520,6 +3599,7 @@
 
     const plan = aiPlan();
     aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 thinking\u2026 up to ' + plan.waitSec + 's';
+    dailyUse();
     try {
       const result = await aiRequest(apiMessages, plan.models, {
         timeoutMs: plan.timeoutMs,
@@ -3590,6 +3670,13 @@
       aiRender();
       return;
     }
+    const dblockS = dailyBlockedMessage();
+    if (dblockS) {
+      aiMessages.push({ role: 'error', content: dblockS });
+      aiRender();
+      paintDailyNote();
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
       aiMessages.push({ role: 'error', content: 'Screen sharing is not available here. Pick a screenshot instead.' });
       aiRender();
@@ -3646,6 +3733,7 @@
           ]
         }
       ];
+      dailyUse();
       const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], { forceFree: true });
       const res = result.res;
       if (res && res.ok && result.answer) {
@@ -3733,6 +3821,7 @@
       }
     ];
     try {
+      dailyUse();
       const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], { forceFree: true });
       const res = result.res;
       if (res && res.ok && result.answer) {
@@ -3762,6 +3851,13 @@
 
   async function aiAskScreenshot(file) {
     if (!file || aiBusy) return;
+    const dblockQ = dailyBlockedMessage();
+    if (dblockQ) {
+      aiMessages.push({ role: 'error', content: dblockQ });
+      aiRender();
+      paintDailyNote();
+      return;
+    }
     if (aiCooldownUntil > Date.now()) {
       const left = Math.ceil((aiCooldownUntil - Date.now()) / 1000);
       aiMessages.push({ role: 'error', content: 'The free AI is busy. Wait ' + left + ' more second' + (left === 1 ? '' : 's') + ', then try again.' });
@@ -3829,6 +3925,11 @@
     if (serverUrl) serverUrl.value = serverList().join(', ');
     paintServerNote();
     paintServerPill();
+    const dkEl = document.getElementById('dailyKey');
+    const dlEl = document.getElementById('dailyLimit');
+    if (dkEl) dkEl.value = dailyKeyValue();
+    if (dlEl) dlEl.value = storageGet('xies_daily_limit') || '';
+    paintDailyNote();
     syncAiTuning();
   }
 
@@ -4758,6 +4859,7 @@
 
   const UPDATE_LOG = [
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
+    { v: 'v55', n: 'Personal AI key and daily limit in Settings: paste your own AI key (saved only on this device), set how many AI requests you get today, see how many requests are left today, get warned when only 2 are left, stop when the limit is reached, and reset the count at midnight. Your key is used for AI requests; without one the shared limit is smaller.' },
     { v: 'v53', n: 'AI coding workspace: when the AI replies with code blocks, an Open in workspace button opens a real editor inside Xies with the code blocks listed as files, an editable editor with line numbers, Copy and Insert buttons, and saved snippets kept on this device.' },
     { v: 'v52', n: 'Every review now fixes itself in 1 second: when a review is saved (or on load for older ones) Xies checks your servers, clears the page cache, reloads a blank or broken page through your server, turns on Chromebook mode when asked, checks for updates, rechecks access, and shows an Auto-fixed in 1s note on the review.' },
     { v: 'v51', n: 'Loading now depends on your Xies Servers, not the free relays: pages, embeds (YouTube, TikTok, Twitch, Kick, movies) and search load through your two servers first and only use relays if both go down, the server switches automatically when one does not answer, links and forms inside pages stay on your server, and dynamic links, images, scripts, history, fetch, XHR, WebSockets and cookies are all rewritten like a full proxy site.' },
@@ -6584,6 +6686,26 @@
   }
 
   // Boot
+  const dailySaveBtn = document.getElementById('dailySave');
+  if (dailySaveBtn) dailySaveBtn.addEventListener('click', () => {
+    const ki = document.getElementById('dailyKey');
+    const li = document.getElementById('dailyLimit');
+    const note = document.getElementById('dailyNote');
+    const key = String(ki ? ki.value : '').trim();
+    const rawLimit = li ? String(li.value || '').trim() : '';
+    let lim = rawLimit ? Math.round(Number(rawLimit)) : 0;
+    if (rawLimit && (!isFinite(lim) || lim < 1 || lim > 500)) {
+      if (note) note.textContent = 'Enter a daily limit between 1 and 500.';
+      return;
+    }
+    storageSet('xies_daily_key', key);
+    storageSet('xies_daily_limit', lim ? String(lim) : '');
+    if (li) li.value = lim ? String(lim) : '';
+    paintDailyNote();
+    if (note) note.textContent = 'Saved on this device. ' + dailyNoteText();
+  });
+  paintDailyNote();
+  setInterval(paintDailyNote, 30000);
   paintServerPill();
   if (serverList().length) checkServers(true);
   setTimeout(() => checkRelays(true), 900);

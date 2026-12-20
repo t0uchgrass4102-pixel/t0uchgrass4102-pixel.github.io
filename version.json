@@ -1,1 +1,1 @@
-{"version":"2026-12-19.54","notes":"Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview, JS logs console output and errors, other languages show a clear note"}
+{"version":"2026-12-19.55","notes":"Personal AI key and daily limit in Settings: uses your key for AI requests, shows requests left today, warns when low, stops at the limit, resets at midnight; smaller shared limit without a key"}
