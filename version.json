@@ -1,1 +1,1 @@
-{"version":"2026-12-20.137","notes":"Xies 137 update: the free AI now asks for the openai-fast model the free text service still makes free and waits when the service says how long before asking again"}
+{"version":"2026-12-20.138","notes":"Xies 138 update: the free AI keeps trying when the free text service is busy or its model name is bad for a moment — it waits and asks again by itself"}

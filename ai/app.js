@@ -5504,6 +5504,8 @@ viewEl.appendChild(body);}
               } else {
                 const m = String(t || '').match(/(?:retry after|wait)\s+(\d+)\s*s(?:econds)?/i);
                 if (m) waitSec = Math.max(waitSec, Math.min(60, Number(m[1]) || 0));
+                // The free service sometimes answers that its model name is bad for a moment: try again soon.
+                else if (r.status === 400) waitSec = Math.max(waitSec, 2);
               }
               left--;
               if (left === 0) resolve(waitSec > 0 ? { waitSec: waitSec } : null);
@@ -8765,6 +8767,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v138', n: 'Xies 138 keeps the free AI trying when the free text service is busy or says its model name is bad for a moment: Xies waits a few seconds and asks again by itself (up to three tries) before showing the short-pause note, and Make image does the same.' },
     { v: 'v137', n: 'Xies 137 fixes the free AI for real: the free text service now only makes its openai-fast model free and broke its old default model name, so Xies now asks for openai-fast and its prompt stays on one line, waits the seconds the free service says and asks again by itself, so the free AI answers again.' },
     { v: 'v136', n: 'Xies 136 makes the free AI wait and ask again: the free text service makes one reply every 45 seconds and says how long to wait, so Xies waits that time and asks again by itself (and Make image does the same), and the free AI also retries its own text model over the Xies Servers as another way in, so the free AI and pictures really come out instead of stopping on busy.' },
     { v: 'v135', n: 'Xies 135 fixes the free AI and makes pictures again, and makes the servers smoother with more of them up. The free text AI now works again: its prompt stays on one line (the free text service answers 404 to line breaks) and it uses model names the service still takes (openai-fast, openai-large, mistral, gpt-5-mini). Make image now waits for the free picture service when it says how long to wait and tries again by itself, so pictures really come out. The server list now only checks live relays (cors.dev, allorigins, allorigins get, jina reader), opens the connections early, keeps the best measured ms and checks again every 15 seconds while anything is down so servers come back fast.' },
