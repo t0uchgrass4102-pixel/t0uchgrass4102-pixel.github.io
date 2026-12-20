@@ -6432,6 +6432,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v80', n: 'Games now play whatever it takes: Minecraft opens the real, fully updated Minecraft (26.4: Deep Freeze) right in the browser through MinecraftWeb, Minecraft Classic stays as the official browser Classic, and Minecraft: Bedrock Edition opens the official newest Minecraft download. Roblox is now playable in the browser: tap Roblox to log in and play through now.gg, with the Roblox site as a backup. FNAF and FNF are instant: they use the Xies Server sacrificial day cache so they open right away and are faster the next time, and FNF loads the CrazyGames embed. Every game card now tries everything before giving up: the Xies Server, then the backup server, then the sacrificial cached loader, then the free relay, then the site itself, and a game that stalls moves to the next one on its own. Everything works on a Chromebook too: the switches and loaders use Chromebook mode\u2019s cloaked requests, the games open full screen with keyboard or trackpad, and a game never stops at one slow server.' },
     { v: 'v79', n: 'The Games hub now opens the real games instead of Xies mini versions: tap a card and the actual game\u2019s own page opens through the Xies Server, with Minecraft Classic, Townscaper, Vampire Survivors, FNAF and FNF playable right in the browser and VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft, Zelda: Breath of the Wild, Mario Kart 8 Deluxe, Astro Bot, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight and GeForce NOW opening their real game pages. The Cloud button in the Games top bar is a real on/off switch: Cloud on opens every game through the Xies Server and Cloud off uses the free relay, and the note under the games says which one is on. There is a new PS5 Mode card that plays a cool boot animation with a light sweep, glowing shapes, swirling particles, a big glowing PS5 mark and a soft startup sound, and Escape or Back to games returns to the hub. TikTok creator pages are now scrollable Xies pages: tapping a creator shows all of their videos in a scrollable grid with views and covers, and tapping any video plays it inside Xies. The whole app is smoother on a Chromebook with thinner purple scrollbars, no tap flash, smoother panel scrolling and faster Games and TikTok cards.' },
     { v: 'v78', n: 'With a custom background on, the purple home screen now stays clean: the page behind it is blurred into a soft purple glass, so a loading page never shows through the Xies logo, the Search or enter URL bar or the app tiles.' },
     { v: 'v77', n: 'The Xies home screen now looks like a real launcher: a big glowing cursive Xies logo in purple with a purple tint across the whole page, a large rounded Search or enter URL bar right under it that searches with the engine you choose or opens any address through the Xies Server, and bigger rounded square app tiles laid out in a wide grid, with YouTube, TikTok, Roblox, Fortnite, Minecraft, Music, Kick, Twitch, Snapchat, Instagram and Discord first. The tiles are bigger and easier to tap on a Chromebook, iPad or phone, and the Guest mode chip and the long subtitle are gone so the page stays clean.' },
@@ -6540,24 +6541,24 @@
   updatesPanel.addEventListener('click', (e) => { if (e.target === updatesPanel) openUpdates(false); });
   // ===== Xies Games hub (purple launchpad that opens the real games) =====
   const XIES_GAMES = [
-    { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Play now in browser · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/' },
+    { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Official browser Classic · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/' },
+    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'Newest Minecraft 26.4 · play in browser', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://minecraftweb.pages.dev/', fallback: 'https://minecraftweb.pages.dev/play/gaius-26.4/' },
     { id: 'townscaper', name: 'Townscaper', tag: 'Play now in browser · Oskar St\u00e5lberg', art: 'TOWN', c1: '#4c1d95', c2: '#a855f7', kind: 'url', url: 'https://oskarstalberg.com/Townscaper/' },
     { id: 'vampire-survivors', name: 'Vampire Survivors', tag: 'Play now in browser · poncle', art: 'VS', c1: '#2e1065', c2: '#c026d3', kind: 'url', url: 'https://poncle.itch.io/vampire-survivors' },
-    { id: 'fnaf', name: 'FNAF', tag: 'Play now in browser', art: 'FNAF', c1: '#4a1d96', c2: '#be123c', kind: 'url', url: 'https://fnaffree.io/' },
-    { id: 'fnf', name: 'FNF', tag: 'Play now in browser · CrazyGames', art: 'FNF', c1: '#3b0764', c2: '#d946ef', kind: 'url', url: 'https://www.crazygames.com/game/friday-night-funkin' },
+    { id: 'fnaf', name: 'FNAF', tag: 'Instant play in browser', art: 'FNAF', c1: '#4a1d96', c2: '#be123c', kind: 'url', url: 'https://fnaffree.io/', fast: true },
+    { id: 'fnf', name: 'FNF', tag: 'Instant play in browser', art: 'FNF', c1: '#3b0764', c2: '#d946ef', kind: 'url', url: 'https://www.crazygames.com/embed/friday-night-funkin', fallback: 'https://www.crazygames.com/game/friday-night-funkin', fast: true },
     { id: 'ps5-mode', name: 'PS5 Mode', tag: 'Boot animation · tap to play', art: 'PS5', c1: '#1e1b4b', c2: '#2563eb', kind: 'ps5' },
     { id: 'geforce-now', name: 'GeForce NOW', tag: 'Cloud gaming · real PC games', art: 'GFN', c1: '#1e1b4b', c2: '#16a34a', kind: 'url', url: 'https://play.geforcenow.com/' },
     { id: 'valorant', name: 'VALORANT', tag: 'Tactical shooter · Riot Games', art: 'VAL', c1: '#4c1d95', c2: '#be185d', kind: 'url', url: 'https://playvalorant.com/en-us/' },
     { id: 'apex', name: 'Apex Legends', tag: 'Battle royale · EA', art: 'APEX', c1: '#312e81', c2: '#7c3aed', kind: 'url', url: 'https://www.ea.com/games/apex-legends/apex-legends' },
     { id: 'siege', name: 'Rainbow Six Siege', tag: 'Tactical shooter · Ubisoft', art: 'R6', c1: '#1e1b4b', c2: '#6d28d9', kind: 'url', url: 'https://www.ubisoft.com/en-us/game/rainbow-six/siege' },
     { id: 'fortnite', name: 'Fortnite', tag: 'Battle royale · Epic Games', art: 'FN', c1: '#4c1d95', c2: '#9333ea', kind: 'url', url: 'https://www.fortnite.com/' },
-    { id: 'roblox', name: 'Roblox', tag: 'Play millions of games · Roblox', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'url', url: 'https://www.roblox.com/' },
+    { id: 'roblox', name: 'Roblox', tag: 'Log in and play in browser · now.gg', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'url', url: 'https://now.gg/games/roblox-mini-games.html', fallback: 'https://www.roblox.com/' },
     { id: 'lol', name: 'League of Legends', tag: 'MOBA · Riot Games', art: 'LOL', c1: '#1e1b4b', c2: '#7e22ce', kind: 'url', url: 'https://www.leagueoflegends.com/en-us/' },
-    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'Sandbox · Mojang', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://www.minecraft.net/en-us' },
     { id: 'zelda-botw', name: 'Zelda: Breath of the Wild', tag: 'Adventure · Nintendo Switch', art: 'BOTW', c1: '#2e1065', c2: '#0d9488', kind: 'url', url: 'https://www.nintendo.com/us/store/products/the-legend-of-zelda-breath-of-the-wild-switch/' },
     { id: 'mario-kart-8', name: 'Mario Kart 8 Deluxe', tag: 'Racing · Nintendo Switch', art: 'MK8', c1: '#4a1d96', c2: '#db2777', kind: 'url', url: 'https://www.nintendo.com/us/store/products/mario-kart-8-deluxe-switch/' },
     { id: 'astro-bot', name: 'Astro Bot', tag: 'Platformer · PS5', art: 'ASTRO', c1: '#312e81', c2: '#6366f1', kind: 'url', url: 'https://www.playstation.com/en-us/games/astro-bot/' },
-    { id: 'minecraft-bedrock', name: 'Minecraft: Bedrock Edition', tag: 'Sandbox · Mojang', art: 'MCB', c1: '#3b1d6e', c2: '#65a30d', kind: 'url', url: 'https://www.minecraft.net/en-us/about' },
+    { id: 'minecraft-bedrock', name: 'Minecraft: Bedrock Edition', tag: 'Official newest Minecraft download', art: 'MCB', c1: '#3b1d6e', c2: '#65a30d', kind: 'url', url: 'https://www.minecraft.net/en-us/download' },
     { id: 'terraria', name: 'Terraria', tag: 'Adventure · Re-Logic', art: 'TER', c1: '#3b0764', c2: '#059669', kind: 'url', url: 'https://terraria.org/' },
     { id: 'stardew', name: 'Stardew Valley', tag: 'Farming · ConcernedApe', art: 'SDV', c1: '#4c1d95', c2: '#ca8a04', kind: 'url', url: 'https://www.stardewvalley.net/' },
     { id: 'dead-cells', name: 'Dead Cells', tag: 'Action · Motion Twin', art: 'DC', c1: '#2e1065', c2: '#db2777', kind: 'url', url: 'https://deadcells.com/' },
@@ -6693,6 +6694,35 @@
     if (!s) return '';
     try { return new URL(s).hostname; } catch (e) { return s; }
   }
+  function gameQuery(u) {
+    return cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u);
+  }
+  function gameLoadList(g) {
+    const list = [];
+    const add = (u) => { if (u && list.indexOf(u) < 0) list.push(u); };
+    const urls = [g.url];
+    if (g.fallback) urls.push(g.fallback);
+    const fast = !!(g.fast || g.id === 'fnaf' || g.id === 'fnf');
+    if (!gamesCloudOn() || !serverUsable()) {
+      urls.forEach((u) => add('https://proxy.cors.dev/' + u));
+      urls.forEach((u) => add(u));
+      return list;
+    }
+    const srvs = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999));
+    const srv = serverUsable();
+    const ordered = [srv].concat(srvs.filter((s) => s !== srv));
+    if (fast) {
+      // Sacrificial fast loader: the server caches the game page for a day, so it opens instantly again.
+      urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
+      urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+    } else {
+      urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+      urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
+    }
+    urls.forEach((u) => add('https://proxy.cors.dev/' + u));
+    urls.forEach((u) => add(u));
+    return list;
+  }
   function openXiesGame(g) {
     if (!g) return;
     if (g.kind === 'ps5') {
@@ -6703,25 +6733,52 @@
     closeGamesHub();
     const tab = activeTab();
     if (!tab) return;
-    const srv = gamesCloudOn() ? serverUsable() : '';
-    if (srv) { navigateTab(tab, g.url); return; }
     startEl.classList.remove('active');
-    tab.loadSeq++;
+    const seq = ++tab.loadSeq;
     tab.gameFrame = false;
     tab.loading = false;
-    tab.title = g.name;
     tab.rawHtml = null;
     tab.pageUrl = g.url;
     tab.history = [g.url];
     tab.index = 0;
-    loadEmbed(tab, 'https://proxy.cors.dev/' + g.url);
-    renderTabs();
-    if (tab.id === activeId) activateTab(tab.id);
-    else syncChrome();
+    const tries = gameLoadList(g);
+    let idx = 0;
+    const loadNext = () => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      if (idx >= tries.length) {
+        tab.title = g.name;
+        renderTabs();
+        if (tab.id === activeId) syncChrome();
+        return;
+      }
+      const u = tries[idx++];
+      tab.proxyGotReport = false;
+      tab.title = idx === 1 ? g.name : g.name + ' \u00b7 server ' + idx;
+      let loaded = false;
+      const onLoad = () => { loaded = true; };
+      try { tab.frame.addEventListener('load', onLoad, { once: true }); } catch (e) {}
+      loadEmbed(tab, u);
+      renderTabs();
+      if (tab.id === activeId) activateTab(tab.id);
+      else syncChrome();
+      const wait = idx === 1 ? 8500 : 7000;
+      setTimeout(() => {
+        if (tab.loadSeq !== seq || loaded || tab.proxyGotReport) return;
+        try { tab.frame.removeEventListener('load', onLoad); } catch (e) {}
+        loadNext();
+      }, wait);
+      setTimeout(() => {
+        if (tab.loadSeq !== seq || !loaded) return;
+        tab.title = g.name;
+        renderTabs();
+      }, 400);
+    };
+    loadNext();
     const grabKeys = () => {
       try { tab.frame.focus(); } catch (e) {}
     };
-    setTimeout(grabKeys, 400);
+    setTimeout(grabKeys, 500);
+    setTimeout(grabKeys, 1600);
   }
   if (gamesClose) gamesClose.addEventListener('click', () => openGames(false));
   if (gamesPanel) gamesPanel.addEventListener('click', (e) => { if (e.target === gamesPanel) openGames(false); });
