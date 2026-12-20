@@ -54,8 +54,18 @@
     '1v1.lol': '1v1.LOL',
     'shellshock.io': 'Shell Shockers',
     'slither.io': 'Slither.io',
-    'agar.io': 'Agar.io'
+    'agar.io': 'Agar.io',
+    'instagram.com': 'Instagram',
+    'snapchat.com': 'Snapchat',
+    'discord.com': 'Discord',
+    'music.apple.com': 'Apple Music'
   };
+
+  // Xies' own free Cloudflare servers: used first on every device, no setup needed.
+  const DEFAULT_SERVERS = [
+    'https://xies.t0uchgrass-4102.workers.dev',
+    'https://xies-backup.t0uchgrass-4102.workers.dev'
+  ];
 
   const GAME_HOSTS = ['fortnite.com', 'roblox.com', 'scottgames.com', 'fnaffree.io', 'fivenightsatfreddysgame.io', 'minecraft.net', 'newgrounds.com',
     'poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com', 'y8.com', 'miniclip.com', 'silvergames.com',
@@ -69,7 +79,11 @@
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
     { name: 'YouTube', url: 'https://www.youtube.com/', color: '#ef4444', letter: 'Y' },
+    { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
     { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
+    { name: 'Instagram', url: 'https://www.instagram.com/', color: '#e1306c', letter: 'I' },
+    { name: 'Snapchat', url: 'https://www.snapchat.com/', color: '#facc15', letter: 'S' },
+    { name: 'Discord', url: 'https://discord.com/', color: '#5865f2', letter: 'D' },
     { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
     { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
     { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
@@ -399,6 +413,9 @@
     reddit: 'https://www.reddit.com/',
     tiktok: 'https://www.tiktok.com/',
     instagram: 'https://www.instagram.com/',
+    insta: 'https://www.instagram.com/',
+    ig: 'https://www.instagram.com/',
+    snap: 'https://www.snapchat.com/',
     facebook: 'https://www.facebook.com/',
     twitter: 'https://x.com/',
     x: 'https://x.com/',
@@ -1366,6 +1383,7 @@
         if (Array.isArray(arr)) list = list.concat(arr);
       }
     } catch (e) {}
+    list = (list || []).concat(DEFAULT_SERVERS);
     const out = [];
     (list || []).forEach((item) => {
       let v = String(item || '').trim().replace(/\/+$/, '');
@@ -2074,6 +2092,10 @@
     b.appendChild(ic);
     b.appendChild(label);
     b.addEventListener('click', () => {
+      if (item.action === 'music') {
+        openMusic(true);
+        return;
+      }
       const tab = activeTab();
       if (tab) navigateTab(tab, item.url);
     });
@@ -2082,6 +2104,10 @@
 
   document.querySelectorAll('.explore-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.id === 'exploreMusic') {
+        openMusic(true);
+        return;
+      }
       if (btn.id === 'exploreEffects') {
         openBGPanel(true);
         return;
@@ -2479,7 +2505,14 @@
     }
     const tab = activeTab();
     if (!tab) return;
-    const url = normalizeUrl(urlInput.value);
+    const typed = urlInput.value.trim();
+    if (/^(music|music app|xies music)$/i.test(typed)) {
+      urlInput.value = '';
+      urlInput.blur();
+      openMusic(true);
+      return;
+    }
+    const url = normalizeUrl(typed);
     if (!url) return;
     urlInput.blur();
     navigateTab(tab, url);
@@ -5154,32 +5187,256 @@
       grid.appendChild(btn);
     });
   }
+  function fxSynArp(ctx, notes, step, type, gain, start) {
+    notes.forEach((f, i) => st(ctx, { f: f, d: step * 1.25, t: type || 'triangle', g: gain || 0.18, s: (start || 0) + i * step }));
+    return (start || 0) + notes.length * step;
+  }
+  function fxSynVox(ctx, seq, start, gain) {
+    let t = start || 0;
+    const g = gain || 0.2;
+    seq.forEach((v) => {
+      st(ctx, { f: v[0], e: v[0] * (v[2] || 1), d: v[1], t: 'triangle', g: g, s: t });
+      st(ctx, { f: v[0] * 2.01, d: v[1] * 0.9, t: 'sine', g: g * 0.38, s: t });
+      st(ctx, { f: v[0] * 3.03, d: v[1] * 0.55, t: 'sine', g: g * 0.14, s: t });
+      t += v[1];
+    });
+    return t;
+  }
+  // Every sound in the board gets its own recipe so the audio matches its name.
+  const FX_SYN_MAP = {
+    bruh: ['Bruh','Bruh Moment'], oof: ['Oof','Roblox Oof'], bonk: ['Bonk'], failhorn: ['Fail Horn'], nope: ['Nope'], sparkle: ['Anime Sparkle'],
+    amongus: ['Among Us'], sheesh: ['Sheesh'], sus: ['Sus'], cringe: ['Cringe'], bet: ['Bet'], uhoh: ['Uh Oh'], ohno: ['Oh No'], yikes: ['Yikes'], oops: ['Oops'], hmm: ['Hmm'], yes: ['Yes'], no: ['No'], nah: ['Nah'], what: ['What'], huh: ['Huh'],
+    damage: ['Emotional Damage'], curb: ['Curb Your Enthusiasm'], seinfeld: ['Seinfeld Bass'], dubstep: ['Dubstep','Wub Wub'], oldspice: ['Old Spice'], turndown: ['Turn Down For What'], fbi: ['FBI Open Up'], dialup: ['Dial Up'],
+    xperror: ['Windows XP Error'], win95: ['Windows 95 Startup'], winshut: ['Windows Shutdown'], washer: ['Samsung Washing Machine'], nokia: ['Nokia Ringtone'], discordcall: ['Discord Call'],
+    gameover: ['Game Over'], mariojump: ['Mario Jump'], mariodeath: ['Mario Death'], zeldasecret: ['Zelda Secret'], pokemonheal: ['Pokemon Heal'], wiisports: ['Wii Sports'], switchclick: ['Nintendo Switch'], playstation: ['PlayStation'], xbox: ['Xbox'],
+    steamnotif: ['Steam Notification'], robloxdeath: ['Roblox Death'], spawn: ['Roblox Spawn'], mchurt: ['Minecraft Hurt'], villager: ['Minecraft Villager'], fn_dance: ['Fortnite Default Dance'], fn_win: ['Fortnite Victory'], fn_death: ['Fortnite Death'],
+    foxy: ['FNAF Foxy'], growl: ['FNAF Grr'], freddy: ['FNAF Freddy'], fnafphone: ['FNAF Phone'], evil_laugh: ['FNAF Laugh','Vampire Laugh','Evil Laugh'], fnaf_door: ['FNAF Door'],
+    witch: ['Witch Cackle'], kidlaugh: ['Kid Laugh','Sponge Laugh'], giggle: ['Giggle'], laughtrack: ['Laugh Track','Cartoon Laugh'], slowclap: ['Slow Clap'], fastclap: ['Fast Clap'], crowd_panic: ['Crowd Panic'], crowd_aww: ['Crowd Aww'], crowd_boo: ['Crowd Boo'],
+    bong: ['Taco Bell Bong'], potgreed: ['Pot of Greed'], rickroll: ['Rickroll','Never Gonna'], hellothere: ['Hello There'], chewie: ['Chewbacca'], nooo: ['Nooo'], wow: ['WOW'], jeopardy: ['Jeopardy Think'], feud: ['Family Feud'], wheel: ['Wheel of Fortune'], price: ['Price is Right'],
+    goofy: ['Goofy Laugh'], mickey: ['Mickey Hey'], patrick: ['Patrick Boing'], scream: ['Tom Scream','Cartoon Scream'], meep: ['Road Runner Beep'], ohyeyah: ['Kool Aid Oh Yeah'], pikachu: ['Pikachu'], jiggly: ['Jigglypuff'],
+    meow: ['Meow'], purr: ['Cat Purr'], bark: ['Dog Bark','What the Dog Doin'], whine: ['Dog Whine'], moo: ['Cow Moo'], rooster: ['Rooster'], oink: ['Pig Oink'], baa: ['Sheep Baa'], quack: ['Duck Quack','Rubber Duck'], ribbit: ['Frog Ribbit'], hoot: ['Owl Hoot'], dolphin: ['Dolphin'], elephant: ['Elephant'], seagull: ['Seagull'], neigh: ['Horse Nay'], roar: ['Lion Roar','Dinosaur Roar','Dragon Roar'], rattle: ['Skeleton Rattle'], groan: ['Zombie Groan'],
+    robot: ['Robot Beep'], laser: ['Laser','Pew'], lightsaber: ['Lightsaber'], spaceship: ['Spaceship'], teleport: ['Teleport'], ice: ['Ice Freeze'], thunder: ['Thunder'], rain: ['Rain'], glassbreak: ['Glass Break'], punch: ['Punch','Kick'], crash: ['Crash','Cartoon Crash'], firework: ['Firework'], cannon: ['Cannon'], doorslam: ['Door Slam'], ticking: ['Ticking Clock'],
+    sneeze: ['Sneeze'], cough: ['Cough'], hiccup: ['Hiccup'], burp: ['Burp'], yawn: ['Yawn'], snore: ['Snore'], slurp: ['Slurp'], munch: ['Munch','Crunch'], chomp: ['Chomp'], gulp: ['Gulp','Cartoon Gulp'], toot: ['Toot'], funnytoot: ['Funny Toot'], squeak: ['Squeak','Squeaky Toy'], toyhorn: ['Toy Horn'], partyhorn: ['Party Horn'], confetti: ['Confetti'],
+    wedding: ['Wedding March'], birthday: ['Happy Birthday'], riser: ['Cinematic Riser'], brainrot: ['Brainrot'], skibidi: ['Skibidi'], sigma: ['Sigma'], rizz: ['Rizz'], mewing: ['Mewing'], ohio: ['Ohio'], grimace: ['Grimace Shake'], nuhuh: ['Nuh Uh'],
+    holdup: ['Hold Up'], waitaminute: ['Wait a Minute'], whoasked: ['Who Asked'], ratio: ['Ratio','L + Ratio'], cope: ['Cope','Skill Issue'], gg: ['GG'], cook: ['Let Him Cook','Let Me Cook','Cooked'], fanum: ['Fanum Tax'], bussin: ['Bussin'], slay: ['Slay'], periodt: ['Periodt'], nocap: ['No Cap'], sayless: ['Say Less'], valid: ['Valid'], based: ['Based'], wtake: ['W Take'], ltake: ['L Take'], okbuddy: ['Ok Buddy'], boi: ['Boi'], stopit: ['Stop It','Get Out'],
+    whistledown: ['Cartoon Fall'], run: ['Cartoon Run'], splash: ['Cartoon Splash','Splash'], spring: ['Spring'], trampoline: ['Trampoline'], rewind: ['Rewind'], scratch: ['Record Scratch','Vinyl Scratch'], vhs: ['VHS Insert'], eject: ['Tape Eject'], feedback: ['Mic Feedback'], testtone: ['Test Tone'], zap: ['Zap'], twang: ['Twang'], snap: ['Snap'], clap: ['Clap'], gong: ['Gong'], icecream: ['Ice Cream Truck'],
+    tiptoe: ['Cartoon Tiptoe','Cartoon Sneak'], wink: ['Cartoon Wink'], sigh: ['Cartoon Sigh'], cheer: ['Cartoon Cheer'], whoa: ['Cartoon Whoa'], whee: ['Cartoon Whee'], zip: ['Cartoon Zip'], bop: ['Cartoon Bop','Cartoon Bop 2']
+  };
+  const FX_SYN_LOOKUP = {};
+  Object.keys(FX_SYN_MAP).forEach((k) => FX_SYN_MAP[k].forEach((n) => { FX_SYN_LOOKUP[n] = k; }));
+  const FX_SYN = {
+    bruh: (c) => fxSynVox(c, [[150, .36, .72]]),
+    oof: (c) => fxSynVox(c, [[140, .26, .6]]),
+    bonk: (c) => { st(c, { f: 300, e: 80, d: .14, t: 'square', g: .3 }); sn(c, .06, 0, .22, 700); return .25; },
+    failhorn: (c) => { st(c, { f: 311, e: 277, d: .32, t: 'sawtooth', g: .22 }); st(c, { f: 277, e: 208, d: .45, t: 'sawtooth', g: .22, s: .34 }); return .9; },
+    nope: (c) => fxSynVox(c, [[210, .3, .65]]),
+    sparkle: (c) => fxSynArp(c, [1047, 1319, 1568, 2093, 2637], .06, 'sine', .14),
+    amongus: (c) => { fxSynVox(c, [[200, .14, 1.05], [165, .14, .9], [140, .3, .72]]); st(c, { f: 70, e: 45, d: .5, t: 'sawtooth', g: .18, s: .5 }); return .9; },
+    sheesh: (c) => fxSynVox(c, [[230, .62, 1.75]]),
+    sus: (c) => fxSynVox(c, [[195, .15, 1.2], [170, .24, .8]]),
+    cringe: (c) => fxSynVox(c, [[260, .42, .58]]),
+    bet: (c) => fxSynVox(c, [[200, .16, .9]]),
+    uhoh: (c) => fxSynVox(c, [[200, .16, 1.25], [175, .28, .7]]),
+    ohno: (c) => fxSynVox(c, [[220, .2, .9], [165, .34, .62]]),
+    yikes: (c) => fxSynVox(c, [[250, .3, 1.5]]),
+    oops: (c) => fxSynVox(c, [[320, .22, .58]]),
+    hmm: (c) => { st(c, { f: 130, e: 120, d: .55, t: 'sawtooth', g: .1 }); st(c, { f: 260, e: 240, d: .55, t: 'sine', g: .16 }); return .6; },
+    yes: (c) => fxSynVox(c, [[200, .15, 1.3], [235, .2, 1.15]]),
+    no: (c) => fxSynVox(c, [[225, .34, .65]]),
+    nah: (c) => fxSynVox(c, [[210, .24, .7]]),
+    what: (c) => fxSynVox(c, [[230, .26, 1.5]]),
+    huh: (c) => fxSynVox(c, [[195, .2, 1.45]]),
+    damage: (c) => { fxSynVox(c, [[240, .11, 1], [230, .11, 1], [220, .11, .92], [205, .1, .9], [185, .18, 1.15], [140, .4, .58]]); st(c, { f: 90, e: 40, d: .4, t: 'sine', g: .35, s: 1.15 }); return 1.6; },
+    curb: (c) => fxSynArp(c, [392, 392, 440, 392, 349, 294, 330], .16, 'triangle', .18),
+    seinfeld: (c) => { st(c, { f: 180, e: 90, d: .16, t: 'sawtooth', g: .3 }); st(c, { f: 220, e: 140, d: .14, t: 'sawtooth', g: .26, s: .18 }); sn(c, .05, 0, .2, 300); sn(c, .05, .18, .18, 320); st(c, { f: 140, e: 70, d: .3, t: 'sine', g: .3, s: .36 }); return .7; },
+    dubstep: (c) => { for (let i = 0; i < 6; i++) st(c, { f: 120 + (i % 2) * 90, e: 60, d: .16, t: 'sawtooth', g: .22, s: i * .16 }); sn(c, .2, 0, .12, 200); return 1.1; },
+    oldspice: (c) => fxSynVox(c, [[130, .2, .95], [130, .2, .95], [155, .32, .8]]),
+    turndown: (c) => { fxSynVox(c, [[190, .12, 1.1], [190, .12, 1.1], [165, .12, .9], [125, .32, .7]]); st(c, { f: 80, e: 40, d: .4, t: 'sawtooth', g: .28, s: .5 }); return 1; },
+    fbi: (c) => { sn(c, .08, 0, .3, 180); sn(c, .08, .18, .3, 180); sn(c, .08, .36, .32, 180); fxSynVox(c, [[185, .12, 1.1], [185, .12, 1.0], [145, .32, .72]], .62); sn(c, .3, 1.1, .35, 120); return 1.5; },
+    dialup: (c) => { [1200, 1650, 1850, 2100, 950, 1250].forEach((f, i) => st(c, { f: f, d: .14, t: 'square', g: .12, s: i * .13 })); sn(c, .5, .8, .14, 1600); st(c, { f: 2400, e: 2600, d: .5, t: 'sine', g: .08, s: .8 }); return 1.4; },
+    xperror: (c) => fxSynArp(c, [1047, 1319], .18, 'sine', .28),
+    win95: (c) => fxSynArp(c, [392, 523, 659, 784, 1047], .22, 'sine', .2),
+    winshut: (c) => fxSynArp(c, [1047, 784, 659, 523, 392], .26, 'sine', .2),
+    washer: (c) => fxSynArp(c, [659, 587, 523, 587, 659, 659, 659], .24, 'triangle', .2),
+    nokia: (c) => fxSynArp(c, [1319, 1175, 740, 830, 1109, 988, 740, 830, 659, 988], .13, 'square', .12),
+    discordcall: (c) => { [0, .32, .64].forEach((s) => fxSynArp(c, [392, 494], .14, 'sine', .2, s)); return 1.2; },
+    gameover: (c) => fxSynArp(c, [523, 392, 330, 262], .24, 'sawtooth', .18),
+    mariojump: (c) => { st(c, { f: 330, e: 990, d: .18, t: 'square', g: .2 }); return .25; },
+    mariodeath: (c) => { [659, 622, 587, 523, 440, 330, 262].forEach((f, i) => st(c, { f: f, d: .1, t: 'square', g: .16, s: i * .09 })); return .8; },
+    zeldasecret: (c) => fxSynArp(c, [659, 659, 659, 784, 1047], .13, 'square', .16),
+    pokemonheal: (c) => fxSynArp(c, [523, 659, 784, 1047, 1319], .07, 'triangle', .18),
+    wiisports: (c) => fxSynArp(c, [523, 659, 784, 659, 1047], .12, 'triangle', .18),
+    switchclick: (c) => { sn(c, .03, 0, .25, 1500); fxSynArp(c, [659, 880], .08, 'sine', .18, .05); return .3; },
+    playstation: (c) => { [262, 330, 392, 523, 660].forEach((f, i) => st(c, { f: f, d: 1.1, t: 'sine', g: .12, s: i * .04 })); return 1.3; },
+    xbox: (c) => { sn(c, .35, 0, .14, 500); fxSynArp(c, [392, 523, 659, 784], .1, 'sine', .18, .1); return .8; },
+    steamnotif: (c) => fxSynArp(c, [523, 392], .16, 'triangle', .24),
+    robloxdeath: (c) => { st(c, { f: 180, e: 70, d: .35, t: 'triangle', g: .28 }); return .45; },
+    spawn: (c) => fxSynArp(c, [392, 523, 659, 784, 1047], .06, 'sine', .16),
+    mchurt: (c) => { sn(c, .09, 0, .25, 200); fxSynVox(c, [[150, .16, .7]]); return .4; },
+    villager: (c) => { fxSynVox(c, [[120, .2, .85], [115, .3, .75]]); return .6; },
+    fn_dance: (c) => { for (let i = 0; i < 4; i++) { sn(c, .09, i * .22, .22, 140); st(c, { f: 180, e: 110, d: .12, t: 'square', g: .16, s: i * .22 }); } fxSynArp(c, [392, 392, 440, 392], .22, 'square', .14, .9); return 1.8; },
+    fn_win: (c) => fxSynArp(c, [523, 659, 784, 1047, 1319, 1568], .12, 'triangle', .18),
+    fn_death: (c) => fxSynArp(c, [392, 330, 262, 196], .2, 'sawtooth', .16),
+    foxy: (c) => { for (let i = 0; i < 5; i++) sn(c, .09, i * .07, .22, 2200 + i * 300); st(c, { f: 1500, e: 2600, d: .4, t: 'sawtooth', g: .16, s: .25 }); return .9; },
+    growl: (c) => { st(c, { f: 95, e: 70, d: .6, t: 'sawtooth', g: .26 }); sn(c, .5, 0, .12, 180); return .65; },
+    freddy: (c) => { [0, .18, .36].forEach((s, i) => st(c, { f: 170 - i * 12, e: 110, d: .2, t: 'triangle', g: .24, s: s })); return .7; },
+    fnafphone: (c) => { [0, .3, .6].forEach((s) => { st(c, { f: 880, d: .12, t: 'square', g: .14, s: s }); st(c, { f: 1100, d: .12, t: 'square', g: .1, s: s + .12 }); }); return 1; },
+    evil_laugh: (c) => { [0, .14, .28, .42].forEach((s, i) => st(c, { f: 190 - i * 14, e: 130, d: .2, t: 'sawtooth', g: .18, s: s })); return .9; },
+    fnaf_door: (c) => { sn(c, .35, 0, .34, 130); st(c, { f: 75, e: 40, d: .35, t: 'square', g: .2 }); return .5; },
+    witch: (c) => { [520, 600, 560, 660, 600, 720].forEach((f, i) => st(c, { f: f, e: f * .8, d: .14, t: 'triangle', g: .16, s: i * .13 })); return 1; },
+    kidlaugh: (c) => { for (let i = 0; i < 6; i++) st(c, { f: 420 + (i % 2) * 60, e: 340, d: .12, t: 'triangle', g: .16, s: i * .11 }); return .8; },
+    giggle: (c) => { for (let i = 0; i < 5; i++) st(c, { f: 520 + (i % 2) * 70, e: 430, d: .09, t: 'sine', g: .16, s: i * .09 }); return .6; },
+    laughtrack: (c) => { for (let i = 0; i < 12; i++) sn(c, .16, i * .07, .09, 700 + (i % 4) * 350); return 1.4; },
+    slowclap: (c) => { [0, .55, 1.1].forEach((s) => sn(c, .09, s, .32, 1400)); return 1.4; },
+    fastclap: (c) => { for (let i = 0; i < 8; i++) sn(c, .07, i * .09, .24, 1400); return .9; },
+    crowd_panic: (c) => { for (let i = 0; i < 10; i++) sn(c, .4, i * .1, .07, 500 + (i % 5) * 300); return 1.6; },
+    crowd_aww: (c) => { fxSynVox(c, [[300, .7, .6]], 0, .12); sn(c, .7, 0, .06, 800); return .9; },
+    crowd_boo: (c) => { fxSynVox(c, [[150, .8, .65]], 0, .16); sn(c, .8, 0, .07, 400); return 1; },
+    bong: (c) => { st(c, { f: 392, d: 1.1, t: 'sine', g: .24 }); st(c, { f: 784, d: .8, t: 'sine', g: .1 }); st(c, { f: 1176, d: .5, t: 'sine', g: .05 }); return 1.2; },
+    potgreed: (c) => { fxSynArp(c, [523, 659, 784, 1047], .06, 'sine', .16); sn(c, .2, 0, .1, 2500); return .5; },
+    rickroll: (c) => fxSynArp(c, [587, 659, 880, 659, 740, 659, 587, 494], .17, 'triangle', .18),
+    hellothere: (c) => fxSynVox(c, [[160, .18, 1.15], [185, .16, .92], [150, .34, .8]]),
+    chewie: (c) => { for (let i = 0; i < 4; i++) st(c, { f: 140 + i * 20, e: 90, d: .18, t: 'sawtooth', g: .2, s: i * .16 }); sn(c, .6, 0, .12, 300); return .9; },
+    nooo: (c) => fxSynVox(c, [[230, .2, 1.05], [200, .62, .58]]),
+    wow: (c) => fxSynVox(c, [[240, .18, 1.5], [260, .42, .72]]),
+    jeopardy: (c) => fxSynArp(c, [392, 349, 330, 294, 262, 247, 220], .3, 'triangle', .18),
+    feud: (c) => { fxSynArp(c, [880, 880], .16, 'sine', .24); sn(c, .2, .34, .12, 1800); return .7; },
+    wheel: (c) => { sn(c, .7, 0, .12, 600); fxSynArp(c, [523, 659, 784, 1047], .12, 'triangle', .18, .7); return 1.3; },
+    price: (c) => fxSynArp(c, [523, 659, 784, 1047, 1319, 1568], .11, 'triangle', .18),
+    goofy: (c) => { [0, .2, .4].forEach((s) => st(c, { f: 300, e: 420, d: .14, t: 'sawtooth', g: .18, s: s })); return .7; },
+    mickey: (c) => fxSynVox(c, [[380, .3, 1.45]], 0, .18),
+    patrick: (c) => { st(c, { f: 240, e: 90, d: .35, t: 'triangle', g: .26 }); return .45; },
+    scream: (c) => { st(c, { f: 700, e: 1200, d: .55, t: 'sawtooth', g: .16 }); sn(c, .55, 0, .08, 2500); return .65; },
+    meep: (c) => { st(c, { f: 1200, e: 1700, d: .09, t: 'square', g: .14 }); st(c, { f: 1200, e: 1700, d: .09, t: 'square', g: .14, s: .14 }); return .3; },
+    ohyeyah: (c) => fxSynVox(c, [[200, .16, 1.35], [235, .44, .88]]),
+    pikachu: (c) => fxSynVox(c, [[520, .1, 1.1], [540, .1, .95], [470, .28, .78]], 0, .18),
+    jiggly: (c) => fxSynVox(c, [[420, .14, 1.2], [460, .14, 1.1], [395, .32, .82]], 0, .18),
+    meow: (c) => { st(c, { f: 520, e: 760, d: .18, t: 'sawtooth', g: .12 }); st(c, { f: 760, e: 520, d: .34, t: 'sawtooth', g: .12, s: .18 }); return .6; },
+    purr: (c) => { for (let i = 0; i < 10; i++) sn(c, .09, i * .09, .08 + (i % 2) * .04, 160); return 1; },
+    bark: (c) => { [0, .22].forEach((s) => { sn(c, .1, s, .26, 500); st(c, { f: 220, e: 120, d: .14, t: 'sawtooth', g: .24, s: s }); }); return .5; },
+    whine: (c) => { st(c, { f: 700, e: 1100, d: .45, t: 'sine', g: .14 }); st(c, { f: 1100, e: 800, d: .3, t: 'sine', g: .1, s: .45 }); return .8; },
+    moo: (c) => { st(c, { f: 130, e: 100, d: .8, t: 'sawtooth', g: .2 }); st(c, { f: 260, e: 200, d: .8, t: 'triangle', g: .1 }); return .9; },
+    rooster: (c) => { st(c, { f: 500, e: 700, d: .2, t: 'sawtooth', g: .16 }); st(c, { f: 750, e: 900, d: .22, t: 'sawtooth', g: .16, s: .22 }); st(c, { f: 850, e: 520, d: .5, t: 'sawtooth', g: .16, s: .46 }); return 1.1; },
+    oink: (c) => { [0, .2].forEach((s) => { st(c, { f: 160, e: 110, d: .14, t: 'sawtooth', g: .22, s: s }); sn(c, .1, s, .16, 500); }); return .45; },
+    baa: (c) => { for (let i = 0; i < 6; i++) st(c, { f: 300 - (i % 2) * 30, e: 280, d: .1, t: 'sawtooth', g: .14, s: i * .09 }); return .65; },
+    quack: (c) => { [0, .18].forEach((s) => { st(c, { f: 280, e: 200, d: .12, t: 'sawtooth', g: .2, s: s }); sn(c, .08, s, .18, 900); }); return .4; },
+    ribbit: (c) => { st(c, { f: 180, e: 280, d: .1, t: 'square', g: .18 }); st(c, { f: 200, e: 150, d: .16, t: 'square', g: .18, s: .12 }); return .32; },
+    hoot: (c) => { st(c, { f: 380, e: 340, d: .22, t: 'sine', g: .18 }); st(c, { f: 380, e: 330, d: .26, t: 'sine', g: .18, s: .3 }); return .6; },
+    dolphin: (c) => { for (let i = 0; i < 6; i++) st(c, { f: 1400 + (i % 3) * 300, e: 2200, d: .07, t: 'sine', g: .12, s: i * .08 }); return .6; },
+    elephant: (c) => { st(c, { f: 300, e: 650, d: .4, t: 'sawtooth', g: .18 }); st(c, { f: 600, e: 380, d: .45, t: 'sawtooth', g: .18, s: .4 }); return .95; },
+    seagull: (c) => { for (let i = 0; i < 3; i++) st(c, { f: 1100, e: 1600, d: .2, t: 'sawtooth', g: .1, s: i * .24 }); return .8; },
+    neigh: (c) => { for (let i = 0; i < 7; i++) st(c, { f: 600 - i * 45, e: 480 - i * 40, d: .07, t: 'sawtooth', g: .16, s: i * .06 }); return .65; },
+    roar: (c) => { st(c, { f: 120, e: 70, d: .9, t: 'sawtooth', g: .26 }); sn(c, .8, 0, .16, 250); st(c, { f: 60, e: 40, d: 1.0, t: 'square', g: .12 }); return 1.05; },
+    rattle: (c) => { for (let i = 0; i < 8; i++) sn(c, .05, i * .07, .16, 1800 + (i % 3) * 500); return .7; },
+    groan: (c) => { st(c, { f: 110, e: 75, d: .8, t: 'sawtooth', g: .2 }); st(c, { f: 165, e: 110, d: .7, t: 'triangle', g: .08, s: .05 }); return .95; },
+    robot: (c) => { for (let i = 0; i < 4; i++) st(c, { f: 600 - i * 80, d: .08, t: 'square', g: .14, s: i * .11 }); return .5; },
+    laser: (c) => { st(c, { f: 2400, e: 300, d: .22, t: 'sawtooth', g: .18 }); return .32; },
+    lightsaber: (c) => { st(c, { f: 110, e: 95, d: .8, t: 'sawtooth', g: .2 }); st(c, { f: 220, e: 190, d: .8, t: 'sawtooth', g: .08 }); sn(c, .15, 0, .2, 1200); return .95; },
+    spaceship: (c) => { st(c, { f: 60, e: 90, d: 1.2, t: 'sawtooth', g: .2 }); st(c, { f: 180, e: 260, d: 1.2, t: 'sine', g: .08 }); sn(c, 1.1, 0, .1, 300); return 1.3; },
+    teleport: (c) => { fxSynArp(c, [262, 392, 523, 784, 1047, 1568], .06, 'sine', .14); sn(c, .3, 0, .1, 2200); return .7; },
+    ice: (c) => { for (let i = 0; i < 9; i++) sn(c, .04, i * .05, .14, 3000 + (i % 4) * 700); st(c, { f: 1800, e: 900, d: .6, t: 'sine', g: .08 }); return .95; },
+    thunder: (c) => { sn(c, .3, 0, .4, 120); sn(c, 1.2, .15, .22, 80); st(c, { f: 70, e: 35, d: 1.1, t: 'sine', g: .25, s: .1 }); return 1.5; },
+    rain: (c) => { for (let i = 0; i < 12; i++) sn(c, .5, i * .09, .06, 1200 + (i % 3) * 400); return 1.7; },
+    glassbreak: (c) => { sn(c, .14, 0, .34, 3200); for (let i = 0; i < 8; i++) sn(c, .05, .08 + i * .05, .14, 2500 + (i % 4) * 900); return .7; },
+    punch: (c) => { sn(c, .09, 0, .38, 220); st(c, { f: 140, e: 50, d: .16, t: 'sine', g: .38 }); return .3; },
+    crash: (c) => { sn(c, .25, 0, .35, 400); sn(c, .12, .1, .22, 1600); st(c, { f: 120, e: 45, d: .3, t: 'square', g: .2 }); return .6; },
+    firework: (c) => { st(c, { f: 900, e: 2200, d: .7, t: 'sine', g: .1 }); sn(c, .5, .7, .34, 150); st(c, { f: 80, e: 35, d: .5, t: 'sine', g: .3, s: .7 }); for (let i = 0; i < 6; i++) sn(c, .04, .95 + i * .05, .1, 2600); return 1.4; },
+    cannon: (c) => { st(c, { f: 95, e: 30, d: .7, t: 'sine', g: .5 }); sn(c, .25, 0, .34, 140); return .85; },
+    doorslam: (c) => { sn(c, .2, 0, .38, 130); st(c, { f: 90, e: 40, d: .3, t: 'square', g: .22 }); sn(c, .05, .01, .2, 1500); return .5; },
+    ticking: (c) => { for (let i = 0; i < 6; i++) sn(c, .03, i * .5, .2, i % 2 ? 1800 : 2400); return 3; },
+    sneeze: (c) => { st(c, { f: 260, e: 600, d: .18, t: 'triangle', g: .14 }); sn(c, .3, .16, .3, 1400); return .55; },
+    cough: (c) => { sn(c, .09, 0, .3, 500); sn(c, .12, .16, .28, 420); return .4; },
+    hiccup: (c) => { st(c, { f: 280, e: 900, d: .07, t: 'sine', g: .24 }); return .25; },
+    burp: (c) => { st(c, { f: 95, e: 65, d: .5, t: 'sawtooth', g: .26 }); sn(c, .4, 0, .12, 220); return .6; },
+    yawn: (c) => { st(c, { f: 180, e: 110, d: .8, t: 'triangle', g: .14 }); sn(c, .7, .05, .06, 600); return 1; },
+    snore: (c) => { for (let i = 0; i < 3; i++) { sn(c, .35, i * .8, .16, 150); st(c, { f: 70, e: 110, d: .35, t: 'sawtooth', g: .12, s: i * .8 }); } return 2.3; },
+    slurp: (c) => { for (let i = 0; i < 5; i++) sn(c, .07, i * .08, .14, 1800 - i * 200); st(c, { f: 600, e: 1200, d: .4, t: 'sine', g: .06 }); return .6; },
+    munch: (c) => { for (let i = 0; i < 6; i++) sn(c, .06, i * .13, .22, 700 + (i % 2) * 400); return .9; },
+    chomp: (c) => { sn(c, .07, 0, .32, 500); sn(c, .07, .1, .28, 400); return .3; },
+    gulp: (c) => { st(c, { f: 300, e: 120, d: .18, t: 'sine', g: .28 }); st(c, { f: 350, e: 140, d: .14, t: 'sine', g: .2, s: .16 }); return .4; },
+    toot: (c) => { st(c, { f: 180, e: 150, d: .3, t: 'sawtooth', g: .22 }); return .4; },
+    funnytoot: (c) => { for (let i = 0; i < 4; i++) st(c, { f: 220 - i * 20, e: 150 - i * 15, d: .12, t: 'sawtooth', g: .2, s: i * .14 }); return .7; },
+    squeak: (c) => { st(c, { f: 1300, e: 1900, d: .08, t: 'sine', g: .18 }); st(c, { f: 1700, e: 1200, d: .1, t: 'sine', g: .14, s: .09 }); return .3; },
+    toyhorn: (c) => { st(c, { f: 440, d: .2, t: 'square', g: .16 }); st(c, { f: 554, d: .2, t: 'square', g: .16, s: .22 }); return .5; },
+    partyhorn: (c) => { fxSynArp(c, [440, 520, 600, 680, 760, 860, 980], .09, 'sawtooth', .14); sn(c, .1, 0, .14, 1200); return .75; },
+    confetti: (c) => { sn(c, .08, 0, .26, 1800); fxSynArp(c, [784, 988, 1175, 1568], .05, 'sine', .14, .06); return .5; },
+    wedding: (c) => fxSynArp(c, [587, 587, 587, 587, 494, 440, 392, 440, 494, 587], .26, 'triangle', .16),
+    birthday: (c) => fxSynArp(c, [392, 392, 440, 392, 523, 494, 392, 392, 440, 392, 587, 523], .24, 'triangle', .16),
+    riser: (c) => { st(c, { f: 120, e: 1400, d: 1.4, t: 'sawtooth', g: .14 }); sn(c, 1.3, 0, .12, 900); return 1.5; },
+    brainrot: (c) => fxSynVox(c, [[300, .07, 1.1], [350, .06, .9], [280, .07, 1.2], [400, .06, .8], [320, .08, 1], [360, .18, .7]], 0, .18),
+    skibidi: (c) => { fxSynVox(c, [[240, .1, 1.2], [280, .1, .9], [240, .1, 1.1], [300, .24, .85]]); sn(c, .1, .42, .16, 1800); return .65; },
+    sigma: (c) => { fxSynVox(c, [[100, .2, .95], [100, .2, .95], [90, .36, .7]], 0, .24); st(c, { f: 55, d: .8, t: 'sawtooth', g: .14 }); return 1; },
+    rizz: (c) => fxSynVox(c, [[220, .12, 1.15], [260, .12, .95], [220, .28, .85]]),
+    mewing: (c) => { fxSynVox(c, [[300, .28, 1.3], [340, .32, .9]]); sn(c, .3, 0, .06, 1800); return .75; },
+    ohio: (c) => { st(c, { f: 180, e: 140, d: .7, t: 'sawtooth', g: .14 }); st(c, { f: 190, e: 150, d: .7, t: 'sawtooth', g: .12, s: .02 }); sn(c, .7, 0, .08, 300); return .85; },
+    grimace: (c) => { st(c, { f: 90, e: 130, d: .9, t: 'sawtooth', g: .22 }); for (let i = 0; i < 8; i++) sn(c, .05, i * .1, .12, 2500); return 1; },
+    nuhuh: (c) => fxSynVox(c, [[210, .14, 1.12], [170, .24, .75]]),
+    holdup: (c) => fxSynVox(c, [[200, .14, 1.2], [225, .24, 1.1]]),
+    waitaminute: (c) => fxSynVox(c, [[220, .12, 1.1], [215, .1, 1], [210, .1, 1.05], [180, .26, .8]]),
+    whoasked: (c) => fxSynVox(c, [[225, .12, 1.1], [170, .12, .9], [150, .3, .7]]),
+    ratio: (c) => fxSynVox(c, [[235, .14, 1.1], [200, .14, .9], [150, .32, .68]]),
+    cope: (c) => fxSynVox(c, [[200, .3, .74]]),
+    gg: (c) => fxSynArp(c, [784, 1047], .12, 'sine', .22),
+    cook: (c) => { for (let i = 0; i < 8; i++) sn(c, .12, i * .08, .1, 2200 + (i % 3) * 500); fxSynVox(c, [[200, .14, 1.1], [180, .14, .95], [165, .24, .8]], .1, .14); return 1; },
+    fanum: (c) => { st(c, { f: 110, e: 75, d: .3, t: 'square', g: .24 }); sn(c, .15, 0, .2, 180); fxSynVox(c, [[140, .26, .8]], .24, .14); return .7; },
+    bussin: (c) => fxSynVox(c, [[170, .14, 1.1], [160, .32, .85]]),
+    slay: (c) => { fxSynVox(c, [[240, .3, 1.2]]); fxSynArp(c, [1047, 1319, 1568], .05, 'sine', .1, .35); return .75; },
+    periodt: (c) => { fxSynVox(c, [[230, .12, .95], [230, .12, .95], [180, .26, .72]]); sn(c, .05, .5, .22, 1200); return .7; },
+    nocap: (c) => fxSynVox(c, [[210, .16, .9], [235, .18, 1.1]]),
+    sayless: (c) => fxSynVox(c, [[220, .16, .9], [200, .12, 1], [160, .24, .7]]),
+    valid: (c) => fxSynVox(c, [[220, .16, 1], [245, .28, .85]]),
+    based: (c) => fxSynVox(c, [[160, .2, .95], [180, .28, .8]]),
+    wtake: (c) => { fxSynArp(c, [523, 659, 784, 1047], .08, 'triangle', .18); return .5; },
+    ltake: (c) => { st(c, { f: 311, e: 277, d: .28, t: 'sawtooth', g: .2 }); st(c, { f: 277, e: 196, d: .42, t: 'sawtooth', g: .2, s: .3 }); return .8; },
+    okbuddy: (c) => fxSynVox(c, [[200, .12, .95], [180, .12, .9], [160, .3, .75]]),
+    boi: (c) => fxSynVox(c, [[150, .28, .8]]),
+    stopit: (c) => fxSynVox(c, [[220, .12, 1.1], [220, .12, 1.1], [180, .28, .7]]),
+    whistledown: (c) => { st(c, { f: 1500, e: 260, d: 1.1, t: 'sine', g: .2 }); sn(c, .12, 1.05, .3, 250); return 1.2; },
+    run: (c) => { for (let i = 0; i < 10; i++) sn(c, .04, i * .08, .14, 500 + (i % 2) * 250); return .9; },
+    splash: (c) => { sn(c, .25, 0, .32, 900); for (let i = 0; i < 6; i++) sn(c, .1, .1 + i * .06, .1, 1400 + (i % 3) * 500); return .7; },
+    spring: (c) => { st(c, { f: 180, e: 520, d: .12, t: 'triangle', g: .24 }); st(c, { f: 420, e: 220, d: .18, t: 'triangle', g: .2, s: .12 }); return .35; },
+    trampoline: (c) => { st(c, { f: 160, e: 420, d: .16, t: 'triangle', g: .24 }); st(c, { f: 420, e: 180, d: .2, t: 'triangle', g: .2, s: .17 }); sn(c, .06, 0, .16, 800); return .5; },
+    rewind: (c) => { for (let i = 0; i < 7; i++) st(c, { f: 2200 - i * 240, d: .05, t: 'sawtooth', g: .12, s: i * .05 }); sn(c, .35, 0, .1, 2500); return .45; },
+    scratch: (c) => { sn(c, .16, 0, .3, 2400); st(c, { f: 1800, e: 300, d: .16, t: 'sawtooth', g: .16 }); sn(c, .1, .16, .2, 1200); return .35; },
+    vhs: (c) => { sn(c, .35, 0, .18, 1600); st(c, { f: 1000, e: 600, d: .2, t: 'square', g: .08 }); sn(c, .06, .4, .24, 1800); return .55; },
+    eject: (c) => { sn(c, .12, 0, .2, 700); st(c, { f: 220, e: 380, d: .22, t: 'square', g: .12 }); sn(c, .08, .3, .22, 1400); return .5; },
+    feedback: (c) => { st(c, { f: 1800, e: 2100, d: 1.1, t: 'sine', g: .14 }); st(c, { f: 3600, d: 1.1, t: 'sine', g: .05 }); return 1.2; },
+    testtone: (c) => { st(c, { f: 1000, d: .9, t: 'sine', g: .2 }); return .95; },
+    zap: (c) => { for (let i = 0; i < 5; i++) sn(c, .04, i * .05, .2, 2500 + i * 300); st(c, { f: 1400, e: 200, d: .2, t: 'sawtooth', g: .14 }); return .4; },
+    twang: (c) => { st(c, { f: 330, e: 180, d: .4, t: 'sawtooth', g: .22 }); st(c, { f: 660, e: 360, d: .3, t: 'triangle', g: .1, s: .02 }); sn(c, .03, 0, .16, 1500); return .5; },
+    snap: (c) => { sn(c, .05, 0, .3, 2200); sn(c, .05, .22, .26, 2000); return .4; },
+    clap: (c) => { for (let i = 0; i < 4; i++) sn(c, .06, i * .05, .24, 1400); return .4; },
+    gong: (c) => { st(c, { f: 196, d: 1.6, t: 'sine', g: .28 }); st(c, { f: 392, d: 1.2, t: 'sine', g: .12 }); st(c, { f: 588, d: .9, t: 'triangle', g: .07 }); sn(c, .2, 0, .2, 500); return 1.7; },
+    icecream: (c) => fxSynArp(c, [784, 784, 880, 784, 659, 784, 880, 1047], .17, 'triangle', .18),
+    tiptoe: (c) => { [392, 330, 392, 330, 440].forEach((f, i) => st(c, { f: f, d: .1, t: 'triangle', g: .14, s: i * .2 })); return 1.1; },
+    wink: (c) => { st(c, { f: 1200, e: 1800, d: .09, t: 'sine', g: .18 }); st(c, { f: 1600, d: .2, t: 'sine', g: .1, s: .1 }); return .35; },
+    sigh: (c) => { sn(c, .7, 0, .14, 700); st(c, { f: 220, e: 140, d: .6, t: 'triangle', g: .1 }); return .8; },
+    cheer: (c) => { for (let i = 0; i < 8; i++) st(c, { f: 400 + (i % 3) * 120, e: 620, d: .16, t: 'triangle', g: .1, s: i * .1 }); sn(c, .8, 0, .07, 1200); return 1.1; },
+    whoa: (c) => fxSynVox(c, [[240, .2, 1.4], [220, .38, .72]]),
+    whee: (c) => { st(c, { f: 600, e: 1900, d: .5, t: 'sine', g: .16 }); return .55; },
+    zip: (c) => { st(c, { f: 300, e: 2600, d: .22, t: 'sawtooth', g: .14 }); sn(c, .2, 0, .1, 1800); return .28; },
+    bop: (c) => { st(c, { f: 180, e: 90, d: .12, t: 'square', g: .2 }); sn(c, .08, 0, .22, 800); return .2; }
+  };
   function fxSynth(id, name) {
     const ctx = getSoundCtx();
     if (!ctx) return 0.8;
-    const key = String(id || '');
-    const known = FX_KNOWN[key] || FX_KNOWN[fxSlug(name || '')];
-    if (known) {
-      playBuiltin(known);
-      return known === 'drumroll' ? 1.1 : known === 'sad' ? 0.9 : known === 'vine' ? 0.8 : known === 'fail' ? 0.7 : known === 'boom' ? 0.6 : 0.5;
+    let key = String(name || '');
+    let recipe = FX_SYN_LOOKUP[key];
+    if (!recipe) {
+      const base = key.replace(/\s+[23]$/, '');
+      recipe = FX_SYN_LOOKUP[base] || FX_SYN_LOOKUP[String(id || '')];
+    }
+    const fn = FX_SYN[recipe];
+    if (fn) {
+      const d = Number(fn(ctx));
+      return isFinite(d) && d > 0 ? d : 0.6;
     }
     const s = String(id || name || 'x');
     let h = 0;
     for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-    h = Math.abs(h);
-    const type = h % 9;
-    const base = 140 + (h % 520);
-    const dur = 0.42 + ((h >> 3) % 7) * 0.12;
-    if (type === 0) { st(ctx, { f: base, e: base * 0.4, d: dur, g: .28 }); }
-    else if (type === 1) { st(ctx, { f: base, d: dur, t: 'square', g: .15 }); st(ctx, { f: base * 1.5, d: dur * .7, t: 'triangle', g: .13, s: .12 }); }
-    else if (type === 2) { sn(ctx, dur * .8, 0, .22, base * 2); }
-    else if (type === 3) { [0, 1, 2].forEach((i) => st(ctx, { f: base * (1 + i * .25), d: dur / 3, t: 'triangle', g: .2, s: i * dur / 3 })); }
-    else if (type === 4) { [3, 2, 1, 0].forEach((i) => st(ctx, { f: base * (1 - i * .14), d: dur / 4, t: 'sawtooth', g: .15, s: i * dur / 4 })); }
-    else if (type === 5) { st(ctx, { f: base * 2, e: base * .7, d: dur * .6, t: 'sine', g: .3 }); sn(ctx, .08, 0, .2, base * 3); }
-    else if (type === 6) { for (let i = 0; i < 5; i++) sn(ctx, .05, i * .08, .15, base * (1.5 + (h % 5) * .2)); st(ctx, { f: base, d: dur * .7, t: 'triangle', g: .15, s: .42 }); }
-    else if (type === 7) { st(ctx, { f: base, d: dur, t: 'sine', g: .25 }); st(ctx, { f: base * .5, d: dur, t: 'triangle', g: .14, s: .08 }); }
-    else { st(ctx, { f: base * 1.25, d: dur * .5, t: 'sawtooth', g: .16 }); st(ctx, { f: base * .7, d: dur * .8, t: 'square', g: .12, s: .18 }); }
-    return dur;
+    const base = 180 + (Math.abs(h) % 320);
+    st(ctx, { f: base, e: base * 0.6, d: .35, t: 'triangle', g: .2 });
+    return .4;
   }
   function fxFakeProgress(duration) {
     fxStopTimers();
@@ -5240,6 +5497,385 @@
     const sx = document.getElementById('fxSearch');
     if (sx) sx.value = '';
     fxRenderGrid('');
+  }
+
+  // ===== Xies Music: free streaming player of real songs (iTunes previews, no key) =====
+  let musicPanel = null;
+  let musicAudio = null;
+  let musicQueue = [];
+  let musicIndex = -1;
+  let musicOpen = false;
+  let musicShuffle = false;
+  let musicSearchSeq = 0;
+  let musicLoading = false;
+  const MUSIC_CHIPS = [
+    ['Top Hits', 'top hits'], ['Pop', 'pop hits'], ['Hip-Hop', 'hip hop'], ['R&B', 'rnb'], ['Rock', 'rock classics'],
+    ['Country', 'country hits'], ['Latin', 'latin hits'], ['K-Pop', 'kpop'], ['Lo-Fi', 'lofi'], ['Afrobeats', 'afrobeats'],
+    ['Dance', 'dance hits'], ['Jazz', 'jazz']
+  ];
+  function musicStyle() {
+    if (document.getElementById('music-style')) return;
+    const stl = document.createElement('style');
+    stl.id = 'music-style';
+    stl.textContent =
+      '.mu-panel{position:fixed;inset:0;z-index:2147482998;display:none;flex-direction:column;background:radial-gradient(1000px 620px at 50% 0%,#17492f 0%,#0d2a1c 45%,#07130d 100%);color:#eef7f1;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}' +
+      '.mu-panel.show{display:flex}' +
+      '.mu-top{display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(9,26,18,.6);border-bottom:1px solid rgba(120,220,170,.18)}' +
+      '.mu-brand{font-style:italic;font-weight:900;font-size:1.15rem;color:#7dffb2;letter-spacing:-.01em;text-shadow:0 0 14px rgba(29,185,84,.5);white-space:nowrap}' +
+      '.mu-search{flex:1;margin:0 8px;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px;height:38px;border-radius:12px;background:rgba(6,20,13,.72);border:1px solid rgba(120,220,170,.25)}' +
+      '.mu-search input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:#eef7f1;font:500 .84rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.mu-go{appearance:none;border:0;height:28px;padding:0 12px;border-radius:9px;background:#1db954;color:#04170d;font:800 .74rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '.mu-btn{appearance:none;width:36px;height:36px;border-radius:10px;border:1px solid rgba(140,230,180,.3);background:rgba(14,44,29,.8);color:#eef7f1;font-size:1.05rem;cursor:pointer}' +
+      '.mu-chips{display:flex;gap:6px;padding:9px 12px 3px;overflow-x:auto;flex:none}' +
+      '.mu-chip{appearance:none;flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(140,230,180,.26);background:rgba(18,52,35,.7);color:#c8f5da;font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '.mu-chip.on{background:#1db954;color:#04170d;border-color:#1db954}' +
+      '.mu-list{flex:1;overflow:auto;padding:8px 10px 96px;display:flex;flex-direction:column;gap:6px}' +
+      '.mu-item{appearance:none;display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;border:1px solid rgba(120,220,170,.14);background:rgba(18,54,36,.45);color:#eef7f1;text-align:left;cursor:pointer;width:100%}' +
+      '.mu-item img{width:48px;height:48px;border-radius:9px;flex:none;background:#0b2317;object-fit:cover}' +
+      '.mu-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}' +
+      '.mu-meta strong{font:700 .82rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.mu-meta span{font:500 .71rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#9fd9b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.mu-time{font:600 .68rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#8fc7a8;flex:none}' +
+      '.mu-item.on{border-color:#1db954;background:rgba(29,185,84,.2)}' +
+      '.mu-item.on .mu-time{color:#7dffb2}' +
+      '.mu-note{text-align:center;color:#9fd9b8;font-size:.8rem;padding:22px 10px}' +
+      '.mu-bar{position:absolute;left:0;right:0;bottom:0;min-height:70px;display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(8,24,16,.95);border-top:1px solid rgba(120,220,170,.22)}' +
+      '.mu-bar img{width:46px;height:46px;border-radius:9px;background:#0b2317;object-fit:cover;flex:none}' +
+      '.mu-now{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}' +
+      '.mu-now strong{font:700 .8rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.mu-now span{font:500 .68rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#9fd9b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.mu-track{position:relative;height:4px;border-radius:999px;background:rgba(255,255,255,.2);cursor:pointer}' +
+      '.mu-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;background:linear-gradient(90deg,#1db954,#7dffb2)}' +
+      '.mu-ctl{display:flex;align-items:center;gap:6px;flex:none}' +
+      '.mu-ctl button{appearance:none;width:34px;height:34px;border-radius:50%;border:1px solid rgba(140,230,180,.3);background:rgba(14,44,29,.85);color:#eef7f1;font-size:.85rem;cursor:pointer}' +
+      '.mu-ctl #muPlay{background:#1db954;color:#04170d;border-color:#1db954;font-size:.95rem}' +
+      '.mu-ctl #muShuffle.on{background:#1db954;color:#04170d;border-color:#1db954}' +
+      '@media (max-width:640px){.mu-brand{font-size:1rem}.mu-item img{width:42px;height:42px}.mu-bar img{width:38px;height:38px}}';
+    document.head.appendChild(stl);
+  }
+  function musicItunes(term) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const cb = 'xiesMusicCb' + Date.now() + Math.floor(Math.random() * 10000);
+      const s = document.createElement('script');
+      const timer = setTimeout(() => finish(new Error('timeout')), 9000);
+      function cleanup() {
+        clearTimeout(timer);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (s.parentNode) s.parentNode.removeChild(s);
+      }
+      function finish(err, data) {
+        if (done) return;
+        done = true;
+        cleanup();
+        if (err) reject(err);
+        else resolve(data);
+      }
+      window[cb] = (data) => finish(null, data);
+      s.onerror = () => finish(new Error('network'));
+      s.src = 'https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(term) + '&callback=' + cb;
+      document.body.appendChild(s);
+    });
+  }
+  function musicLoad(term) {
+    const q = String(term || '').trim();
+    if (!q) return;
+    const seq = ++musicSearchSeq;
+    musicLoading = true;
+    const list = document.getElementById('muList');
+    if (list) {
+      list.textContent = '';
+      const note = document.createElement('div');
+      note.className = 'mu-note';
+      note.textContent = 'Searching music\u2026';
+      list.appendChild(note);
+    }
+    const finish = (songs) => {
+      if (seq !== musicSearchSeq) return;
+      musicLoading = false;
+      musicQuery = q;
+      try { storageSet('xies_music_q', q); } catch (e) {}
+      musicQueue = songs.slice();
+      musicRender();
+    };
+    musicItunes(q).then((data) => {
+      const songs = (data && data.results ? data.results : [])
+        .filter((r) => r && r.previewUrl && r.trackName)
+        .map((r) => ({
+          id: String(r.trackId || r.previewUrl),
+          title: r.trackName,
+          artist: r.artistName || 'Unknown artist',
+          album: r.collectionName || '',
+          art: r.artworkUrl60 || r.artworkUrl30 || '',
+          ms: r.trackTimeMillis || 0,
+          src: r.previewUrl
+        }));
+      finish(songs);
+    }).catch(() => {
+      finish([]);
+    });
+  }
+  function musicTime(ms) {
+    const s = Math.max(0, Math.round((ms || 0) / 1000));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function musicRender() {
+    const list = document.getElementById('muList');
+    if (!list) return;
+    list.textContent = '';
+    const chips = document.querySelectorAll('#muChips .mu-chip');
+    Array.prototype.forEach.call(chips, (c) => c.classList.toggle('on', c.getAttribute('data-q') === musicQuery));
+    if (!musicQueue.length) {
+      const note = document.createElement('div');
+      note.className = 'mu-note';
+      note.textContent = musicLoading ? 'Searching music\u2026' : 'No songs came back. Try another artist, song or genre.';
+      list.appendChild(note);
+      return;
+    }
+    musicQueue.forEach((song, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mu-item' + (i === musicIndex ? ' on' : '');
+      b.setAttribute('data-i', String(i));
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      if (song.art) img.src = song.art;
+      const meta = document.createElement('div');
+      meta.className = 'mu-meta';
+      const strong = document.createElement('strong');
+      strong.textContent = song.title;
+      const span = document.createElement('span');
+      span.textContent = song.artist + (song.album ? ' \u00b7 ' + song.album : '');
+      meta.appendChild(strong);
+      meta.appendChild(span);
+      const time = document.createElement('span');
+      time.className = 'mu-time';
+      time.textContent = '\u25b6';
+      b.appendChild(img);
+      b.appendChild(meta);
+      b.appendChild(time);
+      b.addEventListener('click', () => musicSelect(i));
+      list.appendChild(b);
+    });
+  }
+  function musicPaintProgress(p) {
+    const fill = document.getElementById('muFill');
+    if (fill) fill.style.width = (Math.max(0, Math.min(1, p)) * 100) + '%';
+  }
+  function musicPaintBar() {
+    const song = musicQueue[musicIndex];
+    const art = document.getElementById('muArt');
+    const title = document.getElementById('muTitle');
+    const artist = document.getElementById('muArtist');
+    const play = document.getElementById('muPlay');
+    if (art) { if (song && song.art) art.src = song.art; else art.removeAttribute('src'); }
+    if (title) title.textContent = song ? song.title : 'Pick a song to play';
+    if (artist) artist.textContent = song ? song.artist : 'Free music on Xies';
+    if (play) play.textContent = musicAudio && !musicAudio.paused ? '\u23f8' : '\u25b6';
+    const items = document.querySelectorAll('#muList .mu-item');
+    Array.prototype.forEach.call(items, (el) => el.classList.toggle('on', Number(el.getAttribute('data-i')) === musicIndex));
+  }
+  function musicSelect(i) {
+    const song = musicQueue[i];
+    if (!song) return;
+    if (musicAudio) { try { musicAudio.pause(); } catch (e) {} musicAudio = null; }
+    musicIndex = i;
+    const a = new Audio(song.src);
+    musicAudio = a;
+    a.addEventListener('timeupdate', () => { if (a.duration && isFinite(a.duration)) musicPaintProgress(a.currentTime / a.duration); });
+    a.addEventListener('ended', () => { if (musicAudio === a) musicNext(true); });
+    a.addEventListener('error', () => {
+      if (musicAudio !== a) return;
+      const title = document.getElementById('muTitle');
+      if (title) title.textContent = 'Could not play that one, trying next\u2026';
+      setTimeout(() => { if (musicAudio === a) musicNext(true); }, 600);
+    });
+    musicPaintProgress(0);
+    musicPaintBar();
+    const pr = a.play();
+    if (pr && pr.catch) pr.catch(() => { musicPaintBar(); });
+  }
+  function musicNext(auto) {
+    if (!musicQueue.length) return;
+    let n;
+    if (musicShuffle && musicQueue.length > 1) {
+      do { n = Math.floor(Math.random() * musicQueue.length); } while (n === musicIndex);
+    } else {
+      n = musicIndex + 1;
+      if (n >= musicQueue.length) n = 0;
+    }
+    musicSelect(n);
+  }
+  function musicPrev() {
+    if (!musicQueue.length) return;
+    if (musicAudio && musicAudio.currentTime > 3) { try { musicAudio.currentTime = 0; } catch (e) {} return; }
+    const n = musicIndex <= 0 ? musicQueue.length - 1 : musicIndex - 1;
+    musicSelect(n);
+  }
+  function musicBuild() {
+    if (musicPanel) return musicPanel;
+    musicStyle();
+    musicPanel = document.createElement('div');
+    musicPanel.id = 'musicPanel';
+    musicPanel.className = 'mu-panel';
+    musicPanel.setAttribute('role', 'dialog');
+    musicPanel.setAttribute('aria-modal', 'true');
+    musicPanel.setAttribute('aria-label', 'Xies Music');
+    const top = document.createElement('div');
+    top.className = 'mu-top';
+    const brand = document.createElement('div');
+    brand.className = 'mu-brand';
+    brand.textContent = 'xies music';
+    const form = document.createElement('form');
+    form.className = 'mu-search';
+    form.id = 'muForm';
+    const input = document.createElement('input');
+    input.id = 'muSearch';
+    input.type = 'search';
+    input.placeholder = 'Search songs, artists or albums';
+    input.autocomplete = 'off';
+    input.setAttribute('aria-label', 'Search music');
+    const go = document.createElement('button');
+    go.type = 'submit';
+    go.className = 'mu-go';
+    go.textContent = 'Search';
+    form.appendChild(input);
+    form.appendChild(go);
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'mu-btn';
+    close.id = 'muClose';
+    close.setAttribute('aria-label', 'Close music');
+    close.textContent = '\u00d7';
+    top.appendChild(brand);
+    top.appendChild(form);
+    top.appendChild(close);
+    const chips = document.createElement('div');
+    chips.className = 'mu-chips';
+    chips.id = 'muChips';
+    MUSIC_CHIPS.forEach((c) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mu-chip';
+      b.setAttribute('data-q', c[1]);
+      b.textContent = c[0];
+      b.addEventListener('click', () => { input.value = c[1]; musicLoad(c[1]); });
+      chips.appendChild(b);
+    });
+    const list = document.createElement('div');
+    list.className = 'mu-list';
+    list.id = 'muList';
+    const bar = document.createElement('div');
+    bar.className = 'mu-bar';
+    const art = document.createElement('img');
+    art.id = 'muArt';
+    art.alt = '';
+    const now = document.createElement('div');
+    now.className = 'mu-now';
+    const title = document.createElement('strong');
+    title.id = 'muTitle';
+    title.textContent = 'Pick a song to play';
+    const artist = document.createElement('span');
+    artist.id = 'muArtist';
+    artist.textContent = 'Free music on Xies';
+    const track = document.createElement('div');
+    track.className = 'mu-track';
+    track.id = 'muTrack';
+    const fill = document.createElement('span');
+    fill.className = 'mu-fill';
+    fill.id = 'muFill';
+    track.appendChild(fill);
+    now.appendChild(title);
+    now.appendChild(artist);
+    now.appendChild(track);
+    const ctl = document.createElement('div');
+    ctl.className = 'mu-ctl';
+    const shuffle = document.createElement('button');
+    shuffle.type = 'button';
+    shuffle.id = 'muShuffle';
+    shuffle.setAttribute('aria-label', 'Shuffle');
+    shuffle.textContent = '\u21c4';
+    const prev = document.createElement('button');
+    prev.type = 'button';
+    prev.id = 'muPrev';
+    prev.setAttribute('aria-label', 'Previous song');
+    prev.textContent = '\u23ee';
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.id = 'muPlay';
+    play.setAttribute('aria-label', 'Play or pause');
+    play.textContent = '\u25b6';
+    const next = document.createElement('button');
+    next.type = 'button';
+    next.id = 'muNext';
+    next.setAttribute('aria-label', 'Next song');
+    next.textContent = '\u23ed';
+    ctl.appendChild(shuffle);
+    ctl.appendChild(prev);
+    ctl.appendChild(play);
+    ctl.appendChild(next);
+    bar.appendChild(art);
+    bar.appendChild(now);
+    bar.appendChild(ctl);
+    musicPanel.appendChild(top);
+    musicPanel.appendChild(chips);
+    musicPanel.appendChild(list);
+    musicPanel.appendChild(bar);
+    document.body.appendChild(musicPanel);
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      musicLoad(input.value);
+      input.blur();
+    });
+    close.addEventListener('click', () => openMusic(false));
+    shuffle.addEventListener('click', () => {
+      musicShuffle = !musicShuffle;
+      shuffle.classList.toggle('on', musicShuffle);
+    });
+    prev.addEventListener('click', musicPrev);
+    play.addEventListener('click', () => {
+      if (!musicAudio) {
+        if (musicQueue.length) musicSelect(Math.max(0, musicIndex));
+        return;
+      }
+      if (musicAudio.paused) { musicAudio.play().catch(() => {}); }
+      else { musicAudio.pause(); }
+      musicPaintBar();
+    });
+    next.addEventListener('click', () => musicNext(false));
+    track.addEventListener('click', (e) => {
+      if (!musicAudio || !isFinite(musicAudio.duration) || !musicAudio.duration) return;
+      const r = track.getBoundingClientRect();
+      const p = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      try { musicAudio.currentTime = p * musicAudio.duration; } catch (err) {}
+      musicPaintProgress(p);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && musicPanel && musicPanel.classList.contains('show')) {
+        e.preventDefault();
+        openMusic(false);
+      }
+    });
+    return musicPanel;
+  }
+  function openMusic(open) {
+    musicOpen = open;
+    if (open) musicBuild();
+    if (!musicPanel) return;
+    musicPanel.classList.toggle('show', open);
+    musicPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) {
+      if (fxPanel && fxPanel.classList.contains('show')) openSound(false);
+      const input = document.getElementById('muSearch');
+      if (input && !input.value) input.value = musicQuery || (function () { try { return storageGet('xies_music_q') || ''; } catch (e) { return ''; } })();
+      if (!musicQueue.length && !musicLoading) {
+        const q = (input && input.value.trim()) || 'top hits';
+        musicLoad(q);
+      } else {
+        musicPaintBar();
+      }
+    }
   }
 
   function saveSoundCustom() {
@@ -5378,7 +6014,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v58', n: 'The Effects soundboard now plays the real sounds instead of beeps: Vine Boom, Bass Drop, Womp Womp, Metal Pipe Falling, Airhorn, Sad Trombone, Drumroll, Boo-womp, Heheheha, Gah Dayum, Prowler, Slam/Goal bells, coins, level up, applause, alarms, doorbells, sirens, explosions, creepy music, cartoon whooshes and more stream as real recordings, with a second mirror and an automatic fallback if a clip cannot load. New real meme cards are at the top of the grid.' },
+    { v: 'v58', n: 'Every Effects sound now matches its name: about 90 cards stream real recordings (Vine Boom, Metal Pipe Falling, Boo-womp, Airhorn, Sad Trombone, Drumroll, bells, coins, applause, alarms, doorbells, sirens, explosions and more) with a backup mirror, and all the other cards use their own matching sound design (animals, games, cartoons, phone and computer sounds, voices and little tunes), so nothing plays a random beep. New real meme cards sit at the top of the grid. Search and addresses now work without setup on any device: Xies\u2019 two free servers are built in and used first for every website, with the free relays after them. There is a new Music page on Xies (green Xies Music tile or the Music button) that searches real songs and plays them with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord are now tiles on the home screen and open inside Xies.' },
     { v: 'v54', n: 'Run and Preview buttons in the coding workspace: HTML, CSS and JavaScript run in a live sandboxed preview inside Xies, JavaScript logs console output and errors, other languages show a clear note, and you can edit the code, run it again and keep several saved snippets on this device.' },
     { v: 'v57', n: 'The Soundboard is now a full-screen Effects page with the same look as your reference: search bar on top, a grid of sound cards with speaker icons, and a pink progress bar player at the bottom. It has 100+ popular funny meme sounds (Vine Boom, Airhorn, Oof, FNAF, Minecraft, Roblox, Mario, Fart/Toot, animal sounds, cartoons and more), each playing an original synthesized version, plus uploads saved on this device.' },
     { v: 'v56', n: 'Xies Cheats has a new Botting page like a game cheat lab: cards for Kahoot, Gimkit and Blooket. Tap a game to add bots with normal-looking names (no bot tags), pick Instant perfect (every question correct instantly) or Original pace (correct with a human delay), open the game in Xies, and watch the bot session.' },
