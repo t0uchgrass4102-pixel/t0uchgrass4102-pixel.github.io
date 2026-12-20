@@ -6207,6 +6207,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v75', n: 'Developer tools can blacklist people instantly: type an email in the blacklist box and it is blocked as soon as you press Enter, move on or tap Blacklist instantly, with no extra steps. A Blacklist button sits next to every person in the email access list, several emails can be pasted at once, the blacklisted person\u2019s access and old re-entry code are removed right away, and the block is pushed to the Xies Server so every device blocks that email.' },
     { v: 'v74', n: 'Scrolling now works everywhere on a Xies account, signed in or not: trackpad or mouse wheel over the top bars scrolls the open page or the Home screen, Page Up, Page Down, Space, Home and End scroll the open page or an open panel (Developer tools, Settings, Movies, Games, Music, Effects and the join screen), Xies focuses a newly opened page so its own trackpad and arrow key scrolling works right away, and touch scrolling is smooth with no rubber-band bounce.' },
     { v: 'v73', n: 'TikTok now works on Chromebooks: tapping TikTok opens a light Xies TikTok page instead of TikTok\u2019s heavy home page that showed a blank error 1003. Type @username to open that creator\u2019s real TikTok videos, paste any TikTok link to play it, or type words to search; a grid of popular creators opens with one tap or click. Every creator and video opens through the Xies Server, the page works with keyboard only, and searching a movie or clip from the address bar stays inside Xies.' },
     { v: 'v72', n: 'Movies search drops comic-book character pages and keeps the actual films at the top, so searching Spider-Man lists Spider-Man, Spider-Man 2, Spider-Man 3, Homecoming, Into the Spider-Verse and the rest, with the right year on each one.' },
@@ -7672,14 +7673,31 @@
       return data.emails.map((e) => String(e || '').trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
     } catch (e) { return null; }
   }
-  async function rcServerBlacklistPush() {
+  async function rcServerBlacklistPush(removeEmail) {
     const srv = serverBase();
     if (!srv) return;
     try {
+      let local = rcReadBlacklist();
+      let remote = null;
+      try {
+        const res = await fetch(srv + '/blacklist', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          remote = Array.isArray(data.emails) ? data.emails : (Array.isArray(data) ? data : null);
+        }
+      } catch (e) {}
+      let merged = local.slice();
+      if (remote) remote.forEach((e) => { const em = String(e || '').trim().toLowerCase(); if (em && merged.indexOf(em) === -1) merged.push(em); });
+      const rm = String(removeEmail || '').trim().toLowerCase();
+      if (rm) merged = merged.filter((e) => e !== rm);
+      if (remote) {
+        rcSaveBlacklist(merged);
+        rcRenderBlacklist();
+      }
       await fetch(srv + '/blacklist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ emails: rcReadBlacklist() })
+        body: JSON.stringify({ emails: merged })
       });
     } catch (e) {}
   }
@@ -7705,6 +7723,42 @@
       });
     } catch (e) {}
   }
+  function rcBlacklistNow(raw) {
+    const parts = String(raw || '').split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (!parts.length) { if (rcDevNote) rcDevNote.textContent = 'Type an email address first.'; return 0; }
+    const list = rcReadBlacklist();
+    const addedList = [];
+    let skippedOwners = 0;
+    let bad = 0;
+    let already = 0;
+    parts.forEach((email) => {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad++; return; }
+      if (rcIsOwnerEmail(email)) { skippedOwners++; return; }
+      if (list.indexOf(email) === -1) { list.unshift(email); addedList.push(email); }
+      else already++;
+      const nextRejoin = rcReadRejoin().filter((x) => String(x.email).toLowerCase() !== email);
+      rcSaveRejoin(nextRejoin);
+      const nextPeople = rcReadPeople().filter((p) => String(p.email).toLowerCase() !== email);
+      rcSavePeople(nextPeople);
+      const cur = rcEmail();
+      if (cur && cur === email) storageSet(RC_KEYS.access, '');
+    });
+    rcSaveBlacklist(list);
+    rcServerBlacklistPush();
+    rcServerRejoinPush();
+    if (rcDevBlacklistEmail) rcDevBlacklistEmail.value = '';
+    rcRenderBlacklist();
+    rcRenderRejoin();
+    rcRenderPeople();
+    rcCheckBlacklistNow();
+    if (rcDevNote) {
+      if (addedList.length) rcDevNote.textContent = 'Blacklisted ' + addedList.join(', ') + ' instantly. Every device blocks ' + (addedList.length > 1 ? 'them' : 'that email') + ' through the Xies Server.';
+      else if (skippedOwners) rcDevNote.textContent = 'Owner emails cannot be blacklisted.';
+      else if (bad) rcDevNote.textContent = 'Type a full email address like name@school.org.';
+      else if (already) rcDevNote.textContent = 'Already blacklisted.';
+    }
+    return addedList.length;
+  }
   function rcRenderBlacklist() {
     if (!rcDevBlacklist) return;
     rcDevBlacklist.textContent = '';
@@ -7727,7 +7781,7 @@
       un.textContent = 'Unblacklist';
       un.addEventListener('click', () => {
         rcSaveBlacklist(rcReadBlacklist().filter((e) => e !== email));
-        rcServerBlacklistPush();
+        rcServerBlacklistPush(email);
         const code = rcNewRejoinCode();
         const tier = RC_TIERS[rcDevBlacklistTier && rcDevBlacklistTier.value] ? rcDevBlacklistTier.value : 'A';
         const entries = rcReadRejoin().filter((x) => String(x.email).toLowerCase() !== email);
@@ -7950,8 +8004,15 @@
         rcServerPeoplePush();
         if (rcDevNote) rcDevNote.textContent = 'Removed ' + p.email + '.';
       });
+      const block = document.createElement('button');
+      block.type = 'button';
+      block.className = 'rc-tiny';
+      block.textContent = 'Blacklist';
+      block.title = 'Instantly blacklist ' + p.email;
+      block.addEventListener('click', () => rcBlacklistNow(p.email));
       row.appendChild(email);
       row.appendChild(info);
+      row.appendChild(block);
       row.appendChild(stop);
       rcDevPeople.appendChild(row);
     });
@@ -8359,16 +8420,17 @@
     if (rcLoopNote) rcLoopNote.textContent = 'Saved clip cleared.';
   });
   if (rcDevBlacklistAdd) rcDevBlacklistAdd.addEventListener('click', () => {
-    const email = String(rcDevBlacklistEmail && rcDevBlacklistEmail.value ? rcDevBlacklistEmail.value : '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { if (rcDevNote) rcDevNote.textContent = 'Type a full email address first.'; return; }
-    if (rcIsOwnerEmail(email)) { if (rcDevNote) rcDevNote.textContent = 'Owner emails cannot be blacklisted.'; return; }
-    const list = rcReadBlacklist();
-    if (list.indexOf(email) === -1) list.unshift(email);
-    rcSaveBlacklist(list);
-    rcServerBlacklistPush();
-    if (rcDevBlacklistEmail) rcDevBlacklistEmail.value = '';
-    rcRenderBlacklist();
-    if (rcDevNote) rcDevNote.textContent = 'Blacklisted ' + email + '. They can never join again unless you unblacklist and give them the new code.';
+    rcBlacklistNow(rcDevBlacklistEmail ? rcDevBlacklistEmail.value : '');
+  });
+  if (rcDevBlacklistEmail) rcDevBlacklistEmail.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      rcBlacklistNow(rcDevBlacklistEmail.value);
+    }
+  });
+  if (rcDevBlacklistEmail) rcDevBlacklistEmail.addEventListener('change', () => {
+    const v = String(rcDevBlacklistEmail.value || '').trim();
+    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) rcBlacklistNow(v);
   });
   if (rcDevPersonAdd) rcDevPersonAdd.addEventListener('click', () => {
     const email = String(rcDevPersonEmail.value || '').trim().toLowerCase();
