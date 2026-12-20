@@ -1,1 +1,1 @@
-{"version":"2026-12-19.81","notes":"Movies play the whole film from the Internet Archive, TikTok videos play without a login inside the scrollable creator page, and home tiles and Games cards show real app covers through the Xies Server"}
+{"version":"2026-12-19.82","notes":"App covers load faster with no slow dead icon service, straight away without lazy waiting and through the Xies Server if the icon service is blocked"}

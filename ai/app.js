@@ -2430,8 +2430,7 @@
     if (!host) return [];
     const base = [
       'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(host),
-      'https://icons.duckduckgo.com/ip3/' + host + '.ico',
-      'https://logo.clearbit.com/' + host
+      'https://icons.duckduckgo.com/ip3/' + host + '.ico'
     ];
     const out = base.slice();
     const srv = serverUsable();
@@ -2447,8 +2446,9 @@
       const img = document.createElement('img');
       img.className = 'app-cover';
       img.alt = '';
-      img.loading = 'lazy';
+      img.loading = 'eager';
       img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
       img.addEventListener('load', () => {
         if (img.naturalWidth > 1) {
           if (placeholder) placeholder.style.visibility = 'hidden';
@@ -6495,6 +6495,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v82', n: 'App covers now load faster on the home screen and the Games cards: every real app icon comes straight from the fast icon service with no slow dead service in the way, loads right away without waiting to scroll, sends no referrer, and uses the Xies Server next if the icon service is blocked on a Chromebook.' },
     { v: 'v81', n: 'Movies now play the whole film, not just the trailer: press Watch on any movie and Xies finds the full film on the Internet Archive, picks its video file and plays it right inside the purple Movies page through the Xies Server, with the title, year and a Full movie note. Press Find full movie on the trailer player to try the whole film again, and if no free full copy comes back Xies plays the trailer and says so. TikTok videos now play right inside the scrollable Xies creator page: tap a video and it plays full screen from TikTok\u2019s own video link with no TikTok login, with a Close button and Escape, and the creator\u2019s grid of videos scrolls underneath. The home screen app tiles and the Games cards now show the real app covers, loaded through the Xies Server first and falling back to the free icon services and then the letter, so YouTube looks like YouTube, TikTok like TikTok, Roblox like Roblox and every game shows its own icon. Everything uses the servers to the fullest on a Chromebook: icons, games, movies, TikTok and searches all go through the Xies Server first with automatic fallbacks.' },
     { v: 'v80', n: 'Games now play whatever it takes: Minecraft opens the real, fully updated Minecraft (26.4: Deep Freeze) right in the browser through MinecraftWeb, Minecraft Classic stays as the official browser Classic, and Minecraft: Bedrock Edition opens the official newest Minecraft download. Roblox is now playable in the browser: tap Roblox to log in and play through now.gg, with the Roblox site as a backup. FNAF and FNF are instant: they use the Xies Server sacrificial day cache so they open right away and are faster the next time, and FNF loads the CrazyGames embed. Every game card now tries everything before giving up: the Xies Server, then the backup server, then the sacrificial cached loader, then the free relay, then the site itself, and a game that stalls moves to the next one on its own. Everything works on a Chromebook too: the switches and loaders use Chromebook mode\u2019s cloaked requests, the games open full screen with keyboard or trackpad, and a game never stops at one slow server.' },
     { v: 'v79', n: 'The Games hub now opens the real games instead of Xies mini versions: tap a card and the actual game\u2019s own page opens through the Xies Server, with Minecraft Classic, Townscaper, Vampire Survivors, FNAF and FNF playable right in the browser and VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft, Zelda: Breath of the Wild, Mario Kart 8 Deluxe, Astro Bot, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight and GeForce NOW opening their real game pages. The Cloud button in the Games top bar is a real on/off switch: Cloud on opens every game through the Xies Server and Cloud off uses the free relay, and the note under the games says which one is on. There is a new PS5 Mode card that plays a cool boot animation with a light sweep, glowing shapes, swirling particles, a big glowing PS5 mark and a soft startup sound, and Escape or Back to games returns to the hub. TikTok creator pages are now scrollable Xies pages: tapping a creator shows all of their videos in a scrollable grid with views and covers, and tapping any video plays it inside Xies. The whole app is smoother on a Chromebook with thinner purple scrollbars, no tap flash, smoother panel scrolling and faster Games and TikTok cards.' },
