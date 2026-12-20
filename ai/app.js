@@ -1590,7 +1590,7 @@ body{overflow:hidden}
 .feed{position:fixed;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
 .feed::-webkit-scrollbar{display:none}
 .card{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden}
-.card video{position:relative;z-index:2;width:100%;height:100%;object-fit:cover;background:#000}
+.card video{position:relative;z-index:2;width:100%;height:100%;object-fit:cover}
 .card img.poster{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .2s}
 .ov{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.3),transparent 22%,transparent 55%,rgba(0,0,0,.72))}
 .cap{position:absolute;left:12px;right:90px;bottom:calc(80px + env(safe-area-inset-bottom,0px));pointer-events:none}
@@ -1640,7 +1640,7 @@ function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),
 function go(u){send({type:"navigate",url:u});}
 var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view");
 var items=[],filterTab="foryou",searchText="",io=null;
-function acc(){try{var a=JSON.parse(localStorage.getItem("xies_tt_account")||"null");if(a&&typeof a==="object")return {name:String(a.name||"You"),user:String(a.user||"you"),likes:Array.isArray(a.likes)?a.likes:[],following:Array.isArray(a.following)?a.following:[],history:Array.isArray(a.history)?a.history:[]};}catch(e){}return {name:"You",user:"you",likes:[],following:[],history:[]};}
+function acc(){try{var a=JSON.parse(localStorage.getItem("xies_tt_account")||"null");if(a&&typeof a==="object")return {name:String(a.name||"You"),user:String(a.user||"you"),logged:!!a.logged,likes:Array.isArray(a.likes)?a.likes:[],following:Array.isArray(a.following)?a.following:[],history:Array.isArray(a.history)?a.history:[]};}catch(e){}return {name:"You",user:"you",logged:false,likes:[],following:[],history:[]};}
 function saveAcc(a){try{localStorage.setItem("xies_tt_account",JSON.stringify(a));}catch(e){}}
 function liked(a,id){return a.likes.some(function(v){return v.id===id;});}
 function following(a,who){return a.following.indexOf(who)>=0;}
@@ -1677,7 +1677,21 @@ document.addEventListener("keydown",function(e){var ae=document.activeElement;if
 window.xiesFeed=function(list,append){if(!Array.isArray(list))return;items=append?items.concat(list):list;renderFeed();};
 window.xiesFeedFail=function(){if(!items.length){emptyEl.style.display="block";emptyEl.textContent="TikTok is busy right now. Reload to try again.";}};
 var qtabs=document.querySelectorAll(".ft");Array.prototype.forEach.call(qtabs,function(t){t.addEventListener("click",function(){filterTab=t.getAttribute("data-f");Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x===t);});closeView();renderFeed();});});
-document.getElementById("login").addEventListener("click",function(){go("https://www.tiktok.com/login");});
+document.getElementById("login").addEventListener("click",function(){var a=acc();if(a.logged)showProfile();else showLogin();});
+updateLoginBtn();
+function updateLoginBtn(){var a=acc();var b=document.getElementById("login");if(b)b.textContent=a.logged?("@"+a.user):"Log in";}
+function showLogin(){viewEl.classList.add("on");viewEl.innerHTML="";var a=acc();var h=document.createElement("div");h.className="vhead";var x=document.createElement("button");x.type="button";x.textContent="×";x.addEventListener("click",closeView);var st=document.createElement("strong");st.textContent="Log in to TikTok";h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";var logo=document.createElement("div");logo.style.cssText="text-align:center;font-weight:900;font-size:1.6rem;margin:8px 0 14px;letter-spacing:-.03em";logo.innerHTML="<span style=\"color:#25f4ee\">Tik</span><span style=\"color:#fe2c55\">Tok</span>";body.appendChild(logo);
+var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Log in with your TikTok username on this device to like, follow and keep your place in For You.";body.appendChild(note);
+var un=document.createElement("input");un.className="field";un.placeholder="Username or email";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="username";body.appendChild(un);
+var pw=document.createElement("input");pw.className="field";pw.type="password";pw.placeholder="Password (kept only on this device)";pw.autocomplete="current-password";body.appendChild(pw);
+var lg=document.createElement("button");lg.type="button";lg.className="pbtn";lg.style.width="100%";lg.style.margin="4px 0 10px";lg.textContent="Log in";body.appendChild(lg);
+var nt=document.createElement("p");nt.className="note";nt.style.textAlign="center";nt.textContent="Your login stays on this device and nothing is sent anywhere.";body.appendChild(nt);
+function doLogin(){var v=un.value.trim().replace(/^@/,"");if(!v){un.focus();return;}var n=acc();n.user=v.slice(0,30);n.name=(v.indexOf("@")>0?v.split("@")[0]:v).slice(0,30);n.logged=1;saveAcc(n);updateLoginBtn();closeView();showProfile();}
+lg.addEventListener("click",doLogin);
+pw.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doLogin();}});
+un.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doLogin();}});
+viewEl.appendChild(body);}
 document.getElementById("sbtn").addEventListener("click",showSearch);
 Array.prototype.forEach.call(document.querySelectorAll(".bottom button"),function(b){b.addEventListener("click",function(){var tab=b.getAttribute("data-tab");Array.prototype.forEach.call(document.querySelectorAll(".bottom button"),function(x){x.classList.toggle("on",x===b);});if(tab==="search")showSearch();else if(tab==="profile")showProfile();else{closeView();filterTab="foryou";searchText="";Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x.getAttribute("data-f")==="foryou");});renderFeed();}});});
 function closeView(){viewEl.classList.remove("on");viewEl.innerHTML="";}
@@ -1695,7 +1709,7 @@ var body=document.createElement("div");body.className="vbody";var pc=document.cr
 var nm=document.createElement("input");nm.className="field";nm.placeholder="Your display name";nm.value=a.name||"";body.appendChild(nm);
 var un=document.createElement("input");un.className="field";un.placeholder="Your username (@you)";un.value=a.user||"";body.appendChild(un);
 var sv=document.createElement("button");sv.type="button";sv.className="pbtn";sv.textContent="Save account";sv.addEventListener("click",function(){var n=acc();n.name=nm.value.trim().slice(0,30)||"You";n.user=un.value.trim().replace(/^@/,"").slice(0,30)||"you";saveAcc(n);showProfile();});body.appendChild(sv);
-var lgin=document.createElement("button");lgin.type="button";lgin.className="pbtn ghost";lgin.textContent="Log in to TikTok";lgin.addEventListener("click",function(){go("https://www.tiktok.com/login");});body.appendChild(lgin);
+var lgin=document.createElement("button");lgin.type="button";lgin.className="pbtn ghost";lgin.textContent=a.logged?"Log out":"Log in";lgin.addEventListener("click",function(){var n=acc();if(n.logged){n.logged=0;saveAcc(n);updateLoginBtn();showProfile();}else showLogin();});body.appendChild(lgin);
 var sh=document.createElement("div");sh.className="shead";sh.textContent="Liked videos ("+a.likes.length+")";body.appendChild(sh);
 if(a.likes.length){var gr=document.createElement("div");gr.className="sgrid";a.likes.forEach(function(it){var bt=document.createElement("button");bt.type="button";bt.className="sitem";var im=document.createElement("img");im.loading="lazy";im.alt="";if(it.coverRaw)im.src=it.coverRaw;var spn=document.createElement("span");spn.textContent="♥";bt.appendChild(im);bt.appendChild(spn);bt.addEventListener("click",function(){closeView();filterTab="foryou";searchText="";renderFeed();var idx=-1;for(var k=0;k<items.length;k++)if(items[k].id===it.id)idx=k;if(idx>=0){var card=feedEl.querySelectorAll(".card")[idx];if(card)card.scrollIntoView({behavior:"smooth"});}});gr.appendChild(bt);});body.appendChild(gr);}else{var nt=document.createElement("p");nt.className="note";nt.textContent="No liked videos yet. Tap ♥ on a video.";body.appendChild(nt);}
 var fh=document.createElement("div");fh.className="shead";fh.textContent="Following ("+a.following.length+")";body.appendChild(fh);
