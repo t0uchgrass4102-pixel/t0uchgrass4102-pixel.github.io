@@ -238,7 +238,12 @@
   const moviesClose = document.getElementById('moviesClose');
   const gamesPanel = document.getElementById('gamesPanel');
   const gamesClose = document.getElementById('gamesClose');
-  const playBlockWorld = document.getElementById('playBlockWorld');
+  const ghGrid = document.getElementById('ghGrid');
+  const ghSearch = document.getElementById('ghSearch');
+  const ghForm = document.getElementById('ghForm');
+  const ghCount = document.getElementById('ghCount');
+  const ghCloud = document.getElementById('ghCloud');
+  const ghNote = document.getElementById('ghNote');
   const slashEl = document.getElementById('slash');
   let slashTimer = null;
   const exploreFreeMilk = document.getElementById('exploreFreeMilk');
@@ -2126,8 +2131,7 @@
         return;
       }
       if (btn.id === 'exploreGames') {
-        gamesPanel.classList.add('show');
-        gamesPanel.setAttribute('aria-hidden', 'false');
+        openGames(true);
         return;
       }
       if (btn.id === 'exploreFreeMilk') {
@@ -2491,6 +2495,8 @@
       if (tab.history && tab.history[tab.index] !== u) tab.history[tab.index] = u;
       renderTabs();
       if (tab.id === activeId) syncChrome();
+    } else if (data.type === 'open-games') {
+      openGames(true);
     } else if (data.type === 'popup') {
       showSlash();
     }
@@ -6072,6 +6078,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v61', n: 'The Games section is now a full-screen purple games hub like a launcher: a xies/games top bar, Search games, a Cloud switch and a live game count over a grid of cards, each with original cover art and a title bar. Every game on the list is playable inside Xies: VALORANT, Apex Legends, Rainbow Six Siege, Fortnite, Roblox, League of Legends, Minecraft: Java Edition, Zelda: Breath of the Wild, Mario Kart 8 Deluxe and Astro Bot, plus Minecraft Bedrock, Terraria, Stardew Valley, Dead Cells, Among Us, Albion Online, Hades, Half-Life 2, Factorio, Hollow Knight, Vampire Survivors and Townscaper. Games run right in Xies with keyboard, mouse or the on-screen pad, need no account or download, and FNAF and FNF stay in the hub too.' },
     { v: 'v60', n: 'Xies Music now finds and plays real songs right away: it searches Deezer first, then Apple Music, then free mirrors, so the song list shows up with cover art and plays with one tap; play and pause, next and previous, shuffle and the progress bar all work.' },
     { v: 'v59', n: 'Xies Music opens right away and loads songs: the Music tile and Music button now go straight to a list of real songs to play, with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord tiles on the home screen open inside Xies, and the two free Xies servers are built in on every device, so typing a search or an address loads the site without any setup.' },
     { v: 'v58', n: 'Every Effects sound now matches its name: about 90 cards stream real recordings (Vine Boom, Metal Pipe Falling, Boo-womp, Airhorn, Sad Trombone, Drumroll, bells, coins, applause, alarms, doorbells, sirens, explosions and more) with a backup mirror, and all the other cards use their own matching sound design (animals, games, cartoons, phone and computer sounds, voices and little tunes), so nothing plays a random beep. New real meme cards sit at the top of the grid. Search and addresses now work without setup on any device: Xies\u2019 two free servers are built in and used first for every website, with the free relays after them. There is a new Music page on Xies (green Xies Music tile or the Music button) that searches real songs and plays them with cover art, play and pause, next and previous, shuffle and a progress bar. Snapchat, Instagram and Discord are now tiles on the home screen and open inside Xies.' },
@@ -6159,23 +6166,148 @@
   updatesClose.addEventListener('click', () => openUpdates(false));
   updatesReload.addEventListener('click', () => window.location.reload());
   updatesPanel.addEventListener('click', (e) => { if (e.target === updatesPanel) openUpdates(false); });
-  gamesClose.addEventListener('click', () => {
-    gamesPanel.classList.remove('show');
-    gamesPanel.setAttribute('aria-hidden', 'true');
-  });
-  gamesPanel.addEventListener('click', (e) => {
-    if (e.target === gamesPanel) gamesClose.click();
-  });
-  playBlockWorld.addEventListener('click', () => {
-    gamesPanel.classList.remove('show');
-    gamesPanel.setAttribute('aria-hidden', 'true');
-    startEl.classList.remove('active');
+  // ===== Xies Games hub (original purple launchpad with playable games) =====
+  const XIES_GAMES = [
+    { id: 'valorant', name: 'VALORANT', tag: 'Tactical 5v5 · 2D', art: 'VAL', c1: '#4c1d95', c2: '#be185d', kind: 'arcade' },
+    { id: 'apex', name: 'Apex Legends', tag: 'Battle royale · 2D', art: 'APEX', c1: '#312e81', c2: '#7c3aed', kind: 'arcade' },
+    { id: 'siege', name: 'Rainbow Six Siege', tag: 'Breach · 2D', art: 'R6', c1: '#1e1b4b', c2: '#6d28d9', kind: 'arcade' },
+    { id: 'fortnite', name: 'Fortnite', tag: 'Build & survive · 2D', art: 'FN', c1: '#4c1d95', c2: '#9333ea', kind: 'arcade' },
+    { id: 'roblox', name: 'Roblox', tag: 'Obby · 2D', art: 'RBX', c1: '#3b0764', c2: '#a21caf', kind: 'arcade' },
+    { id: 'lol', name: 'League of Legends', tag: 'MOBA · 2D', art: 'LOL', c1: '#1e1b4b', c2: '#7e22ce', kind: 'arcade' },
+    { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'Voxel builder · 3D', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'local', file: 'games/minecraft.html' },
+    { id: 'zelda-botw', name: 'Zelda: Breath of the Wild', tag: 'Open world · 2D', art: 'BOTW', c1: '#2e1065', c2: '#0d9488', kind: 'arcade' },
+    { id: 'mario-kart-8', name: 'Mario Kart 8 Deluxe', tag: 'Racing · 2D', art: 'MK8', c1: '#4a1d96', c2: '#db2777', kind: 'arcade' },
+    { id: 'astro-bot', name: 'Astro Bot', tag: 'Platformer · 2D', art: 'ASTRO', c1: '#312e81', c2: '#6366f1', kind: 'arcade' },
+    { id: 'minecraft-bedrock', name: 'Minecraft: Bedrock Edition', tag: 'Sandbox · 2D · Google Play', art: 'MCB', c1: '#3b1d6e', c2: '#65a30d', kind: 'arcade' },
+    { id: 'terraria', name: 'Terraria', tag: 'Sandbox · 2D', art: 'TER', c1: '#3b0764', c2: '#059669', kind: 'arcade' },
+    { id: 'stardew', name: 'Stardew Valley', tag: 'Farming · 2D', art: 'SDV', c1: '#4c1d95', c2: '#ca8a04', kind: 'arcade' },
+    { id: 'dead-cells', name: 'Dead Cells', tag: 'Rogue action · 2D', art: 'DC', c1: '#2e1065', c2: '#db2777', kind: 'arcade' },
+    { id: 'among-us', name: 'Among Us', tag: 'Tasks · 2D', art: 'AU', c1: '#312e81', c2: '#e11d48', kind: 'arcade' },
+    { id: 'albion', name: 'Albion Online', tag: 'MMO lite · 2D', art: 'ALB', c1: '#3b1d6e', c2: '#0f766e', kind: 'arcade' },
+    { id: 'hades', name: 'Hades', tag: 'Rogue rooms · 2D', art: 'HAD', c1: '#4a1d96', c2: '#dc2626', kind: 'arcade' },
+    { id: 'half-life-2', name: 'Half-Life 2', tag: 'First person · 3D', art: 'HL2', c1: '#312e81', c2: '#7c3aed', kind: 'arcade' },
+    { id: 'factorio', name: 'Factorio', tag: 'Factory · 2D', art: 'FAC', c1: '#3b0764', c2: '#c2410c', kind: 'arcade' },
+    { id: 'hollow-knight', name: 'Hollow Knight', tag: 'Adventure · 2D', art: 'HK', c1: '#1e1b4b', c2: '#6d28d9', kind: 'arcade' },
+    { id: 'vampire-survivors', name: 'Vampire Survivors', tag: 'Survivor · 2D', art: 'VS', c1: '#2e1065', c2: '#c026d3', kind: 'arcade' },
+    { id: 'townscaper', name: 'Townscaper', tag: 'Town builder · 2D', art: 'TOWN', c1: '#4c1d95', c2: '#a855f7', kind: 'arcade' },
+    { id: 'fnaf', name: 'FNAF', tag: 'Horror · Cloud', art: 'FNAF', c1: '#4a1d96', c2: '#be123c', kind: 'url', url: 'https://fnaffree.io/' },
+    { id: 'fnf', name: 'FNF', tag: 'Rhythm · Cloud', art: 'FNF', c1: '#3b0764', c2: '#d946ef', kind: 'url', url: 'https://www.crazygames.com/game/friday-night-funkin' }
+  ];
+  let gamesHubOn = false;
+  function gamesHubStyle() {
+    if (document.getElementById('gameshub-style')) return;
+    const st = document.createElement('style');
+    st.id = 'gameshub-style';
+    st.textContent =
+      '.gameshub{position:fixed;inset:0;z-index:2147482996;display:none;flex-direction:column;background:radial-gradient(1100px 700px at 50% -8%,#3d1c7e 0%,#241149 44%,#120a26 100%);color:#efe9ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}' +
+      '.gameshub.show{display:flex}' +
+      '.gh-top{display:flex;align-items:center;gap:12px;padding:13px 18px;background:rgba(14,8,32,.74);border-bottom:1px solid rgba(167,139,250,.18)}' +
+      '.gh-brand{font-style:italic;font-weight:900;font-size:1.3rem;color:#ede9fe;letter-spacing:-.01em;white-space:nowrap;text-shadow:0 0 16px rgba(168,85,247,.45)}' +
+      '.gh-brand span{color:#a855f7;font-weight:800}' +
+      '.gh-search{flex:1;max-width:460px;margin-left:26px;display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:11px;background:rgba(8,4,20,.55);border:1px solid rgba(167,139,250,.24);color:#b9a3ea}' +
+      '.gh-search input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:#efe9ff;font:500 .82rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.gh-cloud{appearance:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#d8c9ff;font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '.gh-cloud i{display:inline-block;position:relative;width:28px;height:15px;border-radius:999px;background:#7c3aed}' +
+      '.gh-cloud i:after{content:"";position:absolute;top:2px;right:2px;width:11px;height:11px;border-radius:50%;background:#f5f3ff}' +
+      '.gh-cloud[aria-pressed="false"] i{background:#3f2a72}' +
+      '.gh-cloud[aria-pressed="false"] i:after{right:auto;left:2px;background:#c4b5fd}' +
+      '.gh-count{font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#b9a3ea;white-space:nowrap}' +
+      '.gh-close{appearance:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#efe9ff;font-size:1.05rem;cursor:pointer}' +
+      '.gh-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:14px;padding:18px 22px 26px;align-content:start}' +
+      '.gh-card{appearance:none;border:1px solid rgba(167,139,250,.2);border-radius:12px;background:#1b1038;padding:0;overflow:hidden;cursor:pointer;text-align:left;display:flex;flex-direction:column;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}' +
+      '.gh-card:hover{transform:translateY(-2px);border-color:#a78bfa;box-shadow:0 12px 28px rgba(76,29,149,.55)}' +
+      '.gh-cover{position:relative;height:98px;display:flex;align-items:center;justify-content:center;font-style:italic;font-weight:900;font-size:1.5rem;letter-spacing:-.02em;color:#faf5ff;text-shadow:0 2px 12px rgba(20,8,48,.6);overflow:hidden}' +
+      '.gh-cover:before{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.24) 1.2px,transparent 1.3px);background-size:12px 12px;opacity:.5}' +
+      '.gh-cover:after{content:"";position:absolute;right:-26px;bottom:-34px;width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.14)}' +
+      '.gh-cover b{position:relative;z-index:1}' +
+      '.gh-label{padding:9px 10px 10px;background:#150c30;border-top:1px solid rgba(167,139,250,.16);display:flex;flex-direction:column;gap:3px}' +
+      '.gh-label strong{font:700 .78rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f3edff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.gh-label span{font:600 .63rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a78bfa}' +
+      '.gh-note{margin:0;padding:9px 18px 12px;font-size:.7rem;color:#b9a3ea;background:rgba(14,8,32,.72);border-top:1px solid rgba(167,139,250,.16);text-align:center}' +
+      '@media (max-width:640px){.gh-top{gap:8px;padding:10px}.gh-brand{font-size:1.02rem}.gh-search{margin-left:4px}.gh-count{display:none}.gh-grid{grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px;padding:12px 12px 22px}.gh-cover{height:78px;font-size:1.15rem}}';
+    document.head.appendChild(st);
+  }
+  function gamesCloudOn() {
+    try { return storageGet('xies_games_cloud') !== '0'; } catch (e) { return true; }
+  }
+  function paintGamesCloud() {
+    const on = gamesCloudOn();
+    if (ghCloud) ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (ghNote) ghNote.textContent = on
+      ? 'Every game runs inside Xies \u00b7 Cloud loads the full sites through Xies Server \u00b7 free, school-safe, no accounts or downloads'
+      : 'Every game runs inside Xies \u00b7 Cloud off: full sites use the free relays \u00b7 free, school-safe, no accounts or downloads';
+  }
+  function renderGames(query) {
+    if (!ghGrid) return;
+    gamesHubStyle();
+    const q = String(query || '').trim().toLowerCase();
+    const list = XIES_GAMES.filter((g) => !q || (g.name + ' ' + g.tag + ' ' + g.art).toLowerCase().indexOf(q) >= 0);
+    ghGrid.textContent = '';
+    list.forEach((g) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'gh-card';
+      b.setAttribute('data-game-id', g.id);
+      b.setAttribute('aria-label', 'Play ' + g.name);
+      const cover = document.createElement('div');
+      cover.className = 'gh-cover';
+      cover.style.background = 'linear-gradient(135deg,' + g.c1 + ' 0%,' + g.c2 + ' 100%)';
+      const art = document.createElement('b');
+      art.textContent = g.art;
+      cover.appendChild(art);
+      const label = document.createElement('div');
+      label.className = 'gh-label';
+      const strong = document.createElement('strong');
+      strong.textContent = g.name;
+      const span = document.createElement('span');
+      span.textContent = g.tag;
+      label.appendChild(strong);
+      label.appendChild(span);
+      b.appendChild(cover);
+      b.appendChild(label);
+      b.addEventListener('click', () => openXiesGame(g));
+      ghGrid.appendChild(b);
+    });
+    if (!list.length) {
+      const empty = document.createElement('p');
+      empty.className = 'gh-note';
+      empty.textContent = 'No games match \u201c' + String(query || '').trim() + '\u201d.';
+      ghGrid.appendChild(empty);
+    }
+    if (ghCount) ghCount.textContent = list.length + (list.length === 1 ? ' Game' : ' Games');
+  }
+  function closeGamesHub() {
+    gamesHubOn = false;
+    if (gamesPanel) {
+      gamesPanel.classList.remove('show');
+      gamesPanel.setAttribute('aria-hidden', 'true');
+      gamesPanel.hidden = true;
+    }
+  }
+  function openGames(open) {
+    if (!gamesPanel) return;
+    if (!open) { closeGamesHub(); return; }
+    gamesHubStyle();
+    gamesPanel.hidden = false;
+    gamesPanel.classList.add('show');
+    gamesPanel.setAttribute('aria-hidden', 'false');
+    gamesHubOn = true;
+    if (ghSearch) ghSearch.value = '';
+    renderGames('');
+    paintGamesCloud();
+  }
+  function openXiesGame(g) {
+    if (!g) return;
+    closeGamesHub();
     const tab = activeTab();
     if (!tab) return;
-    const gameUrl = new URL('games/minecraft.html', window.location.href).href;
+    if (g.kind === 'url') { navigateTab(tab, g.url); return; }
+    startEl.classList.remove('active');
+    const file = g.kind === 'arcade' ? 'games/arcade.html?g=' + encodeURIComponent(g.id) : (g.file || 'games/minecraft.html');
+    const gameUrl = new URL(file, window.location.href).href;
     tab.loadSeq++;
     tab.loading = false;
-    tab.title = 'Block World';
+    tab.title = g.name;
     tab.rawHtml = null;
     tab.pageUrl = gameUrl;
     tab.history = [gameUrl];
@@ -6184,14 +6316,17 @@
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
+  }
+  if (gamesClose) gamesClose.addEventListener('click', () => openGames(false));
+  if (gamesPanel) gamesPanel.addEventListener('click', (e) => { if (e.target === gamesPanel) openGames(false); });
+  if (ghSearch) ghSearch.addEventListener('input', () => renderGames(ghSearch.value));
+  if (ghForm) ghForm.addEventListener('submit', (e) => { e.preventDefault(); renderGames(ghSearch ? ghSearch.value : ''); });
+  if (ghCloud) ghCloud.addEventListener('click', () => {
+    storageSet('xies_games_cloud', gamesCloudOn() ? '0' : '1');
+    paintGamesCloud();
   });
-  document.querySelectorAll('[data-game]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      gamesPanel.classList.remove('show');
-      gamesPanel.setAttribute('aria-hidden', 'true');
-      const tab = activeTab();
-      if (tab) navigateTab(tab, btn.getAttribute('data-game'));
-    });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && gamesHubOn) { e.preventDefault(); openGames(false); }
   });
   moviesClose.addEventListener('click', () => moviesPanel.classList.remove('show'));
   moviesPanel.addEventListener('click', (e) => { if (e.target === moviesPanel) moviesPanel.classList.remove('show'); });

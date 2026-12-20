@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Xies Games</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(1100px 700px at 50% -10%, #3c1d78 0%, #221046 42%, #120a26 100%);
+    color: #efe9ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    flex: none; display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; background: rgba(15, 8, 34, .82);
+    border-bottom: 1px solid rgba(167, 139, 250, .25);
+  }
+  .brand { font-style: italic; font-weight: 900; color: #c4a1ff; font-size: 1rem; white-space: nowrap; }
+  .brand b { color: #8b5cf6; font-weight: 600; }
+  .gtitle { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+  .gtitle strong { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gtitle span { font-size: .66rem; color: #b7a5e6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hbtn {
+    appearance: none; border: 1px solid rgba(167, 139, 250, .35); background: rgba(46, 26, 92, .8);
+    color: #efe9ff; font: 700 .72rem/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    padding: 9px 12px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  }
+  .stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 8px; }
+  canvas {
+    width: 100%; height: 100%; max-width: 1200px; max-height: 100%;
+    aspect-ratio: 960 / 600; object-fit: contain;
+    border-radius: 16px; border: 1px solid rgba(167, 139, 250, .28);
+    background: #170d30;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .45), 0 0 0 1px rgba(139, 92, 246, .12) inset;
+    touch-action: none;
+  }
+  .touch { display: none; }
+  @media (pointer: coarse) {
+    .touch { display: flex; position: absolute; inset: 8px; pointer-events: none; align-items: flex-end; justify-content: space-between; }
+    .dpad { position: relative; width: 132px; height: 132px; pointer-events: auto; }
+    .dpad button, .acts button {
+      appearance: none; border: 1px solid rgba(167, 139, 250, .4); background: rgba(30, 16, 62, .72);
+      color: #e9ddff; font-size: 1rem; font-weight: 800; border-radius: 12px; width: 44px; height: 44px;
+      position: absolute; touch-action: none;
+    }
+    .dpad .up { left: 44px; top: 0; }
+    .dpad .down { left: 44px; bottom: 0; }
+    .dpad .left { left: 0; top: 44px; }
+    .dpad .right { right: 0; top: 44px; }
+    .acts { display: flex; gap: 10px; pointer-events: auto; }
+    .acts button { position: static; width: 58px; height: 58px; border-radius: 50%; background: rgba(124, 58, 237, .72); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">xies<b>/games</b></div>
+  <div class="gtitle"><strong id="gName">Loading…</strong><span id="gHint"></span></div>
+  <button class="hbtn" id="gRestart" type="button">Restart</button>
+  <button class="hbtn" id="gList" type="button">Games</button>
+</header>
+<div class="stage">
+  <canvas id="game" width="960" height="600" aria-label="Xies game"></canvas>
+  <div class="touch">
+    <div class="dpad">
+      <button class="up" type="button" data-key="ArrowUp" aria-label="Up">▲</button>
+      <button class="left" type="button" data-key="ArrowLeft" aria-label="Left">◀</button>
+      <button class="right" type="button" data-key="ArrowRight" aria-label="Right">▶</button>
+      <button class="down" type="button" data-key="ArrowDown" aria-label="Down">▼</button>
+    </div>
+    <div class="acts">
+      <button type="button" data-key="KeyE" aria-label="Special">B</button>
+      <button type="button" data-key="Space" aria-label="Action">A</button>
+    </div>
+  </div>
+</div>
+<script src="arcade.js?v=2"></script>
+</body>
+</html>
