@@ -1001,32 +1001,32 @@
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube</title><style>' +
       '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
-      'body{background:#0b0e14;color:#e6eaf2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
-      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid #1c2230;font-size:.9rem;font-weight:700}' +
-      'header i{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;background:#ef4444}' +
-      'main{padding:14px 12px 30px;max-width:860px;margin:0 auto}' +
-      'form{display:flex;gap:8px;margin:0 0 14px}' +
-      'input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid #2a3650;background:#0c121d;color:#e6eaf2;padding:0 12px;font:inherit;font-size:.9rem;outline:none}' +
-      'input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.18)}' +
+      'body{background:#fff;color:#0f0f0f;font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}' +
+      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #e5e5e5;font-size:.9rem;font-weight:700;background:#fff}' +
+      'header i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:#ff0000}' +
+      'main{padding:14px 12px 30px;max-width:900px;margin:0 auto}' +
+      'form{display:flex;gap:8px;margin:0 auto 16px;max-width:640px}' +
+      'input{flex:1;min-width:0;height:42px;border-radius:22px;border:1px solid #d3d3d3;background:#fff;color:#0f0f0f;padding:0 16px;font:inherit;font-size:.92rem;outline:none}' +
+      'input:focus{border-color:#1a73e8;box-shadow:0 0 0 2px rgba(26,115,232,.2)}' +
       'button{font:inherit;cursor:pointer}' +
-      'form button{appearance:none;border:0;border-radius:12px;height:44px;padding:0 14px;background:#dc2626;color:#fff;font-size:.85rem;font-weight:700}' +
-      '.home{appearance:none;border:1px solid #2a3650;border-radius:999px;background:#172131;color:#bfdbfe;padding:5px 10px;font-size:.72rem;font-weight:700}' +
-      'h1{margin:0 0 10px;font-size:1rem}' +
-      'p.note{color:#8b99b0;font-size:.82rem;line-height:1.5;margin:10px 0}' +
-      '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}' +
-      '.card{appearance:none;display:flex;flex-direction:column;gap:7px;text-align:left;padding:8px;border-radius:14px;border:1px solid #222d40;background:#141b29;color:#e6eaf2}' +
-      '.card:active{transform:scale(.985)}' +
-      '.thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:9px;background:#1c2536 center/cover no-repeat;overflow:hidden}' +
-      '.thumb::before{content:"\u25B6";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(230,234,242,.55);font-size:1.1rem}' +
+      'form button{appearance:none;border:0;border-radius:22px;height:42px;padding:0 16px;background:#ff0000;color:#fff;font-size:.85rem;font-weight:700}' +
+      '.home{appearance:none;border:1px solid #d3d3d3;border-radius:999px;background:#fff;color:#0f0f0f;padding:6px 12px;font-size:.74rem;font-weight:600}' +
+      'h1{margin:0 0 14px;font-size:.9rem;font-weight:500;color:#606060}' +
+      'p.note{color:#606060;font-size:.84rem;line-height:1.5;margin:10px 0}' +
+      '.grid{display:flex;flex-direction:column;gap:14px}' +
+      '.card{appearance:none;display:flex;flex-direction:row;gap:12px;text-align:left;padding:0;border:0;background:transparent;color:#0f0f0f;align-items:flex-start}' +
+      '.card:active{opacity:.85}' +
+      '.thumb{position:relative;display:block;flex:0 0 168px;width:168px;aspect-ratio:16/9;border-radius:10px;background:#e5e5e5 center/cover no-repeat;overflow:hidden}' +
+      '.thumb::before{content:"\u25B6";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.8);font-size:1.1rem}' +
       '.thumb[style]{background-color:#000}.thumb[style]::before{display:none}' +
-      '.dur{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:5px;background:rgba(0,0,0,.8);color:#fff;font-size:.68rem;font-weight:700}' +
-      '.meta{display:flex;flex-direction:column;gap:3px;min-width:0}' +
-      '.meta strong{font-size:.8rem;font-weight:650;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
-      '.meta span{font-size:.68rem;color:#7c8aa5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-      '.retry{appearance:none;border:1px solid #2a3650;border-radius:999px;background:#172131;color:#bfdbfe;padding:8px 12px;font-size:.76rem;font-weight:700;margin-top:4px}' +
-      '@media(max-width:420px){.grid{grid-template-columns:1fr 1fr}.meta strong{font-size:.72rem}}' +
+      '.dur{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.85);color:#fff;font-size:.68rem;font-weight:700}' +
+      '.meta{display:flex;flex-direction:column;gap:4px;min-width:0;padding-top:2px}' +
+      '.meta strong{font-size:1rem;font-weight:500;line-height:1.3;color:#0f0f0f;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
+      '.meta span{font-size:.78rem;color:#606060;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.retry{appearance:none;border:1px solid #d3d3d3;border-radius:999px;background:#fff;color:#0f0f0f;padding:8px 14px;font-size:.78rem;font-weight:600;margin-top:4px}' +
+      '@media(max-width:540px){.thumb{flex-basis:132px;width:132px}.meta strong{font-size:.86rem}}' +
       '</style></head><body>' +
-      '<header><span><i></i>YouTube inside Xies</span><button class="home" id="home" type="button">Home</button></header>' +
+      '<header><span style="color:#0f0f0f;font-size:1.05rem;font-weight:700;letter-spacing:-.02em"><i></i>YouTube</span><button class="home" id="home" type="button">Home</button></header>' +
       '<main><form id="f"><input id="q" type="search" placeholder="Search YouTube..." value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search YouTube"><button type="submit">Search</button></form>' +
       '<h1>' + heading + '</h1>' +
       (cards ? '<div class="grid">' + cards + '</div>' : '') +
@@ -2435,6 +2435,18 @@
       return;
     }
 
+    const yh = parseYouTubeHome(url);
+    if (yh) {
+      loadYouTubeHub(tab, yh.query);
+      return;
+    }
+
+    const ysr = parseYouTubeResults(url);
+    if (ysr) {
+      loadYouTubeHub(tab, ysr.query);
+      return;
+    }
+
     const tt = parseTikTok(url);
     if (tt) {
       tab.loading = false;
@@ -2976,7 +2988,7 @@
     const host = siteHostOf(url);
     if (!host || host === location.hostname) return false;
     if (searchUrlLike(url)) return false;
-    if (parseYouTube(url)) return false;
+    if (parseYouTube(url) || parseYouTubeHome(url) || parseYouTubeResults(url)) return false;
     if (parseTikTok(url) || isTikTokUrl(url)) return false;
     if (parseTwitch(url) || parseKick(url) || parseArchiveMovie(url)) return false;
     return true;
@@ -7460,7 +7472,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. YouTube opens as the normal youtube.com website through the Xies Servers inside Xies, and TikTok opens the TikTok feed inside Xies with the For You videos, creator pages, scrolling and the in-page video player working, because tiktok.com itself breaks when proxied.' },
+    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI tries the free AI backend, your Xies Servers and free relays, and even answers math and makes a playable game starter offline if every free AI server is busy, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails. YouTube videos play again instead of showing Error 153: the player now loads the normal YouTube embed directly with the Xies referrer instead of through the proxy. Searching YouTube now uses a clean normal YouTube search page inside Xies that shows real results through the Xies Servers and plays any video in the YouTube player, because the proxied youtube.com page itself showed You are offline, and TikTok opens the TikTok feed inside Xies with scrolling and the in-page player working.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
