@@ -2140,24 +2140,44 @@ viewEl.appendChild(body);}
     }
     return '';
   }
+  let ytTrySeq = 0;
   function loadYouTube(tab, yt) {
-    // Open YouTube as its own real page, the same way searching YouTube on Google opens it
-    // with no errors: no frame and no server fetch, so Error 153 can never happen.
+    const frame = tab.frame;
+    frame.removeAttribute('sandbox');
+    frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+    frame.setAttribute('allowfullscreen', '');
+    frame.allowFullscreen = true;
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    const seq = tab.loadSeq;
+    const myTry = ++ytTrySeq;
     ytPlayerAlive();
-    const id = yt && yt.id ? 'watch?v=' + encodeURIComponent(yt.id) : '';
-    const list = yt && yt.list ? '&list=' + encodeURIComponent(yt.list) : '';
-    const start = yt && yt.start ? '&t=' + encodeURIComponent(String(yt.start) + 's') : '';
-    const url = id ? ('https://www.youtube.com/' + id + list + start) : ('https://www.youtube.com/playlist?list=' + encodeURIComponent((yt && yt.list) || ''));
-    try {
-      if (tab) {
-        tab.title = 'YouTube';
-        tab.pageUrl = url;
-        tab.rawHtml = null;
-      }
-      window.location.assign(url);
-    } catch (e) {
-      try { window.location.href = url; } catch (err) {}
-    }
+    let attempt = 0;
+    const loadPlayer = () => {
+      if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+      attempt += 1;
+      // Load the real YouTube player inside this Xies tab, with the page's own address
+      // as the referrer so YouTube plays the video instead of showing Error 153.
+      frame.removeAttribute('srcdoc');
+      frame.src = youtubeEmbedUrl(yt) + (attempt > 1 ? '&retry=' + attempt : '');
+    };
+    loadPlayer();
+    const watch = () => {
+      ytWatchTimer = setTimeout(() => {
+        if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        if (attempt >= 3) return;
+        let bad = false;
+        try {
+          const d = frame.contentDocument;
+          const txt = d && d.body ? (d.body.innerText || '') : '';
+          if (/Error 153|Video player configuration error/i.test(txt)) bad = true;
+          if (d && !d.querySelector('video') && !d.querySelector('#player')) bad = true;
+        } catch (e) {}
+        if (!bad) { watch(); return; }
+        loadPlayer();
+        watch();
+      }, 6500);
+    };
+    watch();
   }
 
   function youtubeDoc(yt, originalUrl) {
@@ -8539,6 +8559,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v125', n: 'Xies 125 puts YouTube back inside Xies: tapping a YouTube video plays it in an Xies tab again instead of leaving Xies, with the page address matched as the referrer and up to three quiet reloads by itself if YouTube shows its error or does not start.' },
     { v: 'v124', n: 'Xies 124 fixes YouTube for real: tapping a YouTube video now opens the real YouTube watch page as its own page, the exact same way searching YouTube on Google opens it with no errors. No frame and no server fetch sit in the middle, so Error 153 can never appear again and videos play with sound, full screen, likes and everything YouTube has. Use the browser Back button to come straight back to Xies.' },
     { v: 'v123', n: 'Xies 123 fixes YouTube: videos now play straight in the Xies tab again with the player keeping the exact page address it was opened from as its referrer, so Error 153 is gone on both the main link and the backup link. If YouTube still shows its error page, Xies quietly reloads the player up to three times, and on the backup link it also tries the Xies YouTube page on the main address, always in the same Xies tab and never a new window.' },
     { v: 'v122', n: 'Xies 122 is the big TikTok and YouTube rescue. YouTube now plays through your Xies Servers first: each video is fetched through a Xies Server with the page referrer fixed so YouTube no longer stops on Error 153, it quietly tries another Xies Server if one fails, and only if every server fails does it fall back to the normal YouTube player inside Xies \u2014 you never get an error page and nothing opens outside Xies. TikTok now remembers your last loaded For You videos on this device, so even when TikTok is slow it shows your saved videos instead of "TikTok is busy", it asks more relays in parallel for longer, and it tries again by itself a few seconds later before giving up.' },
