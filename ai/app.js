@@ -1534,27 +1534,42 @@
   }
   function fetchTextCandidates(urls, ok, timeoutMs) {
     return new Promise((resolve, reject) => {
-      let i = 0;
+      const list = urls || [];
+      let left = list.length;
       let done = false;
+      if (!left) { reject(new Error('No server answered')); return; }
       const limit = timeoutMs || 8000;
-      const next = () => {
+      const slots = [];
+      const finish = (fn, val) => {
         if (done) return;
-        if (i >= urls.length) { done = true; reject(new Error('No server answered')); return; }
-        const u = urls[i++];
+        done = true;
+        slots.forEach((s) => {
+          try { clearTimeout(s.tm); } catch (e) {}
+          if (s.c) { try { s.c.abort(); } catch (e) {} }
+        });
+        fn(val);
+      };
+      list.forEach((u) => {
         const c = typeof AbortController === 'function' ? new AbortController() : null;
         const tm = setTimeout(() => { if (c) { try { c.abort(); } catch (e) {} } }, limit);
+        slots.push({ c: c, tm: tm });
         fetch(u, c ? { signal: c.signal } : undefined)
           .then((r) => (r.ok ? r.text() : Promise.reject(new Error('bad status'))))
           .then((t) => {
-            clearTimeout(tm);
             if (done) return;
-            if (ok && !ok(t)) { next(); return; }
-            done = true;
-            resolve(t);
+            if (ok && !ok(t)) {
+              left--;
+              if (left === 0) finish(reject, new Error('No server answered'));
+              return;
+            }
+            finish(resolve, t);
           })
-          .catch(() => { clearTimeout(tm); next(); });
-      };
-      next();
+          .catch(() => {
+            if (done) return;
+            left--;
+            if (left === 0) finish(reject, new Error('No server answered'));
+          });
+      });
     });
   }
   let ttHtmlCache = null;
