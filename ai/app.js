@@ -236,6 +236,12 @@
   const updatesReload = document.getElementById('updatesReload');
   const moviesPanel = document.getElementById('moviesPanel');
   const moviesClose = document.getElementById('moviesClose');
+  const mhForm = document.getElementById('mhForm');
+  const mhSearch = document.getElementById('mhSearch');
+  const mhHero = document.getElementById('mhHero');
+  const mhChips = document.getElementById('mhChips');
+  const mhRows = document.getElementById('mhRows');
+  const mhNote = document.getElementById('mhNote');
   const gamesPanel = document.getElementById('gamesPanel');
   const gamesClose = document.getElementById('gamesClose');
   const ghGrid = document.getElementById('ghGrid');
@@ -2127,8 +2133,7 @@
         return;
       }
       if (btn.id === 'exploreMovies') {
-        moviesPanel.classList.add('show');
-        moviesPanel.setAttribute('aria-hidden', 'false');
+        openMovies(true);
         return;
       }
       if (btn.id === 'exploreGames') {
@@ -6080,6 +6085,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v67', n: 'The Movies section is now a full-screen purple cinema like a streaming home: xies/movies top bar, Search movies and shows, a big featured banner with backdrop, poster, year and rating badges, description, Watch button and slide dots, genre chips, and rows of posters for Trending, Action & Adventure, Comedy, Sci-Fi & Horror and Animation. It searches almost every film on the Internet Archive, so typing a title finds it, and pressing a poster or Watch plays the full movie inside Xies through the Xies Server player. Escape closes it and everything works with keyboard or mouse.' },
     { v: 'v66', n: 'Server-loaded games are balanced so they play fair: VALORANT defenders guard Site A instead of shooting you at the spawn, Rainbow Six defenders cannot shoot through walls, and Apex and Fortnite bots fire at a human pace. Cloud on loads every card through the Xies Server (the hub shows which server), Cloud off loads games from this device and full sites from the free relays, and keys work in both modes.' },
     { v: 'v65', n: 'The Cloud switch in the Games hub now really uses the Xies servers: with Cloud on, every game card opens through the Xies Server /game endpoint and its day cache (the hub shows the server address), so a game opens instantly the next time, and if the server does not answer Xies falls back to the local copy on its own. FNAF and FNF load through the server proxy. With Cloud off, games run straight from this device and full sites use the free relays. Keys now reach games loaded through the server too, and Minecraft Block World can be played with the keyboard alone: arrows or WASD move the cursor, Space places, E erases and 1-7 pick a block.' },
     { v: 'v64', n: 'Escape now leaves a running game and opens the Games hub instead of closing it again straight away. Keys reach both the local arcade games and Block World, and game keys pause while you type in the address bar, search or AI box.' },
@@ -6499,14 +6505,416 @@
       else if (e.key === 'End') { e.preventDefault(); focusHubCard(cards.length - 1); }
     }
   });
-  moviesClose.addEventListener('click', () => moviesPanel.classList.remove('show'));
-  moviesPanel.addEventListener('click', (e) => { if (e.target === moviesPanel) moviesPanel.classList.remove('show'); });
-  document.querySelectorAll('[data-movie]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      moviesPanel.classList.remove('show');
-      const tab = activeTab();
-      if (tab) navigateTab(tab, btn.getAttribute('data-movie'));
+  // ===== Xies Movies hub: purple cinema with full movies from the Internet Archive =====
+  const MH_GENRES = [
+    ['All', ''], ['Action', 'action'], ['Comedy', 'comedy'], ['Drama', 'drama'], ['Sci-Fi', 'scifi'], ['Horror', 'horror'],
+    ['Animation', 'animation'], ['Romance', 'romance'], ['Mystery', 'mystery'], ['Western', 'western'], ['Classic', 'classic'], ['Documentary', 'documentary']
+  ];
+  const MH_COLL = '(collection:feature_films OR collection:moviesandfilms OR collection:classic_films OR collection:SciFi_Horror OR collection:film_noir OR collection:comedy_films OR collection:animationandcartoons OR collection:silent_films OR collection:western_films OR collection:documentary_films OR collection:short_films)';
+  const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn) AND -subject:(sex OR erotic OR nude OR xxx OR porn)';
+  let moviesHubOn = false;
+  let mhSeq = 0;
+  let mhGenre = '';
+  let mhQuery = '';
+  let mhFeatured = [];
+  let mhFeatureIdx = 0;
+  let mhHeroTimer = null;
+  function moviesHubStyle() {
+    if (document.getElementById('movieshub-style')) return;
+    const st = document.createElement('style');
+    st.id = 'movieshub-style';
+    st.textContent =
+      '.movieshub{position:fixed;inset:0;z-index:2147482995;display:none;flex-direction:column;background:radial-gradient(1100px 700px at 50% -10%,#3f1d84 0%,#221049 45%,#0f0822 100%);color:#f2ecff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}' +
+      '.movieshub.show{display:flex}' +
+      '.mh-top{flex:none;display:flex;align-items:center;gap:12px;padding:13px 18px;background:rgba(13,7,30,.78);border-bottom:1px solid rgba(167,139,250,.18)}' +
+      '.mh-brand{font-style:italic;font-weight:900;font-size:1.25rem;color:#ede9fe;letter-spacing:-.01em;white-space:nowrap;text-shadow:0 0 16px rgba(168,85,247,.45)}' +
+      '.mh-brand span{color:#a855f7;font-weight:800}' +
+      '.mh-search{flex:1;max-width:620px;margin-left:22px;display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;border-radius:11px;background:rgba(8,4,20,.55);border:1px solid rgba(167,139,250,.24);color:#b9a3ea}' +
+      '.mh-search input{flex:1;min-width:0;height:100%;border:0;outline:none;background:transparent;color:#f2ecff;font:500 .82rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.mh-close{appearance:none;width:34px;height:34px;border-radius:10px;border:1px solid rgba(167,139,250,.22);background:rgba(30,16,62,.7);color:#f2ecff;font-size:1.05rem;cursor:pointer}' +
+      '.mh-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 22px 34px}' +
+      '.mh-hero{position:relative;min-height:236px;border-radius:16px;overflow:hidden;border:1px solid rgba(167,139,250,.22);background:#1b1038;box-shadow:0 16px 44px rgba(20,8,48,.5)}' +
+      '.mh-backdrop{position:absolute;inset:-30px;background-position:center;background-size:cover;filter:blur(18px) brightness(.5) saturate(1.25);transform:scale(1.08)}' +
+      '.mh-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(15,8,34,.94) 0%,rgba(31,15,64,.82) 45%,rgba(76,29,149,.32) 100%)}' +
+      '.mh-hero-in{position:relative;z-index:1;padding:22px 24px;display:flex;gap:22px;align-items:flex-end;min-height:236px}' +
+      '.mh-poster{width:122px;height:180px;border-radius:12px;object-fit:cover;background:#2a1655;border:1px solid rgba(196,181,253,.35);box-shadow:0 10px 26px rgba(0,0,0,.45);flex:none}' +
+      '.mh-hero-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}' +
+      '.mh-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}' +
+      '.mh-badge{padding:4px 8px;border-radius:7px;background:rgba(76,29,149,.6);border:1px solid rgba(167,139,250,.3);font:800 .64rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#ddd6fe}' +
+      '.mh-badge.rate{background:rgba(219,39,119,.35);border-color:rgba(244,114,182,.5);color:#fbcfe8}' +
+      '.mh-title{font:900 1.55rem/1.12 Georgia,"Times New Roman",serif;font-style:italic;color:#faf5ff;margin:0;text-shadow:0 3px 18px rgba(10,4,24,.7)}' +
+      '.mh-desc{font:500 .78rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#d8c9ff;max-width:640px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}' +
+      '.mh-watch{appearance:none;align-self:flex-start;border:0;border-radius:10px;padding:11px 22px;background:linear-gradient(135deg,#ec4899,#a855f7);color:#fff;font:800 .8rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;box-shadow:0 8px 22px rgba(168,85,247,.45)}' +
+      '.mh-dots{position:absolute;right:18px;bottom:14px;z-index:2;display:flex;gap:6px}' +
+      '.mh-dot{appearance:none;width:8px;height:8px;border-radius:50%;border:0;padding:0;background:rgba(233,213,255,.4);cursor:pointer}' +
+      '.mh-dot.on{background:#f472b6;width:18px;border-radius:999px}' +
+      '.mh-chips{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px}' +
+      '.mh-chip{appearance:none;flex:none;padding:8px 14px;border-radius:999px;border:1px solid rgba(167,139,250,.26);background:rgba(30,16,62,.65);color:#d8c9ff;font:700 .72rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
+      '.mh-chip.on{background:linear-gradient(135deg,#a855f7,#ec4899);border-color:transparent;color:#fff}' +
+      '.mh-rows{display:flex;flex-direction:column;gap:18px;margin-top:12px}' +
+      '.mh-row-title{font:800 .95rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f5f0ff;margin:0 0 9px}' +
+      '.mh-strip{display:flex;gap:11px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:thin}' +
+      '.mh-card{appearance:none;flex:none;width:128px;padding:0;border:0;background:transparent;cursor:pointer;text-align:left;color:#efe9ff}' +
+      '.mh-thumb{position:relative;width:128px;height:184px;border-radius:11px;overflow:hidden;background:linear-gradient(160deg,#3b1d76,#1d103f);border:1px solid rgba(167,139,250,.22);box-shadow:0 8px 20px rgba(8,4,20,.45);transition:transform .12s ease,border-color .12s ease}' +
+      '.mh-card:hover .mh-thumb,.mh-card:focus-visible .mh-thumb{transform:translateY(-3px);border-color:#c084fc}' +
+      '.mh-thumb img{width:100%;height:100%;object-fit:cover;display:block}' +
+      '.mh-thumb .mh-badge{position:absolute;top:7px;left:7px;z-index:1}' +
+      '.mh-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:0;background:rgba(24,10,52,.42);font-size:1.6rem;color:#fbcfe8;transition:opacity .12s ease}' +
+      '.mh-card:hover .mh-play,.mh-card:focus-visible .mh-play{opacity:1}' +
+      '.mh-card strong{display:block;margin-top:6px;font:700 .7rem/1.25 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#efe9ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.mh-card small{display:block;margin-top:2px;font:600 .6rem/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a78bfa}' +
+      '.mh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px 11px;margin-top:6px}' +
+      '.mh-grid .mh-card{width:auto}' +
+      '.mh-grid .mh-thumb{width:100%;height:auto;aspect-ratio:128/184}' +
+      '.mh-loading{padding:30px 10px;text-align:center;color:#c4b5fd;font:600 .8rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
+      '.mh-note{flex:none;margin:0;padding:9px 18px 12px;font-size:.7rem;color:#b9a3ea;background:rgba(13,7,30,.75);border-top:1px solid rgba(167,139,250,.16);text-align:center}' +
+      '@media (max-width:640px){.mh-top{gap:8px;padding:10px}.mh-brand{font-size:1rem}.mh-search{margin-left:4px}.mh-scroll{padding:12px 12px 26px}.mh-poster{width:86px;height:128px}.mh-title{font-size:1.15rem}.mh-hero-in{padding:16px;gap:14px;min-height:170px}.mh-hero{min-height:170px}.mh-thumb{width:108px;height:156px}.mh-card{width:108px}.mh-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.mh-grid .mh-thumb{height:auto}.mh-grid .mh-card{width:auto}}';
+    document.head.appendChild(st);
+  }
+  function mhGenreLabel(code) {
+    for (const g of MH_GENRES) if (g[1] === code) return g[0];
+    return '';
+  }
+  function mhBuildQuery(q, genre) {
+    if (q) return 'mediatype:movies AND (title:(' + q + ') OR description:(' + q + '))' + MH_SAFE;
+    let g = '';
+    if (genre === 'action') g = ' AND (subject:(action OR adventure OR war) OR collection:SciFi_Horror)';
+    else if (genre === 'comedy') g = ' AND (subject:comedy OR collection:comedy_films)';
+    else if (genre === 'drama') g = ' AND (subject:drama OR collection:feature_films)';
+    else if (genre === 'scifi') g = ' AND (subject:"science fiction" OR collection:SciFi_Horror)';
+    else if (genre === 'horror') g = ' AND (subject:(horror OR monster) OR collection:SciFi_Horror)';
+    else if (genre === 'animation') g = ' AND (subject:(animation OR cartoon OR animated) OR collection:animationandcartoons)';
+    else if (genre === 'romance') g = ' AND (subject:(romance OR romantic OR love))';
+    else if (genre === 'mystery') g = ' AND (subject:(mystery OR crime OR detective OR noir) OR collection:film_noir)';
+    else if (genre === 'western') g = ' AND (subject:(western OR cowboy) OR collection:western_films)';
+    else if (genre === 'classic') g = ' AND (collection:classic_films OR collection:silent_films OR year:[1900 TO 1965])';
+    else if (genre === 'documentary') g = ' AND (collection:documentary_films OR subject:documentary)';
+    return 'mediatype:movies AND ' + MH_COLL + g + MH_SAFE;
+  }
+  function mhArchiveUrl(q, rows, sort) {
+    return 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q) +
+      '&fl[]=identifier&fl[]=title&fl[]=year&fl[]=description&fl[]=downloads&fl[]=avg_rating&sort[]=' +
+      encodeURIComponent(sort || 'downloads desc') + '&rows=' + (rows || 20) + '&page=1&output=json';
+  }
+  function mhFetch(url) {
+    return fetch(url, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error('bad');
+      return r.json();
+    }).catch(() => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(url)).then((r) => r.json()));
+  }
+  function mhDocs(data) {
+    const arr = data && data.response && data.response.docs ? data.response.docs : [];
+    const seen = {};
+    const out = [];
+    arr.forEach((d) => {
+      if (!d || !d.identifier || seen[d.identifier]) return;
+      seen[d.identifier] = 1;
+      let title = Array.isArray(d.title) ? d.title[0] : (d.title || '');
+      title = String(title).replace(/\s+/g, ' ').trim();
+      if (!title) return;
+      let year = Array.isArray(d.year) ? d.year[0] : d.year;
+      year = year ? String(year).slice(0, 4) : '';
+      let desc = Array.isArray(d.description) ? d.description[0] : (d.description || '');
+      desc = String(desc).replace(/<[^>]*>/g, ' ').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+      const raw = Number(d.avg_rating);
+      const rating = raw > 0 ? (raw * 2).toFixed(1) : '';
+      out.push({
+        id: String(d.identifier),
+        title: title,
+        year: year,
+        desc: desc.slice(0, 230),
+        rating: rating,
+        downloads: Number(d.downloads) || 0,
+        img: 'https://archive.org/services/img/' + encodeURIComponent(String(d.identifier))
+      });
     });
+    return out;
+  }
+  function mhPlayMovie(m) {
+    if (!m) return;
+    openMovies(false);
+    const tab = activeTab();
+    if (!tab) return;
+    startEl.classList.remove('active');
+    const url = 'https://archive.org/details/' + encodeURIComponent(m.id);
+    tab.loadSeq++;
+    tab.gameFrame = false;
+    tab.loading = false;
+    tab.title = String(m.title || 'Movie').slice(0, 40);
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    tab.history = [url];
+    tab.index = 0;
+    loadEmbed(tab, embedUrl('https://archive.org/embed/' + encodeURIComponent(m.id)));
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+    if (mhNote) mhNote.textContent = 'Playing ' + m.title + ' \u00b7 streamed inside Xies from the Internet Archive';
+  }
+  function mhPosterCard(m) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mh-card';
+    b.setAttribute('aria-label', 'Watch ' + m.title);
+    const thumb = document.createElement('div');
+    thumb.className = 'mh-thumb';
+    const img = document.createElement('img');
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = m.img;
+    img.addEventListener('error', () => { img.style.display = 'none'; });
+    thumb.appendChild(img);
+    if (m.rating) {
+      const rb = document.createElement('span');
+      rb.className = 'mh-badge rate';
+      rb.textContent = '\u2605 ' + m.rating;
+      thumb.appendChild(rb);
+    }
+    const play = document.createElement('span');
+    play.className = 'mh-play';
+    play.textContent = '\u25b6';
+    thumb.appendChild(play);
+    const strong = document.createElement('strong');
+    strong.textContent = m.title;
+    const small = document.createElement('small');
+    small.textContent = (m.year ? m.year + ' \u00b7 ' : '') + 'Full movie';
+    b.appendChild(thumb);
+    b.appendChild(strong);
+    b.appendChild(small);
+    b.addEventListener('click', () => mhPlayMovie(m));
+    return b;
+  }
+  function mhRenderHero() {
+    if (!mhHero) return;
+    mhHero.textContent = '';
+    if (!mhFeatured.length) {
+      mhHero.innerHTML = '<div class="mh-loading">Loading movies\u2026</div>';
+      return;
+    }
+    const m = mhFeatured[mhFeatureIdx % mhFeatured.length];
+    const back = document.createElement('div');
+    back.className = 'mh-backdrop';
+    back.style.backgroundImage = 'url("' + m.img + '")';
+    const shade = document.createElement('div');
+    shade.className = 'mh-shade';
+    const inr = document.createElement('div');
+    inr.className = 'mh-hero-in';
+    const poster = document.createElement('img');
+    poster.className = 'mh-poster';
+    poster.alt = '';
+    poster.src = m.img;
+    poster.addEventListener('error', () => { poster.style.visibility = 'hidden'; });
+    const txtw = document.createElement('div');
+    txtw.className = 'mh-hero-txt';
+    const meta = document.createElement('div');
+    meta.className = 'mh-meta';
+    const b1 = document.createElement('span');
+    b1.className = 'mh-badge';
+    b1.textContent = m.year || 'Feature film';
+    meta.appendChild(b1);
+    const b2 = document.createElement('span');
+    b2.className = 'mh-badge';
+    b2.textContent = 'Full movie';
+    meta.appendChild(b2);
+    const b3 = document.createElement('span');
+    b3.className = 'mh-badge';
+    b3.textContent = 'Free';
+    meta.appendChild(b3);
+    if (m.rating) {
+      const b4 = document.createElement('span');
+      b4.className = 'mh-badge rate';
+      b4.textContent = '\u2605 ' + m.rating;
+      meta.appendChild(b4);
+    }
+    const h = document.createElement('h2');
+    h.className = 'mh-title';
+    h.textContent = m.title;
+    const desc = document.createElement('p');
+    desc.className = 'mh-desc';
+    desc.textContent = m.desc || 'Watch the full movie free inside Xies.';
+    const watch = document.createElement('button');
+    watch.type = 'button';
+    watch.className = 'mh-watch';
+    watch.textContent = '\u25b6 Watch';
+    watch.addEventListener('click', () => mhPlayMovie(m));
+    txtw.appendChild(meta);
+    txtw.appendChild(h);
+    txtw.appendChild(desc);
+    txtw.appendChild(watch);
+    inr.appendChild(poster);
+    inr.appendChild(txtw);
+    mhHero.appendChild(back);
+    mhHero.appendChild(shade);
+    mhHero.appendChild(inr);
+    if (mhFeatured.length > 1) {
+      const dots = document.createElement('div');
+      dots.className = 'mh-dots';
+      mhFeatured.forEach((f, i) => {
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'mh-dot' + (i === mhFeatureIdx ? ' on' : '');
+        d.setAttribute('aria-label', 'Featured movie ' + (i + 1));
+        d.addEventListener('click', () => { mhFeatureIdx = i; mhRenderHero(); });
+        dots.appendChild(d);
+      });
+      mhHero.appendChild(dots);
+    }
+  }
+  function mhRenderRows(rows) {
+    if (!mhRows) return;
+    mhRows.textContent = '';
+    rows.forEach((r) => {
+      if (!r.items.length) return;
+      const sec = document.createElement('section');
+      const title = document.createElement('h3');
+      title.className = 'mh-row-title';
+      title.textContent = r.title;
+      const strip = document.createElement('div');
+      strip.className = r.grid ? 'mh-grid' : 'mh-strip';
+      r.items.forEach((m) => strip.appendChild(mhPosterCard(m)));
+      sec.appendChild(title);
+      sec.appendChild(strip);
+      mhRows.appendChild(sec);
+    });
+  }
+  function mhRenderChips() {
+    if (!mhChips) return;
+    mhChips.textContent = '';
+    MH_GENRES.forEach((g) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mh-chip' + (mhGenre === g[1] && !mhQuery ? ' on' : '');
+      b.textContent = g[0];
+      b.addEventListener('click', () => {
+        mhQuery = '';
+        mhGenre = g[1];
+        if (mhSearch) mhSearch.value = '';
+        mhLoadHome();
+      });
+      mhChips.appendChild(b);
+    });
+  }
+  function mhLoadingNote(text) {
+    if (mhRows) {
+      mhRows.textContent = '';
+      const d = document.createElement('div');
+      d.className = 'mh-loading';
+      d.textContent = text;
+      mhRows.appendChild(d);
+    }
+  }
+  function mhLoadHome() {
+    moviesHubStyle();
+    const seq = ++mhSeq;
+    mhRenderChips();
+    if (mhNote) mhNote.textContent = 'Loading movies from the Internet Archive\u2026';
+    if (mhRows) mhRows.textContent = '';
+    if (mhHero) mhHero.textContent = '';
+    const heroBox = document.createElement('div');
+    heroBox.className = 'mh-loading';
+    heroBox.textContent = 'Loading movies\u2026';
+    if (mhHero) mhHero.appendChild(heroBox);
+    const trendUrl = mhArchiveUrl(mhBuildQuery('', mhGenre), 30, 'downloads desc');
+    const rowDefs = mhGenre ? [] : [
+      ['Action & Adventure', 'action'],
+      ['Comedy', 'comedy'],
+      ['Sci-Fi & Horror', 'scifi'],
+      ['Animation', 'animation']
+    ];
+    const rowJobs = rowDefs.map((r) => mhFetch(mhArchiveUrl(mhBuildQuery('', r[1]), 16, 'downloads desc'))
+      .then(mhDocs).then((items) => ({ title: r[0], items: items })).catch(() => ({ title: r[0], items: [] })));
+    Promise.all([mhFetch(trendUrl).then(mhDocs).catch(() => []), Promise.all(rowJobs)]).then((res) => {
+      if (seq !== mhSeq || !moviesHubOn) return;
+      const trend = res[0] || [];
+      const rowResults = res[1] || [];
+      if (!trend.length) {
+        mhFeatured = [];
+        mhRenderHero();
+        mhLoadingNote('No movies came back. Check the connection or try another genre.');
+        if (mhNote) mhNote.textContent = 'Internet Archive did not answer. Try again in a moment.';
+        return;
+      }
+      mhFeatured = trend.slice(0, 5);
+      mhFeatureIdx = 0;
+      mhRenderHero();
+      const rows = [{ title: (mhGenre ? mhGenreLabel(mhGenre) : 'Trending') + ' Movies', items: trend }].concat(rowResults.filter((r) => r.items.length));
+      mhRenderRows(rows);
+      if (mhNote) mhNote.textContent = 'Free full movies stream inside Xies from the Internet Archive \u00b7 pick a poster to watch \u00b7 keyboard and mouse ready';
+      mhAutoHero();
+    });
+  }
+  function mhAutoHero() {
+    if (mhHeroTimer) { clearInterval(mhHeroTimer); mhHeroTimer = null; }
+    if (!moviesHubOn || mhFeatured.length < 2) return;
+    mhHeroTimer = setInterval(() => {
+      if (!moviesHubOn) { clearInterval(mhHeroTimer); mhHeroTimer = null; return; }
+      mhFeatureIdx = (mhFeatureIdx + 1) % mhFeatured.length;
+      mhRenderHero();
+    }, 7000);
+  }
+  function mhLoadSearch(q) {
+    moviesHubStyle();
+    const seq = ++mhSeq;
+    mhRenderChips();
+    if (mhNote) mhNote.textContent = 'Searching movies for \u201c' + q + '\u201d\u2026';
+    if (mhRows) mhRows.textContent = '';
+    if (mhHero) mhHero.textContent = '';
+    const box = document.createElement('div');
+    box.className = 'mh-loading';
+    box.textContent = 'Searching movies\u2026';
+    if (mhHero) mhHero.appendChild(box);
+    if (mhHeroTimer) { clearInterval(mhHeroTimer); mhHeroTimer = null; }
+    mhFetch(mhArchiveUrl(mhBuildQuery(q, ''), 40, 'downloads desc')).then(mhDocs).catch(() => []).then((items) => {
+      if (seq !== mhSeq || !moviesHubOn) return;
+      if (!items.length) {
+        mhFeatured = [];
+        mhRenderHero();
+        mhLoadingNote('No movies matched \u201c' + q + '\u201d. Try fewer words or another spelling.');
+        if (mhNote) mhNote.textContent = 'Search tries almost every movie in the Internet Archive';
+        return;
+      }
+      mhFeatured = items.slice(0, 4);
+      mhFeatureIdx = 0;
+      mhRenderHero();
+      mhRenderRows([{ title: items.length + ' result' + (items.length === 1 ? '' : 's') + ' for \u201c' + q + '\u201d', items: items, grid: true }]);
+      if (mhNote) mhNote.textContent = 'Press a poster to watch the full movie inside Xies \u00b7 ' + items.length + ' found';
+      mhAutoHero();
+    });
+  }
+  function closeMoviesHub() {
+    moviesHubOn = false;
+    if (mhHeroTimer) { clearInterval(mhHeroTimer); mhHeroTimer = null; }
+    if (moviesPanel) {
+      moviesPanel.classList.remove('show');
+      moviesPanel.setAttribute('aria-hidden', 'true');
+      moviesPanel.hidden = true;
+    }
+  }
+  function openMovies(open) {
+    if (!moviesPanel) return;
+    if (!open) { closeMoviesHub(); return; }
+    moviesHubStyle();
+    moviesPanel.hidden = false;
+    moviesPanel.classList.add('show');
+    moviesPanel.setAttribute('aria-hidden', 'false');
+    moviesHubOn = true;
+    if (!mhRows || !mhRows.children.length) mhLoadHome();
+    else mhAutoHero();
+  }
+  if (moviesClose) moviesClose.addEventListener('click', () => openMovies(false));
+  if (moviesPanel) moviesPanel.addEventListener('click', (e) => { if (e.target === moviesPanel) openMovies(false); });
+  if (mhForm) mhForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = mhSearch ? mhSearch.value.trim() : '';
+    if (!q) { mhQuery = ''; mhLoadHome(); return; }
+    mhQuery = q;
+    mhLoadSearch(q);
+  });
+  if (mhSearch) mhSearch.addEventListener('input', () => {
+    if (!mhSearch.value.trim() && mhQuery) { mhQuery = ''; mhLoadHome(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && moviesHubOn) { e.preventDefault(); openMovies(false); }
   });
 
   buildBgSwatches();

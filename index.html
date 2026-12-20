@@ -1602,19 +1602,22 @@
     <p class="gh-note" id="ghNote">Every game runs inside Xies · free, school-safe, no accounts or downloads</p>
   </section>
 
-  <div class="settings" id="moviesPanel" aria-hidden="true">
-    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Movies">
-      <header class="settings-head">
-        <div><h2>Movies</h2><span class="settings-sub">Public-domain films inside Xies</span></div>
-        <button class="ai-icon" id="moviesClose" type="button" aria-label="Close movies">×</button>
-      </header>
-      <div class="settings-body">
-        <button class="ai-chip" type="button" data-movie="https://archive.org/details/his_girl_friday">His Girl Friday (1940)</button>
-        <button class="ai-chip" type="button" data-movie="https://archive.org/details/moviesandfilms">Browse Archive movies</button>
-        <p class="setting-desc" style="margin-top:10px">Archive films now play inside Xies. Other movie sites may still need the direct ↗ button.</p>
-      </div>
+  <section class="movieshub" id="moviesPanel" aria-hidden="true" hidden>
+    <header class="mh-top">
+      <div class="mh-brand">xies<span>/movies</span></div>
+      <form class="mh-search" id="mhForm">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+        <input id="mhSearch" type="search" placeholder="Search movies and shows..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search movies">
+      </form>
+      <button class="mh-close" id="moviesClose" type="button" aria-label="Close movies">×</button>
+    </header>
+    <div class="mh-scroll" id="mhScroll">
+      <div class="mh-hero" id="mhHero"></div>
+      <div class="mh-chips" id="mhChips"></div>
+      <div class="mh-rows" id="mhRows"></div>
     </div>
-  </div>
+    <p class="mh-note" id="mhNote">Free full movies stream inside Xies from the Internet Archive · purple cinema · keyboard and mouse ready</p>
+  </section>
 
   <div class="settings" id="accessPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="Xies Access">
@@ -2064,6 +2067,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=66"></script>
+<script src="/ai/app.js?v=67"></script>
 </body>
 </html>
