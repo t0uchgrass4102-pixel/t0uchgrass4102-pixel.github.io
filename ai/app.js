@@ -1642,7 +1642,8 @@
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
     cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
-    return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, cbModeOn() ? 8000 : 10000)
+    cands.push('https://corsproxy.io/?url=' + encodeURIComponent(target));
+    return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, 14000)
       .then((t) => { ttHtmlCache = { target: target, t: Date.now(), html: t }; return t; });
   }
   function tiktokHubDoc(rawUrl) {
@@ -1856,10 +1857,28 @@ viewEl.appendChild(body);}
         if (!primary) ttFeedLoaded[targets[i].handle] = 1;
       } catch (e) {}
     }
-    if (!list.length) return null;
+    if (!list.length) {
+      const saved = tiktokSavedList();
+      if (saved && saved.length) {
+        ttFeedCache = { t: Date.now(), data: saved.slice() };
+        return wantMore ? [] : saved.slice();
+      }
+      return null;
+    }
     ttFeedCache = { t: Date.now(), data: list };
     if (wantMore) return added > 0 ? list.slice(-added) : [];
+    tiktokSaveList(list);
     return list;
+  }
+  function tiktokSavedList() {
+    try {
+      const o = JSON.parse(storageGet('xies_tt_feed_saved') || 'null');
+      if (o && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
+    } catch (e) {}
+    return [];
+  }
+  function tiktokSaveList(list) {
+    try { storageSet('xies_tt_feed_saved', JSON.stringify({ t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
   }
   let ttMoreBusy = false;
   async function tiktokFeedMore(tab) {
@@ -1926,7 +1945,18 @@ viewEl.appendChild(body);}
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       let w = null;
       try { w = tab.frame.contentWindow; } catch (e) {}
-      if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
+      if (!w || typeof w.xiesFeed !== 'function') return;
+      // Try once more by itself in a few seconds so TikTok never stays stuck on "busy".
+      setTimeout(() => {
+        if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+        tiktokFeedList('').then((list) => {
+          if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+          if (list && list.length && w && typeof w.xiesFeed === 'function') w.xiesFeed(list.slice(0, 36));
+          else if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
+        }).catch(() => {
+          if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
+        });
+      }, 3500);
     });
   }
 
@@ -2077,26 +2107,86 @@ viewEl.appendChild(body);}
     if (!tab.frame.hasAttribute('sandbox')) resetFrame(tab);
   }
 
+  function ytLoadingDoc(msg) {
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube</title><style>' +
+      'html,body{height:100%;margin:0;background:#0b0b0b;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;text-align:center}' +
+      '.box{padding:20px}.r{display:inline-block;width:9px;height:9px;margin-right:3px;border-radius:50%;background:#ff0033;animation:b 1s infinite alternate}' +
+      '@keyframes b{from{opacity:.35}to{opacity:1}}p{margin:10px 0 0;font-size:.86rem;color:#cbd5e1}' +
+      '</style></head><body><div class="box"><span class="r"></span><span class="r" style="animation-delay:.2s"></span><span class="r" style="animation-delay:.4s"></span><p>' + escapeHtml(msg || 'Loading YouTube\u2026') + '</p></div></body></html>';
+  }
+  function ytReferrerFix(html) {
+    // Tell the YouTube player which Xies page is showing it, so it does not stop on Error 153.
+    const fix = '<script>try{Object.defineProperty(document,"referrer",{get:function(){return ' +
+      JSON.stringify(ytReferrer().replace(/\/$/, '') + (location.href.indexOf('/ai/') >= 0 ? '/' : '')) + ';}});}catch(e){}<\/script>';
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (m) => m + fix);
+    return fix + html;
+  }
+  async function ytFetchProxied(target, skip) {
+    const bases = [];
+    const add = (s) => { if (s && bases.indexOf(s) < 0) bases.push(s); };
+    try {
+      add(serverUsable());
+      healthyServers().forEach(add);
+      DEFAULT_SERVERS.forEach(add);
+    } catch (e) {}
+    const list = bases.slice(skip || 0, (skip || 0) + 3);
+    for (const b of list) {
+      try {
+        const r = await xiesRawFetch(b + '/p/' + target, { cache: 'no-store' });
+        if (!r.ok) continue;
+        const html = await r.text();
+        if (html.length > 5000) return html;
+      } catch (e) {}
+    }
+    return '';
+  }
+  let ytTrySeq = 0;
   function loadYouTube(tab, yt) {
     const frame = tab.frame;
-    frame.removeAttribute('srcdoc');
     frame.removeAttribute('sandbox');
     frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
     frame.setAttribute('allowfullscreen', '');
     frame.allowFullscreen = true;
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frame.src = ytPlayerPage(yt);
     const seq = tab.loadSeq;
+    const myTry = ++ytTrySeq;
     ytPlayerAlive();
-    let tries = 0;
+    const target = youtubeEmbedUrl(yt);
+    let attempt = 0;
+    const loadProxied = () => {
+      if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+      attempt += 1;
+      frame.removeAttribute('src');
+      frame.srcdoc = ytLoadingDoc(attempt > 1 ? 'Trying another Xies Server\u2026' : 'Loading YouTube through your Xies Servers\u2026');
+      ytFetchProxied(target, (attempt - 1) * 2).then((html) => {
+        if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        if (html) { frame.srcdoc = ytReferrerFix(html); return; }
+        if (attempt < 2) { loadProxied(); return; }
+        // Still inside Xies: try the normal YouTube player page as the last try.
+        frame.removeAttribute('srcdoc');
+        frame.src = ytPlayerPage(yt);
+      }).catch(() => {
+        if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        if (attempt < 2) { loadProxied(); return; }
+        frame.removeAttribute('srcdoc');
+        frame.src = ytPlayerPage(yt);
+      });
+    };
+    loadProxied();
     const watch = () => {
       ytWatchTimer = setTimeout(() => {
-        if (!tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
-        tries += 1;
-        if (tries > 3) return;
-        frame.src = ytPlayerPage(yt) + ((ytPlayerPage(yt).indexOf('?') >= 0) ? '&' : '?') + 'retry=' + tries;
-        watch();
-      }, tries === 0 ? 6000 : 5500);
+        if (myTry !== ytTrySeq || !tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
+        let bad = false;
+        try {
+          const d = frame.contentDocument;
+          const txt = d && d.body ? (d.body.innerText || '') : '';
+          if (/Error 153|Video player configuration error/i.test(txt)) bad = true;
+        } catch (e) {}
+        if (!bad) return;
+        if (attempt < 2) { loadProxied(); watch(); return; }
+        frame.removeAttribute('srcdoc');
+        frame.src = ytPlayerPage(yt);
+      }, 7000);
     };
     watch();
   }
@@ -8480,6 +8570,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v122', n: 'Xies 122 is the big TikTok and YouTube rescue. YouTube now plays through your Xies Servers first: each video is fetched through a Xies Server with the page referrer fixed so YouTube no longer stops on Error 153, it quietly tries another Xies Server if one fails, and only if every server fails does it fall back to the normal YouTube player inside Xies \u2014 you never get an error page and nothing opens outside Xies. TikTok now remembers your last loaded For You videos on this device, so even when TikTok is slow it shows your saved videos instead of "TikTok is busy", it asks more relays in parallel for longer, and it tries again by itself a few seconds later before giving up.' },
     { v: 'v121', n: 'Xies 121 puts Minecraft and Fortnite fully under maintenance and unaccessible: every way of opening them \u2014 the Minecraft and Fortnite home tiles, the Games hub cards, the address bar, search or a link \u2014 now stops on a clean Minecraft or Fortnite is under maintenance screen instead of opening the site, and their Games hub cards say Under maintenance \u00b7 not available right now. Minecraft Classic and Minecraft: Java Edition cards keep their maintenance screen too.' },
     { v: 'v120', n: 'Xies 120 makes Fortnite work: Fortnite.com loops its own Epic login redirects when a server fetches it, so Fortnite now opens straight in the browser on your Chromebook instead of stopping on an error code 1042 page. Minecraft Classic and Minecraft: Java Edition are now under maintenance while they get fixed: tapping their cards shows a clean Minecraft is under maintenance page instead of a broken game.' },
     { v: 'v119', n: 'Xies 119 adds the Make image chip to FreeMilk AI too: open FreeMilk AI (the Xies website helper), type what the picture should show and tap Make image. The picture is made through the Xies Servers, checked to be a real image and shown right in the chat, just like in Xies AI. One small limit stays: the free picture service makes one free image every 45 seconds and says so when it is busy.' },
