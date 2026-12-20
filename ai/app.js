@@ -4849,17 +4849,11 @@
         }
         if (!reason && res) reason = 'HTTP ' + res.status;
 
-        const busy = res && (res.status === 429 || res.status === 503);
+        const busy = res && (res.status === 429 || res.status === 503 || res.status === 402);
         if (busy) {
-          let wait = AI_COOLDOWN;
-          const retry = res.headers && res.headers.get ? res.headers.get('Retry-After') : null;
-          if (retry && /^\d+$/.test(retry.trim())) {
-            wait = Math.min(15, Math.max(5, parseInt(retry.trim(), 10)));
-          }
           restorePrompt();
-          aiMessages.push({ role: 'error', content: 'The AI is busy right now. Wait ' + wait + ' seconds, then ask again.' });
+          aiMessages.push({ role: 'error', content: 'The free AI is taking a short pause. Your prompt is still in the box \u2014 tap Ask again to retry.' });
           aiRender();
-          startAiCooldown(wait);
         } else {
           restorePrompt();
           aiMessages.push({ role: 'error', content: 'AI error: ' + (reason || 'try again') });
