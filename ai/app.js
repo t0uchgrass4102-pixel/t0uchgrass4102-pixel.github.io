@@ -2031,6 +2031,19 @@ viewEl.appendChild(body);}
     params.set('listType', 'playlist');
     return 'https://www.youtube.com/embed/videoseries?' + params.toString();
   }
+  function ytWrapUrl(yt) {
+    const q = new URLSearchParams();
+    if (yt && yt.id) q.set('v', yt.id);
+    if (yt && yt.list) q.set('list', yt.list);
+    if (yt && yt.start) q.set('start', yt.start);
+    return 'https://t0uchgrass4102-pixel.github.io/ai/yt.html?' + q.toString();
+  }
+  function ytPlayerPage(yt) {
+    try {
+      if (String(window.location.hostname || '').indexOf('workers.dev') >= 0) return ytWrapUrl(yt);
+    } catch (e) {}
+    return youtubeEmbedUrl(yt);
+  }
   // YouTube sends messages to the page once its player is working (enablejsapi=1). If nothing
   // comes back it means the player hit an Error 153 page, so Xies reloads the player by itself.
   let ytWatchTimer = null;
@@ -2040,6 +2053,7 @@ viewEl.appendChild(body);}
   try {
     window.addEventListener('message', (e) => {
       try {
+        if (e && e.data && e.data.source === 'xies-yt') { ytPlayerAlive(); return; }
         if (!e || !e.origin || e.origin.indexOf('youtube') < 0) return;
         ytPlayerAlive();
       } catch (err) {}
@@ -2071,7 +2085,7 @@ viewEl.appendChild(body);}
     frame.setAttribute('allowfullscreen', '');
     frame.allowFullscreen = true;
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frame.src = youtubeEmbedUrl(yt);
+    frame.src = ytPlayerPage(yt);
     const seq = tab.loadSeq;
     ytPlayerAlive();
     let tries = 0;
@@ -2080,7 +2094,7 @@ viewEl.appendChild(body);}
         if (!tabs.includes(tab) || tab.loadSeq !== seq || tab.frame !== frame) return;
         tries += 1;
         if (tries > 3) return;
-        frame.src = youtubeEmbedUrl(yt) + '&retry=' + tries;
+        frame.src = ytPlayerPage(yt) + ((ytPlayerPage(yt).indexOf('?') >= 0) ? '&' : '?') + 'retry=' + tries;
         watch();
       }, tries === 0 ? 6000 : 5500);
     };
@@ -2533,6 +2547,39 @@ viewEl.appendChild(body);}
     } catch (e) {}
     return 'v0';
   }
+  let xiesNextUpdateAt = 0;
+  let xiesUpdateDay = '';
+  function xiesNextUpdateLabel() {
+    const now = Date.now();
+    if (!xiesNextUpdateAt) return 'update daily';
+    const left = xiesNextUpdateAt - now;
+    if (left <= 0) {
+      xiesNextUpdateAt = xiesMidnightAfter(now);
+      return xiesNextUpdateLabel();
+    }
+    const h = Math.floor(left / 3600000);
+    const m = Math.floor((left % 3600000) / 60000);
+    return 'next update in ' + (h > 0 ? h + 'h ' : '') + m + 'm';
+  }
+  function xiesMidnightAfter(ms) {
+    const d = new Date(ms);
+    d.setHours(24, 0, 0, 0);
+    return d.getTime();
+  }
+  function xiesPaintNextUpdate() {
+    try {
+      const pill = document.getElementById('srvPill');
+      if (!pill) return;
+      let el = pill.querySelector('#srvPillNext');
+      if (!el) {
+        el = document.createElement('span');
+        el.id = 'srvPillNext';
+        el.style.cssText = 'margin-left:6px;color:#a5b4fc;font-weight:700;font-size:.62rem;white-space:nowrap';
+        pill.appendChild(el);
+      }
+      el.textContent = xiesNextUpdateLabel();
+    } catch (e) {}
+  }
   function paintServerPill() {
     try {
       const pill = document.getElementById('srvPill');
@@ -2561,6 +2608,7 @@ viewEl.appendChild(body);}
         pill.appendChild(vtag);
       }
       vtag.textContent = 'Xies ' + ver;
+      xiesPaintNextUpdate();
       pill.title = (up.length
         ? 'Fastest server ' + fastest + ' ms \u00b7 ' + up.length + ' of ' + rows.length + ' servers up. '
         : known.length + ' servers checked, none are answering. ') + 'You are on Xies ' + ver + '. Tap for every server.';
@@ -8372,6 +8420,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v117', n: 'Xies 117 fixes YouTube Error 153 on the backup link: on the backup link the video now plays inside a small Xies player page on the main Xies address, so YouTube gets a known Xies referrer and the video plays instead of showing Error 153. Next to the version in the top bar there is now a countdown to the next daily update, like next update in 5h 12m, so you know when the next update lands.' },
     { v: 'v116', n: 'Xies 116 shows the version you are on right in the top bar: next to the ms and the servers pill there is now a small badge that reads like Xies v116, on both the main link and the backup link. Tap the pill to see the full version in its title too.' },
     { v: 'v115', n: 'Xies 115 stops the AI from popping up a game that nobody asked for: when the free AI is busy, Xies no longer answers with a pretend game or an unrelated tip, it just says the AI is busy and keeps your prompt so you can tap Ask again. YouTube Error 153 now fixes itself: the player tells Xies when it is working, and if it does not answer in a few seconds Xies reloads the YouTube player by itself, up to three tries, until the video plays.' },
     { v: 'v114', n: 'Xies 114 puts the Xies logo font on the backup link too and adds a downloadable backup. The handwritten Xies font now loads from the main Xies address, so the start page logo looks right on the backup link as well. Settings has a new Download Xies backup button that packs the whole Xies app and its font into one file, xies-backup.html, so it opens straight from your Downloads even without internet.' },
@@ -12631,6 +12680,8 @@ viewEl.appendChild(body);}
   });
   paintDailyNote();
   setInterval(paintDailyNote, 30000);
+  xiesNextUpdateAt = xiesMidnightAfter(Date.now());
+  setInterval(() => { xiesNextUpdateAt = xiesMidnightAfter(Date.now()); xiesPaintNextUpdate(); }, 30000);
   paintServerPill();
   if (serverList().length) checkServers(true);
   setTimeout(() => checkRelays(true), 900);
