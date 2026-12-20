@@ -3064,7 +3064,7 @@ viewEl.appendChild(body);}
       '.start{background:radial-gradient(760px 480px at 50% -12%, #2b1443 0%, #130a21 48%, #07060d 100%);padding:44px 16px 40px}' +
       'body.has-bg .start{background:linear-gradient(180deg,rgba(27,13,48,.93),rgba(8,5,16,.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}' +
       '.start-inner{max-width:820px}' +
-      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("/ai/fonts/greatvibes.ttf") format("truetype")}' +
+      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("https://t0uchgrass4102-pixel.github.io/ai/fonts/greatvibes.ttf") format("truetype")}' +
       '.start-logo{margin-top:7vh;font-family:"Xies Script","Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:normal;font-weight:700;font-size:clamp(3.8rem,12.5vw,7.2rem);line-height:1.12;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.14em}' +
       '.start-sub,.guest-chip{display:none!important}' +
       '.xies-start-search{display:flex;align-items:center;gap:12px;width:100%;max-width:620px;height:62px;margin:14px auto 36px;padding:0 22px;border-radius:22px;background:linear-gradient(180deg,rgba(56,34,92,.9),rgba(24,15,44,.92));border:1px solid rgba(192,132,252,.4);box-shadow:0 16px 44px rgba(76,29,149,.4),inset 0 1px 0 rgba(255,255,255,.09)}' +
@@ -8339,6 +8339,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v114', n: 'Xies 114 puts the Xies logo font on the backup link too and adds a downloadable backup. The handwritten Xies font now loads from the main Xies address, so the start page logo looks right on the backup link as well. Settings has a new Download Xies backup button that packs the whole Xies app and its font into one file, xies-backup.html, so it opens straight from your Downloads even without internet.' },
     { v: 'v113', n: 'Xies 113 adds Chess.com to the Games hub: play chess against the computer inside Xies through the Xies Servers, right next to Lichess. The Xies Server code is more powerful too: text replies from /fetch (TikTok and YouTube data, AI answers, scripts and JSON) are now kept in Cloudflare\u2019s edge cache for two minutes and served instantly the next time, next to the one-day game page cache. It takes effect on the live Xies Servers the next time the server is deployed.' },
     { v: 'v112', n: 'Xies 112 makes Cheats work for real and adds a portable Xies AI while you share your screen. In Cheats, Botting now opens the real Kahoot, Gimkit or Blooket game in Xies through the Xies Servers and answers the question you paste using the real Xies AI at your thinking level, keeping the last answers on the device; the Locked Soon section is now a live Answer helper that opens the Quiz helper. When you share your screen with Xies AI, a small square Xies AI panel stays at the bottom of your screen: type a question about what you see (for example an IXL question) and tap Ask \u2014 it reads your screen and answers right in the square.' },
     { v: 'v111', n: 'Xies 111 fixes YouTube Error 153 on the backup link: the YouTube player now always gets the main Xies address as its referrer instead of the backup Server address, so videos play on both the main link and the backup link.' },
@@ -12850,6 +12851,54 @@ viewEl.appendChild(body);}
   xiesImportFromHash();
   const xiesMoveBtn = document.getElementById('xiesMoveBtn');
   if (xiesMoveBtn) xiesMoveBtn.addEventListener('click', xiesMoveClick);
+  function xiesB64FromBuffer(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    return btoa(bin);
+  }
+  async function xiesDownloadBackup() {
+    const note = document.getElementById('xiesDownloadNote');
+    const btn = document.getElementById('xiesDownloadBtn');
+    const base = 'https://t0uchgrass4102-pixel.github.io/ai/';
+    if (btn) { btn.disabled = true; btn.textContent = 'Packing Xies\u2026'; }
+    if (note) note.textContent = 'Packing the Xies app and its font into one file\u2026';
+    try {
+      const tag = Array.from(document.querySelectorAll('script')).map((s) => s.getAttribute('src') || '').filter((s) => s.indexOf('app.js') >= 0)[0] || '/ai/app.js';
+      const jsUrl = /^https?:/i.test(tag) ? tag : base + tag.replace(/^\//, '');
+      const [hRes, jRes, fRes] = await Promise.all([
+        xiesRawFetch(base + 'index.html', { cache: 'no-store' }),
+        xiesRawFetch(jsUrl, { cache: 'no-store' }),
+        xiesRawFetch(base + 'fonts/greatvibes.ttf', { cache: 'force-cache' })
+      ]);
+      let html = await hRes.text();
+      const js = await jRes.text();
+      let fontData = '';
+      if (fRes && fRes.ok) fontData = 'data:font/ttf;base64,' + xiesB64FromBuffer(await fRes.arrayBuffer());
+      const safeJs = js.replace(/<\/script/gi, '<\\/script').replace(/\/ai\/fonts\/greatvibes\.ttf/g, fontData || (base + 'fonts/greatvibes.ttf'));
+      html = html
+        .replace(/\s*<link[^>]*greatvibes[^>]*>\s*/i, '\n')
+        .replace(/<script[^>]*src="\/ai\/app\.js[^"]*"[^>]*><\/script>/i, '<script>\n' + safeJs + '\n<\/script>');
+      const blob = new Blob([html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'xies-backup.html';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { URL.revokeObjectURL(url); a.remove(); } catch (e) {} }, 4000);
+      if (note) note.textContent = 'Saved xies-backup.html with the whole Xies app and its font inside. Open it from your Downloads any time.';
+      if (btn) { btn.disabled = false; btn.textContent = 'Download Xies backup'; }
+      return true;
+    } catch (e) {
+      if (note) note.textContent = 'Could not pack the backup right now. Check the internet and tap Download Xies backup again.';
+      if (btn) { btn.disabled = false; btn.textContent = 'Download Xies backup'; }
+      return false;
+    }
+  }
+  const xiesDownloadBtn = document.getElementById('xiesDownloadBtn');
+  if (xiesDownloadBtn) xiesDownloadBtn.addEventListener('click', xiesDownloadBackup);
   rcInit();
   const first = createTab();
   activeId = first.id;
