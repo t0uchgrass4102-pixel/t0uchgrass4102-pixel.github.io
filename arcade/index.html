@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0a1c">
+  <title>Xies Arcade — offline Chromebook games</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237c3aed'/%3E%3Cpath d='M20 24h24a6 6 0 0 1 6 6v4a6 6 0 0 1-6 6h-3l-4-4h-10l-4 4h-3a6 6 0 0 1-6-6v-4a6 6 0 0 1 6-6z' fill='%23fff'/%3E%3C/svg%3E">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { min-height: 100vh; background: radial-gradient(900px 520px at 50% -10%, #2b1443 0%, #120a21 52%, #07060d 100%); color: #f3edff; padding: 20px; }
+    header { max-width: 1040px; margin: 0 auto 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    h1 { font-size: 1.35rem; font-style: italic; font-weight: 900; letter-spacing: -.02em; text-shadow: 0 0 16px rgba(168, 85, 247, .5); }
+    h1 span { color: #a855f7; font-weight: 800; }
+    .badge { background: rgba(34, 197, 94, .16); border: 1px solid rgba(34, 197, 94, .42); color: #86efac; padding: 5px 12px; border-radius: 999px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+    .badge.off { background: rgba(250, 204, 21, .12); border-color: rgba(250, 204, 21, .4); color: #fde047; }
+    .tools { max-width: 1040px; margin: 0 auto 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(167, 139, 250, .22); color: #b9a6e0; }
+    .search input { flex: 1; min-width: 0; height: 100%; background: transparent; border: 0; outline: none; color: #f3edff; font-size: .86rem; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { appearance: none; border: 1px solid rgba(167, 139, 250, .24); background: rgba(30, 16, 62, .6); color: #d8c9ff; border-radius: 999px; padding: 8px 12px; font-size: .76rem; font-weight: 650; cursor: pointer; }
+    .chip.on { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+    .grid { max-width: 1040px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+    .card { appearance: none; text-align: left; background: #17102b; border: 1px solid rgba(167, 139, 250, .2); border-radius: 14px; padding: 0; overflow: hidden; cursor: pointer; color: inherit; display: flex; flex-direction: column; transition: transform .15s, border-color .15s; }
+    .card:hover, .card:focus-visible { transform: translateY(-3px); border-color: #a78bfa; outline: none; }
+    .cover { height: 92px; display: grid; place-items: center; font-size: 1.7rem; font-weight: 900; font-style: italic; }
+    .label { padding: 10px 12px 12px; }
+    .label h3 { font-size: .9rem; margin-bottom: 4px; }
+    .label p { color: #b9a6e0; font-size: .74rem; line-height: 1.35; }
+    .empty { grid-column: 1 / -1; text-align: center; color: #b9a6e0; font-size: .82rem; padding: 26px 0; }
+    .note { max-width: 1040px; margin: 20px auto 0; color: #a48bd0; font-size: .74rem; text-align: center; line-height: 1.5; }
+    #player { display: none; position: fixed; inset: 0; z-index: 100; background: #000; flex-direction: column; }
+    #player.on { display: flex; }
+    #player-bar { background: #17102b; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid rgba(167, 139, 250, .2); }
+    #game-title { font-weight: 800; font-size: .9rem; }
+    #exit { appearance: none; background: #e11d48; color: #fff; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+    #game-frame { flex: 1; border: none; width: 100%; height: 100%; background: #0d1117; }
+    @media (max-width: 520px) { body { padding: 14px; } .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; } .cover { height: 74px; font-size: 1.35rem; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Xies<span>/arcade</span></h1>
+    <span class="badge off" id="status">Checking offline cache…</span>
+  </header>
+
+  <div class="tools">
+    <label class="search">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+      <input id="q" type="search" placeholder="Search offline games" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search offline games">
+    </label>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <p class="note" id="note">Every game is a small HTML5 file saved on this Chromebook. Open this page once on Wi-Fi and the whole arcade works offline.</p>
+
+  <div id="player" role="dialog" aria-modal="true" aria-label="Game player">
+    <div id="player-bar">
+      <span id="game-title">Playing game</span>
+      <button id="exit" type="button">Exit Game</button>
+    </div>
+    <iframe id="game-frame" title="Game" allow="autoplay; fullscreen"></iframe>
+  </div>
+
+  <script>
+    var GAMES = [
+      { id: 'space-clicker', name: 'Space Clicker', desc: 'Fast-paced offline mini-game. Tap the star and beat your best.', cat: 'Clicker', file: 'games/space-clicker.html', c1: '#2e1065', c2: '#7c3aed', art: '★' },
+      { id: 'snake', name: 'Snake', desc: 'Eat, grow and dodge your tail. Arrow keys or WASD.', cat: 'Arcade', file: 'games/snake.html', c1: '#1e1b4b', c2: '#16a34a', art: 'S' },
+      { id: 'pong', name: 'Pong', desc: 'First to 7 against the computer. Keys, mouse or touch.', cat: 'Arcade', file: 'games/pong.html', c1: '#312e81', c2: '#0ea5e9', art: 'P' },
+      { id: 'tic-tac-toe', name: 'Tic-Tac-Toe', desc: 'You are X against the computer. No timer, pure thinking.', cat: 'Puzzle', file: 'games/tic-tac-toe.html', c1: '#4a1d96', c2: '#db2777', art: 'X' }
+    ];
+    var grid = document.getElementById('grid');
+    var chips = document.getElementById('chips');
+    var q = document.getElementById('q');
+    var player = document.getElementById('player');
+    var frame = document.getElementById('game-frame');
+    var titleEl = document.getElementById('game-title');
+    var statusEl = document.getElementById('status');
+    var cat = 'All';
+    var cats = ['All'];
+    GAMES.forEach(function (g) { if (cats.indexOf(g.cat) < 0) cats.push(g.cat); });
+
+    function renderChips() {
+      chips.textContent = '';
+      cats.forEach(function (c) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip' + (c === cat ? ' on' : '');
+        b.textContent = c;
+        b.setAttribute('aria-pressed', c === cat ? 'true' : 'false');
+        b.addEventListener('click', function () { cat = c; renderChips(); render(); });
+        chips.appendChild(b);
+      });
+    }
+    function render() {
+      grid.textContent = '';
+      var term = String(q.value || '').trim().toLowerCase();
+      var shown = 0;
+      GAMES.forEach(function (g) {
+        if (cat !== 'All' && g.cat !== cat) return;
+        if (term && (g.name + ' ' + g.desc + ' ' + g.cat).toLowerCase().indexOf(term) < 0) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'card';
+        b.setAttribute('aria-label', 'Play ' + g.name);
+        var cover = document.createElement('div');
+        cover.className = 'cover';
+        cover.style.background = 'linear-gradient(135deg,' + g.c1 + ' 0%,' + g.c2 + ' 100%)';
+        cover.textContent = g.art;
+        var label = document.createElement('div');
+        label.className = 'label';
+        var h3 = document.createElement('h3');
+        h3.textContent = g.name;
+        var p = document.createElement('p');
+        p.textContent = g.desc;
+        label.appendChild(h3);
+        label.appendChild(p);
+        b.appendChild(cover);
+        b.appendChild(label);
+        b.addEventListener('click', function () { launchGame(g); });
+        grid.appendChild(b);
+        shown++;
+      });
+      if (!shown) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = 'No offline games match that. Try another word.';
+        grid.appendChild(empty);
+      }
+    }
+    function launchGame(g) {
+      titleEl.textContent = g.name;
+      frame.src = g.file;
+      player.classList.add('on');
+      document.body.style.overflow = 'hidden';
+      try { document.getElementById('exit').focus(); } catch (e) {}
+    }
+    function closeGame() {
+      player.classList.remove('on');
+      frame.src = '';
+      document.body.style.overflow = '';
+    }
+    document.getElementById('exit').addEventListener('click', closeGame);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && player.classList.contains('on')) closeGame();
+    });
+    q.addEventListener('input', render);
+
+    function setStatus(ready, offline) {
+      if (ready) {
+        statusEl.textContent = offline ? 'Offline · playing from cache' : 'Offline Ready';
+        statusEl.className = 'badge';
+      } else {
+        statusEl.textContent = 'Online Only';
+        statusEl.className = 'badge off';
+      }
+    }
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').then(function () {
+          setStatus(true, !navigator.onLine);
+        }).catch(function () {
+          setStatus(false);
+        });
+      });
+    } else {
+      setStatus(false);
+    }
+    window.addEventListener('online', function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) setStatus(true, false); });
+    window.addEventListener('offline', function () { if (navigator.serviceWorker && navigator.serviceWorker.controller) setStatus(true, true); });
+
+    renderChips();
+    render();
+  </script>
+</body>
+</html>
