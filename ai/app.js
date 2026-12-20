@@ -1344,6 +1344,55 @@
     return /^https:\/\//i.test(s) ? s : '';
   }
 
+  // Xies Server health: checked at startup and when the server is saved, so pages and
+  // games use it first when it answers and fall back to free relays when it is down.
+  let serverState = { url: '', ok: false, ms: 0, at: 0, checked: false };
+  let serverChecking = false;
+  function serverStatusText() {
+    const srv = serverBase();
+    if (!srv) return 'No server yet. Xies uses free relays and fast video APIs.';
+    if (!serverState.checked || serverState.url !== srv) return 'Server set. Checking that it answers\u2026';
+    if (serverState.ok) return 'Server connected (' + serverState.ms + ' ms). Every page, search and game uses it first, with free relays as backup.';
+    return 'Server not answering right now. Xies is using free relays until it comes back.';
+  }
+  function paintServerNote() {
+    if (serverNote) serverNote.textContent = serverStatusText();
+  }
+  async function checkServer(quiet) {
+    const srv = serverBase();
+    if (!srv) {
+      serverState = { url: '', ok: false, ms: 0, at: Date.now(), checked: true };
+      paintServerNote();
+      return false;
+    }
+    if (serverChecking) return serverState.ok;
+    serverChecking = true;
+    if (!quiet) paintServerNote();
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 6000);
+    const t0 = Date.now();
+    let ok = false;
+    try {
+      const res = await fetch(srv + '/health', { signal: ctrl.signal, cache: 'no-store' });
+      if (res.ok) {
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+        ok = !data || data.ok !== false;
+      }
+    } catch (e) { ok = false; }
+    clearTimeout(timer);
+    serverChecking = false;
+    serverState = { url: srv, ok: ok, ms: Date.now() - t0, at: Date.now(), checked: true };
+    paintServerNote();
+    return ok;
+  }
+  function serverUsable() {
+    const srv = serverBase();
+    if (!srv) return '';
+    if (serverState.checked && serverState.url === srv && !serverState.ok) return '';
+    return srv;
+  }
+
   function firstOf(promises) {
     if (typeof Promise.any === 'function') return Promise.any(promises);
     return new Promise((resolve, reject) => {
@@ -1371,7 +1420,7 @@
     const cached = fastCache.get(url);
     if (cached && Date.now() - cached.t < 300000) return cached.html;
     const builders = PROXIES.slice();
-    const srv = serverBase();
+    const srv = serverUsable();
     if (srv) builders.unshift((u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
     const racers = builders.map((build) => {
       const ctrl = new AbortController();
@@ -1608,7 +1657,7 @@
       return;
     }
 
-    const srv = serverBase();
+    const srv = serverUsable();
     const appHost = appHostOf(url);
     if (appHost && srv) {
       tab.loading = false;
@@ -2069,6 +2118,7 @@
   });
   if (fixServerOff) fixServerOff.addEventListener('click', () => {
     storageSet(SERVER_KEY, '');
+    serverState = { url: '', ok: false, ms: 0, at: 0, checked: true };
     syncSettings();
     if (fixNote) fixNote.textContent = 'Server turned off. Xies is using free relays again.';
   });
@@ -2959,9 +3009,7 @@
     setAds.setAttribute('aria-checked', blockAds ? 'true' : 'false');
     setPopups.setAttribute('aria-checked', blockPopups ? 'true' : 'false');
     if (serverUrl) serverUrl.value = serverBase();
-    if (serverNote) serverNote.textContent = serverBase()
-      ? 'Server on. Pages, search and games load through your server first.'
-      : 'No server yet. Xies uses free relays and fast video APIs.';
+    paintServerNote();
     syncAiTuning();
   }
 
@@ -3058,17 +3106,31 @@
     window.location.reload();
   });
   aboutBlankBtn.addEventListener('click', openAboutBlank);
-  if (serverSave) serverSave.addEventListener('click', () => {
-    const v = String(serverUrl ? serverUrl.value : '').trim().replace(/\/+$/, '');
+  if (serverSave) serverSave.addEventListener('click', async () => {
+    let v = String(serverUrl ? serverUrl.value : '').trim().replace(/\s+/g, '').replace(/\/+$/, '');
+    if (v && !/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = 'https://' + v;
     if (v && !/^https:\/\//i.test(v)) {
-      if (serverNote) serverNote.textContent = 'Use a full https:// address, like https://xies.your-name.workers.dev.';
+      if (serverNote) serverNote.textContent = 'Use a full https:// address, like https://xies.your-name.workers.dev or https://xies.onrender.com.';
+      return;
+    }
+    try { new URL(v); } catch (e) {
+      if (serverNote) serverNote.textContent = 'That does not look like a server address. Paste the https:// address your free server gave you.';
       return;
     }
     storageSet(SERVER_KEY, v);
+    if (serverUrl) serverUrl.value = v;
+    serverState = { url: v, ok: false, ms: 0, at: 0, checked: false };
     syncSettings();
-    if (serverNote) serverNote.textContent = v
-      ? 'Server saved. Reload Xies, then open a game or page to use it.'
-      : 'Server cleared. Xies is using free relays again.';
+    if (!v) {
+      if (serverNote) serverNote.textContent = 'Server cleared. Xies is using free relays again.';
+      return;
+    }
+    if (serverNote) serverNote.textContent = 'Connecting to your free server\u2026';
+    const ok = await checkServer(true);
+    if (serverNote) {
+      const base = serverStatusText();
+      serverNote.textContent = ok ? base : base + ' Check that the server is deployed and its address is right.';
+    }
   });
   if (aiStrengthSel) aiStrengthSel.addEventListener('change', () => setAiTuning(aiStrengthSel.value, null));
   if (aiTimeSel) aiTimeSel.addEventListener('change', () => setAiTuning(null, aiTimeSel.value));
@@ -3735,6 +3797,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v40', n: 'Xies Server is now plugged in for free servers from Cloudflare Workers, Render, Deno or Oracle: paste the free server address and Xies checks it, shows Connected, and sends every page, search and game through it first with free relays as backup. A Node copy (server/node-server.mjs) is included for Render, Oracle and Deno.' },
     { v: 'v39', n: 'Xies now races more free public servers (cors.eu.org, test.cors.workers.dev and cors-anywhere) alongside the old ones, so sites and games load from whichever free server answers first.' },
     { v: 'v38', n: 'Chromebook mode now detects a Chromebook running Linewize and turns itself on when Linewize shows up or blocks a file. Every text box — search, AI, feedback and forms — now has a microphone button for voice typing.' },
     { v: 'v37', n: 'Chromebook mode is now public for everyone: there is a CB button in the top bar and a Chromebook mode pill on the start page, so anyone can turn it on or off with one tap. The Settings switch stays too.' },
@@ -5502,6 +5565,8 @@
   }
 
   // Boot
+  if (serverBase()) checkServer(true);
+  setInterval(() => { if (serverBase()) checkServer(true); }, 45000);
   rcInit();
   const first = createTab();
   activeId = first.id;

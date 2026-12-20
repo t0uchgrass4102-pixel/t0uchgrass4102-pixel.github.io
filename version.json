@@ -1,1 +1,1 @@
-{"version":"2026-12-19.39","notes":"Xies uses more free public servers (cors.eu.org, test.cors.workers.dev, cors-anywhere) so sites and games load from whichever answers first"}
+{"version":"2026-12-19.40","notes":"Xies Server now connects to free servers (Cloudflare Workers, Render, Deno, Oracle) with a health check and status, uses the server first for pages and games, and falls back to free relays"}
