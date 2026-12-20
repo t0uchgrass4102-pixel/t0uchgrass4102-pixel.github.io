@@ -1693,10 +1693,10 @@
     const detail = err && err.message ? err.message : 'The page could not be fetched.';
     return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
-      'html,body{height:100%;margin:0}' +
-      'body{display:grid;place-items:center;background:#0d1118;color:#dbe3f2;' +
-      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:24px;text-align:center}' +
-      '.box{max-width:360px}h1{font-size:1.05rem;margin:0 0 8px}' +
+      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
+      'body{display:flex;flex-direction:column;align-items:center;min-height:100%;overflow:auto;background:#0d1118;color:#dbe3f2;' +
+      'font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;text-align:center}' +
+      '.box{max-width:360px;margin:auto;padding:12px 0}h1{font-size:1.05rem;margin:0 0 8px}' +
       'p{color:#8b99b0;font-size:.85rem;line-height:1.5;margin:0 0 6px;word-break:break-word}' +
       'p a{color:#7dd3fc}' +
       '.doorbtn{position:relative;display:block;width:200px;height:150px;margin:0 auto 14px;padding:0;border:1px solid #334155;border-radius:16px;background:#0b1220;overflow:hidden;cursor:pointer;box-shadow:0 0 28px rgba(124,58,237,.35)}' +
@@ -6676,6 +6676,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v89', n: 'The Blocked page now fits a short Chromebook window: the whole page shows from the top and scrolls, so the door, the Blocked title, the address and the Try again button are always visible instead of the top being cut off.' },
     { v: 'v88', n: 'The Effects button on the home screen now opens the Effects soundboard like it should. Before, tapping Effects opened the Background picker instead, so the soundboard never appeared; now Effects is the soundboard, and Background still opens from its own button in the top bar. Everything else in the top bar and on the home screen was checked and already opens its right panel.' },
     { v: 'v87', n: 'Xies now turns on Chromebook mode by itself on any Chromebook, even without Linewize on the screen: on a Chromebook, Chromebook mode switches on in the first second after opening Xies, hiding blocker pop-ups, cloaking app requests as relay requests and loading pages faster, and it stays on for every page, game, movie and TikTok. If you turn Chromebook mode off yourself, it stays off, and the CB button still turns it on and off any time.' },
     { v: 'v86', n: 'Xies is now completely free from top to bottom. The free AI has no daily limit anymore: use it as much as you want, with no key and no account, and the daily cap only applies if you type your own limit in Settings. The personal AI key and AI API keys panels now say they are optional, the daily limit message no longer asks you to paste a key, Settings says Xies is completely free forever, the home screen says free forever with $0 and no payments, the GeForce NOW card shows its free tier, and the app manifest says Xies is completely free. The glowing cursive Xies font now works on a Chromebook too: the Great Vibes script font is bundled with Xies, preloaded, added to the offline cache and used for the big home screen Xies logo, so the logo looks like real cursive writing on a Chromebook instead of falling back to a plain font.' },
