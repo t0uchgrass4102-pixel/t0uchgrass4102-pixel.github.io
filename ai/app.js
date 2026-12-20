@@ -2566,16 +2566,28 @@ viewEl.appendChild(body);}
     d.setHours(24, 0, 0, 0);
     return d.getTime();
   }
+  function xiesPillExtras() {
+    const pill = document.getElementById('srvPill');
+    if (!pill || !pill.parentNode) return null;
+    let box = document.getElementById('srvPillExtras');
+    if (!box) {
+      box = document.createElement('span');
+      box.id = 'srvPillExtras';
+      box.style.cssText = 'display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0';
+      pill.parentNode.insertBefore(box, pill.nextSibling);
+    }
+    return box;
+  }
   function xiesPaintNextUpdate() {
     try {
-      const pill = document.getElementById('srvPill');
-      if (!pill) return;
-      let el = pill.querySelector('#srvPillNext');
+      const box = xiesPillExtras();
+      if (!box) return;
+      let el = box.querySelector('#srvPillNext');
       if (!el) {
         el = document.createElement('span');
         el.id = 'srvPillNext';
-        el.style.cssText = 'margin-left:6px;color:#a5b4fc;font-weight:700;font-size:.62rem;white-space:nowrap';
-        pill.appendChild(el);
+        el.style.cssText = 'color:#a5b4fc;font-weight:700;font-size:.62rem;white-space:nowrap';
+        box.appendChild(el);
       }
       el.textContent = xiesNextUpdateLabel();
     } catch (e) {}
@@ -2600,12 +2612,13 @@ viewEl.appendChild(body);}
       else if (!up.length) txt.textContent = '0/' + rows.length + ' up';
       else txt.textContent = fastest + ' ms \u00b7 ' + up.length + '/' + rows.length;
       const ver = xiesVersionLabel();
-      let vtag = pill.querySelector('#srvPillVer');
+      const box = xiesPillExtras() || pill;
+      let vtag = box.querySelector('#srvPillVer');
       if (!vtag) {
         vtag = document.createElement('span');
         vtag.id = 'srvPillVer';
-        vtag.style.cssText = 'margin-left:6px;padding:2px 6px;border-radius:999px;background:rgba(167,139,250,.22);border:1px solid rgba(167,139,250,.42);color:#ddd6fe;font:800 .62rem/1 inherit;letter-spacing:.02em';
-        pill.appendChild(vtag);
+        vtag.style.cssText = 'padding:2px 6px;border-radius:999px;background:rgba(167,139,250,.22);border:1px solid rgba(167,139,250,.42);color:#ddd6fe;font:800 .62rem/1.2 inherit;letter-spacing:.02em;white-space:nowrap';
+        box.appendChild(vtag);
       }
       vtag.textContent = 'Xies ' + ver;
       xiesPaintNextUpdate();
@@ -8420,6 +8433,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v118', n: 'Xies 118 fixes the small bug where the version next to the ms and servers pill got cut off and only showed a tiny circle: the Xies version badge and the next update countdown now sit beside the pill instead of inside it, so the full text like "Xies v118· next update in 11h 24m" shows on phones and Chromebooks.' },
     { v: 'v117', n: 'Xies 117 fixes YouTube Error 153 on the backup link: on the backup link the video now plays inside a small Xies player page on the main Xies address, so YouTube gets a known Xies referrer and the video plays instead of showing Error 153. Next to the version in the top bar there is now a countdown to the next daily update, like next update in 5h 12m, so you know when the next update lands.' },
     { v: 'v116', n: 'Xies 116 shows the version you are on right in the top bar: next to the ms and the servers pill there is now a small badge that reads like Xies v116, on both the main link and the backup link. Tap the pill to see the full version in its title too.' },
     { v: 'v115', n: 'Xies 115 stops the AI from popping up a game that nobody asked for: when the free AI is busy, Xies no longer answers with a pretend game or an unrelated tip, it just says the AI is busy and keeps your prompt so you can tap Ask again. YouTube Error 153 now fixes itself: the player tells Xies when it is working, and if it does not answer in a few seconds Xies reloads the YouTube player by itself, up to three tries, until the video plays.' },
@@ -12847,7 +12861,8 @@ viewEl.appendChild(body);}
     st.textContent =
       '@media (max-width:640px){' +
       '.topbar{flex-wrap:wrap;row-gap:6px;gap:6px;padding-left:8px;padding-right:8px}' +
-      '.brand{font-size:.92rem;min-width:0}' +
+      '.brand{font-size:.92rem;min-width:0;flex-wrap:wrap;row-gap:4px}' +
+      '#srvPillExtras{max-width:100%}' +
       '.srv-pill{max-width:88px}' +
       '.top-actions{flex-wrap:wrap;justify-content:flex-end;gap:5px}' +
       '.top-actions .btn{padding:6px 8px;font-size:.72rem}' +
