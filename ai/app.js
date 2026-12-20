@@ -1088,6 +1088,12 @@
       '<script>(function(){var base=' + base + ';var f=document.getElementById("f");var q=document.getElementById("q");f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;parent.postMessage({source:"xies",type:"navigate",url:"https://www.bing.com/search?q="+encodeURIComponent(base+v)},"*");});})();<\/script></body></html>';
   }
 
+  function embedUrl(url) {
+    const srv = serverUsable();
+    if (!srv || !/^https?:\/\//i.test(url)) return url;
+    if (url.indexOf(srv + '/p/') === 0) return url;
+    return srv + '/p/' + url;
+  }
   function loadEmbed(tab, url) {
     const frame = tab.frame;
     frame.removeAttribute('srcdoc');
@@ -1139,7 +1145,7 @@
     frame.setAttribute('allowfullscreen', '');
     frame.allowFullscreen = true;
     frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-    frame.src = youtubeEmbedUrl(yt);
+    frame.src = embedUrl(youtubeEmbedUrl(yt));
   }
 
   function youtubeDoc(yt, originalUrl) {
@@ -1640,49 +1646,54 @@
   async function fetchViaProxy(url) {
     const cached = fastCache.get(url);
     if (cached && Date.now() - cached.t < 300000) return cached.html;
-    const builders = PROXIES.slice();
-    healthyServers().slice().reverse().forEach((srv) => {
-      builders.unshift((u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
-    });
-    const racers = builders.map((build) => {
-      const ctrl = new AbortController();
-      const p = new Promise((resolve, reject) => {
-        const timer = setTimeout(() => {
-          ctrl.abort();
-          reject(new Error('Relay timed out'));
-        }, cbModeOn() ? 4000 : 5500);
-        fetch(build(url), { signal: ctrl.signal, cache: 'no-store' })
-          .then((res) => {
-            if (!res.ok) throw new Error('Relay returned HTTP ' + res.status);
-            return res.text();
-          })
-          .then((text) => {
-            clearTimeout(timer);
-            if (!relayPageOk(text)) throw new Error('Relay returned a blank or error page');
-            resolve({ text: text, ctrl: ctrl });
-          })
-          .catch((err) => {
-            clearTimeout(timer);
-            reject(err);
-          });
+    async function raceBuilders(builders) {
+      const racers = builders.map((build) => {
+        const ctrl = new AbortController();
+        const p = new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            ctrl.abort();
+            reject(new Error('Server timed out'));
+          }, cbModeOn() ? 5000 : 7000);
+          fetch(build(url), { signal: ctrl.signal, cache: 'no-store' })
+            .then((res) => {
+              if (!res.ok) throw new Error('Server returned HTTP ' + res.status);
+              return res.text();
+            })
+            .then((text) => {
+              clearTimeout(timer);
+              if (!relayPageOk(text)) throw new Error('Server returned a blank or error page');
+              resolve({ text: text, ctrl: ctrl });
+            })
+            .catch((err) => {
+              clearTimeout(timer);
+              reject(err);
+            });
+        });
+        return { p: p, ctrl: ctrl };
       });
-      return { p: p, ctrl: ctrl };
-    });
-    let winner = null;
-    try {
-      winner = await firstOf(racers.map((r) => r.p));
-    } catch (e) {
-      winner = null;
-    }
-    if (!winner) throw new Error('All free relays failed or timed out. Public proxies can be blocked or busy \u2014 try again in a moment.');
-    racers.forEach((r) => {
-      if (r.ctrl !== winner.ctrl) {
-        try { r.ctrl.abort(); } catch (e) {}
+      let winner = null;
+      try {
+        winner = await firstOf(racers.map((r) => r.p));
+      } catch (e) {
+        winner = null;
       }
-    });
-    fastCache.set(url, { html: winner.text, t: Date.now() });
+      if (!winner) return '';
+      racers.forEach((r) => {
+        if (r.ctrl !== winner.ctrl) {
+          try { r.ctrl.abort(); } catch (e) {}
+        }
+      });
+      return winner.text;
+    }
+    const srvBuilders = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999))
+      .map((srv) => (u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
+    let html = '';
+    if (srvBuilders.length) html = await raceBuilders(srvBuilders);
+    if (!html) html = await raceBuilders(PROXIES.slice());
+    if (!html) throw new Error('All servers and free relays failed or timed out. Try again in a moment.');
+    fastCache.set(url, { html: html, t: Date.now() });
     if (fastCache.size > 40) fastCache.delete(fastCache.keys().next().value);
-    return winner.text;
+    return html;
   }
 
   function createTab() {
@@ -1850,7 +1861,7 @@
       tab.title = 'TikTok';
       tab.rawHtml = null;
       tab.pageUrl = url;
-      loadEmbed(tab, 'https://www.tiktok.com/embed/v2/' + encodeURIComponent(tt.id));
+      loadEmbed(tab, embedUrl('https://www.tiktok.com/embed/v2/' + encodeURIComponent(tt.id)));
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -1865,7 +1876,7 @@
       tab.pageUrl = url;
       const twUrl = 'https://player.twitch.tv/?' + (tw.type === 'video' ? 'video=' : 'channel=') +
         encodeURIComponent(tw.id) + '&parent=' + encodeURIComponent(location.hostname) + '&autoplay=true';
-      loadEmbed(tab, twUrl);
+      loadEmbed(tab, embedUrl(twUrl));
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -1878,7 +1889,7 @@
       tab.title = 'Kick';
       tab.rawHtml = null;
       tab.pageUrl = url;
-      loadEmbed(tab, 'https://player.kick.com/' + encodeURIComponent(kk.id));
+      loadEmbed(tab, embedUrl('https://player.kick.com/' + encodeURIComponent(kk.id)));
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -1892,7 +1903,9 @@
       tab.title = APP_NAMES[appHost] || (function () { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'Page'; } })();
       tab.rawHtml = null;
       tab.pageUrl = url;
-      loadEmbed(tab, srv + '/p/' + url);
+      tab.proxyTried = [];
+      tab.proxyGotReport = false;
+      loadProxiedPage(tab, url, seq);
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -1905,7 +1918,7 @@
       tab.title = 'Movie';
       tab.rawHtml = null;
       tab.pageUrl = url;
-      loadEmbed(tab, 'https://archive.org/embed/' + encodeURIComponent(mv.id));
+      loadEmbed(tab, embedUrl('https://archive.org/embed/' + encodeURIComponent(mv.id)));
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
@@ -1972,6 +1985,21 @@
     });
   }
 
+  function loadProxiedPage(tab, url, seq) {
+    const tried = tab.proxyTried || (tab.proxyTried = []);
+    const up = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999));
+    const next = up.find((s) => tried.indexOf(s) < 0);
+    if (!next) return false;
+    tried.push(next);
+    tab.proxyGotReport = false;
+    loadEmbed(tab, next + '/p/' + url);
+    setTimeout(() => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
+      loadProxiedPage(tab, url, seq);
+    }, 9000);
+    return true;
+  }
+
   function watchBlankPage(tab, seq, url) {
     setTimeout(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
@@ -1987,7 +2015,7 @@
         if (srvPage) {
           tab.loading = false;
           renderTabs();
-          loadEmbed(tab, srvPage + '/page?url=' + encodeURIComponent(url));
+          loadEmbed(tab, srvPage + '/p/' + url);
           if (tab.id === activeId) activateTab(tab.id);
           else syncChrome();
         } else {
@@ -2419,12 +2447,14 @@
         tab.title = APP_NAMES[gh] || gh;
         tab.loading = false;
         tab.rawHtml = null;
-        loadEmbed(tab, 'https://proxy.cors.dev/' + u);
+        const srvG = serverUsable();
+        loadEmbed(tab, srvG ? srvG + '/p/' + u : 'https://proxy.cors.dev/' + u);
         renderTabs();
         syncChrome();
       }
     } else if (data.type === 'proxy-url' && typeof data.url === 'string') {
       const u = data.url;
+      tab.proxyGotReport = true;
       tab.pageUrl = u;
       tab.title = String(data.title || '').trim() || (function () { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'Page'; } })();
       tab.loading = false;
@@ -4130,6 +4160,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v50', n: 'Loading now depends on your Xies Servers, not the free relays: pages, embeds (YouTube, TikTok, Twitch, Kick, movies) and search load through your two servers first and only use relays if both go down, the server switches automatically when one does not answer, links and forms inside pages stay on your server, and dynamic links, images, scripts, history, fetch, XHR, WebSockets and cookies are all rewritten like a full proxy site.' },
     { v: 'v49', n: 'Real proxy engine on your free servers: every page now loads through your Xies Server /p/ address with all scripts, styles, images, fetch and XHR routed through the server, links rewritten, WebSockets passed through, and blocker overlays hidden. Chromebook mode uses it automatically, so games and apps load fully and smoother on a Chromebook.' },
     { v: 'v48', n: 'Owner emails skip the activation code every time: listed owner emails (including Gmail dots, plus tags and googlemail.com) go straight in with unlimited access, and everyone else still needs today's code.' },
     { v: 'v47', n: 'Fixed blank pages for good: pages now run with same-origin so apps that need storage or modules load fully, a page that still comes up blank retries automatically through your Xies Server, and Xies updates itself to the newest version when it opens instead of waiting a day. FNF now opens the playable CrazyGames build and FNAF opens FNAF Free.' },
