@@ -3922,9 +3922,20 @@
     playFreeMilkAnim();
   }
 
+  (function aiFullStyle() {
+    if (document.getElementById('xies-ai-full-style')) return;
+    const st = document.createElement('style');
+    st.id = 'xies-ai-full-style';
+    st.textContent =
+      '.ai.ai-full{position:fixed;inset:0;right:0;bottom:0;width:auto;height:auto;max-height:none;border-radius:0;border:0;z-index:60}' +
+      '.ai.ai-full .ai-log{font-size:.9rem}' +
+      '.ai.ai-full .ai-chips{max-height:none}';
+    document.head.appendChild(st);
+  })();
   function aiSetOpen(open) {
     aiOpen = open;
     aiPanel.classList.toggle('show', open);
+    aiPanel.classList.toggle('ai-full', open);
     aiPanel.setAttribute('aria-hidden', open ? 'false' : 'true');
     aiBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
     aiPanel.classList.toggle('fm', fmMode);
@@ -4044,6 +4055,9 @@
       '.ws-panel{position:fixed;inset:0;z-index:2147482999;display:none;flex-direction:column;background:rgba(7,11,19,.97);color:#e2e8f0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}' +
       '.ws-panel.show{display:flex}' +
       '.ws-panel.ws-split{right:50%;width:auto;border-right:1px solid #2a3650;box-shadow:8px 0 30px rgba(0,0,0,.5)}' +
+      '.ws-panel.ws-split .ws-preview-wrap{flex:1 1 58%;max-height:none;min-height:240px}' +
+      '.ws-panel.ws-split .ws-editor{flex:1 1 28%;min-height:110px}' +
+      '.ws-panel.ws-split .ws-saved-wrap{max-height:16vh}' +
       '@media (max-width:700px){.ws-panel.ws-split{right:0;bottom:50%;width:auto;border-right:0;border-bottom:1px solid #2a3650}}' +
       '.ws-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #1c2536}' +
       '.ws-head strong{font-size:1rem}.ws-head span{display:block;font-size:.7rem;color:#8b99b0;font-weight:500}' +
@@ -4414,7 +4428,7 @@
       title: s.title || 'Saved snippet'
     };
     wsRender();
-    if (wsPanel) wsPanel.classList.remove('ws-split');
+    if (wsPanel) wsPanel.classList.add('ws-split');
     wsAutoRun();
   }
   function wsDeleteSnippet(id) {
@@ -4498,7 +4512,7 @@
     };
     wsBuild();
     wsRender();
-    wsPanel.classList.toggle('ws-split', !!(mode && mode.split));
+    wsPanel.classList.add('ws-split');
     wsPanel.classList.add('show');
     wsPanel.setAttribute('aria-hidden', 'false');
     wsAutoRun();
@@ -4513,7 +4527,7 @@
     };
     wsBuild();
     wsRender();
-    wsPanel.classList.remove('ws-split');
+    wsPanel.classList.add('ws-split');
     wsPanel.classList.add('show');
     wsPanel.setAttribute('aria-hidden', 'false');
     wsAutoRun();
@@ -4655,16 +4669,34 @@
     const deadline = limitMs > 0 ? Date.now() + limitMs : 0;
     const maxTokens = opts && opts.maxTokens ? Number(opts.maxTokens) : 700;
     const temperature = opts && opts.temperature !== undefined && opts.temperature !== null ? Number(opts.temperature) : 0.5;
+    const flatParts = [];
+    apiMessages.forEach((m) => {
+      const c = typeof m.content === 'string' ? m.content : '';
+      if (!c) return;
+      if (m.role === 'system') flatParts.push(c.slice(0, 650));
+      else if (m.role === 'user') flatParts.push('User: ' + c.slice(0, 350));
+      else if (m.role === 'assistant') flatParts.push('Assistant: ' + c.slice(0, 260));
+    });
+    const flatQ = encodeURIComponent(flatParts.join('\n').slice(0, 1350));
+    const pollGet = 'https://text.pollinations.ai/' + flatQ + '?model=openai';
     const attempts = [];
     try {
       healthyServers().slice(0, 2).forEach((srv) => {
-        attempts.push({ url: srv + '/p/https://text.pollinations.ai/openai', model: 'openai' });
+        attempts.push({ url: srv + '/p/https://text.pollinations.ai/openai', model: 'openai', kind: 'chat' });
       });
     } catch (e) {}
-    AI_BACKENDS.forEach((b) => {
-      (b.models || []).forEach((m) => attempts.push({ url: b.url, model: m }));
+    attempts.push({ url: 'https://text.pollinations.ai/openai', model: 'openai', kind: 'chat' });
+    attempts.push({ url: pollGet, model: 'openai', kind: 'text' });
+    ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
+      attempts.push({ url: r + encodeURIComponent(pollGet), model: 'openai', kind: 'text' });
     });
-    if (!attempts.length) (models || AI_MODELS).forEach((m) => attempts.push({ url: AI_ENDPOINT, model: m }));
+    AI_BACKENDS.forEach((b) => {
+      (b.models || []).forEach((m) => {
+        if (b.url === AI_ENDPOINT) return;
+        attempts.push({ url: b.url, model: m, kind: 'chat' });
+      });
+    });
+    if (!attempts.length) (models || AI_MODELS).forEach((m) => attempts.push({ url: AI_ENDPOINT, model: m, kind: 'chat' }));
 
     for (let attempt = 0; attempt < attempts.length; attempt++) {
       const remaining = deadline ? deadline - Date.now() : 0;
@@ -4686,18 +4718,23 @@
         }, attemptMs);
       }
       try {
-        res = await fetch(at.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: model,
-            messages: apiMessages,
-            max_tokens: maxTokens,
-            temperature: temperature
-          }),
-          signal: ctrl ? ctrl.signal : undefined
-        });
-        raw = await res.text();
+        if (at.kind === 'text') {
+          res = await fetch(at.url, { signal: ctrl ? ctrl.signal : undefined });
+          raw = await res.text();
+        } else {
+          res = await fetch(at.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: model,
+              messages: apiMessages,
+              max_tokens: maxTokens,
+              temperature: temperature
+            }),
+            signal: ctrl ? ctrl.signal : undefined
+          });
+          raw = await res.text();
+        }
       } catch (err) {
         if (ctrl && ctrl.signal && ctrl.signal.aborted) {
           lastError = new Error('The AI took too long to think.');
@@ -4714,6 +4751,14 @@
       aiModelIndex = (attempt + 1) % attempts.length;
 
       if (res.ok) {
+        if (at.kind === 'text') {
+          const plain = String(raw || '').replace(/^\s+|\s+$/g, '');
+          if (plain && plain.charAt(0) !== '{' && plain.length < 20000) {
+            return { res: res, raw: raw, answer: plain.slice(0, 4000), model: model };
+          }
+          lastError = new Error('The AI sent an empty reply.');
+          continue;
+        }
         try {
           const data = JSON.parse(raw);
           const msg = data && data.choices && data.choices[0] && data.choices[0].message;
@@ -7378,7 +7423,7 @@
   }
 
   const UPDATE_LOG = [
-    { v: 'v99', n: 'Xies AI works again: the free AI now goes through your Xies Servers to a free AI backend, with free direct and backup backends behind it, so prompts answer right away instead of getting stuck on "the AI is busy, wait 60 seconds". If a saved AI key stops answering, Xies AI answers with the free AI instead of an error, and prompts stay in the text box when a request fails so your work is not eaten. The microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
+    { v: 'v99', n: 'Xies AI works again and opens as a full page: the free AI now goes through your Xies Servers, free relays and backup backends, so prompts answer instead of getting stuck on "the AI is busy, wait 60 seconds". When a prompt asks for code, the coding workspace opens on half the screen and runs the file or game right away. FreeMilk AI is open for everyone until January 1, 2027, and only the owner Gmail accounts (mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com) can see the codes and edit Xies. The microphone button types into the right box and explains errors, and prompts stay in the text box when a request fails.' },
     { v: 'v98', n: 'Xies AI works again: the free AI moved to a new free backend that answers right away, with the old one kept as backup, so prompts no longer get stuck on "the AI is busy, wait 60 seconds". Prompts are kept in the text box if a request ever fails so your work is not eaten, and the microphone button now types into the right text box, stays out of the way of the AI panel, and tells you what went wrong when voice typing cannot start.' },
     { v: 'v97', n: 'A new reload bar sits at the top of Xies when a newer version is out: it says which version is ready and tapping Reload clears the old cached files, updates the app and opens the newest version right away. Reload in the update notice does the same, so nobody stays stuck on an older Xies.' },
     { v: 'v96', n: 'Xies AI now opens the coding workspace by itself on half the screen when your prompt asks for code: ask it to make a website, game, script or app and the workspace slides in beside the chat, already running the file in the live preview so you see it working instead of just reading the code. The workspace also runs the file automatically whenever it opens, from the AI answer, a saved snippet or the Open in workspace button.' },
@@ -9901,11 +9946,16 @@
       return;
     }
     if (raw.toUpperCase() === rcDailyNumber()) {
+      if (!rcIsOwnerEmail(email)) {
+        rcDevGateMsg.textContent = 'Only the owner emails can see the codes and edit Xies: mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com.';
+        rcDevGateInput.focus();
+        return;
+      }
       rcDevGate.classList.add('rc-hidden');
-      rcOpenOwner(rcEmail(), 'Owner secret number');
+      rcOpenOwner(email, 'Owner');
       return;
     }
-    rcDevGateMsg.textContent = "That email is not on the owner list. Use the owner's secret number if you know it.";
+    rcDevGateMsg.textContent = 'Only the owner emails can see the codes and edit Xies: mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com.';
     rcDevGateInput.focus();
   });
   if (rcPresets) {
@@ -10024,11 +10074,13 @@
   // ===== FreeMilk AI maintenance + AI API keys (any provider, any model) =====
   function fmOnMaintenance() {
     try {
+      const now = new Date();
+      if (now.getTime() < new Date(2027, 0, 1, 0, 0, 0).getTime()) return false;
       const a = typeof rcGetAccess === 'function' ? rcGetAccess() : null;
       const owner = (typeof rcIsOwnerEmail === 'function' && rcIsOwnerEmail(rcEmail())) || (a && a.source === 'owner');
       return !owner;
     } catch (e) {
-      return true;
+      return false;
     }
   }
 
