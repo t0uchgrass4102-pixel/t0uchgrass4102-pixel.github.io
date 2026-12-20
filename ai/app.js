@@ -6113,6 +6113,7 @@
   }
 
   const UPDATE_LOG = [
+    { v: 'v69', n: 'Movies now shows the popular movies people actually look for, straight from the iTunes Store through the Xies Server: the Trending row has the current top movies with real posters, years and genres, the other rows have Marvel and superheroes, Disney and family, Star Wars and space, and Harry Potter and fantasy, and searching finds almost every movie. Watch plays the official trailer right inside the purple Movies page, and Find full movie searches the whole film inside Xies.' },
     { v: 'v68', n: 'Everything now goes through the Xies servers so nothing is slow: Movies loads its film lists and every poster through the Xies Server before anything else, the Trending row shows real feature films instead of stock clip batches, and Music searches through the Xies Server first. The server keeps its cached answers, and if it is ever down Xies falls back to the old route on its own.' },
     { v: 'v67', n: 'The Movies section is now a full-screen purple cinema like a streaming home: xies/movies top bar, Search movies and shows, a big featured banner with backdrop, poster, year and rating badges, description, Watch button and slide dots, genre chips, and rows of posters for Trending, Action & Adventure, Comedy, Sci-Fi & Horror and Animation. It searches almost every film on the Internet Archive, so typing a title finds it, and pressing a poster or Watch plays the full movie inside Xies through the Xies Server player. Escape closes it and everything works with keyboard or mouse.' },
     { v: 'v66', n: 'Server-loaded games are balanced so they play fair: VALORANT defenders guard Site A instead of shooting you at the spawn, Rainbow Six defenders cannot shoot through walls, and Apex and Fortnite bots fire at a human pace. Cloud on loads every card through the Xies Server (the hub shows which server), Cloud off loads games from this device and full sites from the free relays, and keys work in both modes.' },
@@ -6578,6 +6579,15 @@
       '.mh-title{font:900 1.55rem/1.12 Georgia,"Times New Roman",serif;font-style:italic;color:#faf5ff;margin:0;text-shadow:0 3px 18px rgba(10,4,24,.7)}' +
       '.mh-desc{font:500 .78rem/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#d8c9ff;max-width:640px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}' +
       '.mh-watch{appearance:none;align-self:flex-start;border:0;border-radius:10px;padding:11px 22px;background:linear-gradient(135deg,#ec4899,#a855f7);color:#fff;font:800 .8rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;box-shadow:0 8px 22px rgba(168,85,247,.45)}' +
+      '.mh-actions{display:flex;flex-wrap:wrap;gap:8px}' +
+      '.mh-watch.alt{background:rgba(30,16,62,.72);border:1px solid rgba(167,139,250,.38);box-shadow:none;color:#e9d5ff}' +
+      '.mh-player{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,5,24,.95);padding:18px}' +
+      '.mh-player[hidden]{display:none}' +
+      '.mh-player video{width:min(94%,980px);max-height:72vh;border-radius:14px;background:#000;border:1px solid rgba(167,139,250,.32);box-shadow:0 18px 50px rgba(0,0,0,.6)}' +
+      '.mh-ptitle{font:900 1.05rem/1.2 Georgia,"Times New Roman",serif;font-style:italic;color:#faf5ff;text-align:center;max-width:min(94%,900px)}' +
+      '.mh-pnote{font:600 .74rem/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#c4b5fd;text-align:center}' +
+      '.mh-pactions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}' +
+      '.mh-pclose{appearance:none;border:1px solid rgba(167,139,250,.35);background:rgba(30,16,62,.82);color:#f2ecff;border-radius:10px;padding:10px 18px;font:700 .78rem/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer}' +
       '.mh-dots{position:absolute;right:18px;bottom:14px;z-index:2;display:flex;gap:6px}' +
       '.mh-dot{appearance:none;width:8px;height:8px;border-radius:50%;border:0;padding:0;background:rgba(233,213,255,.4);cursor:pointer}' +
       '.mh-dot.on{background:#f472b6;width:18px;border-radius:999px}' +
@@ -6671,6 +6681,159 @@
     });
     return out;
   }
+  // Popular movie catalog from the iTunes Store (posters, trailers, descriptions) through the Xies Server.
+  function mhBigArt(url) {
+    return String(url || '').replace(/\/\d+x\d+bb\.(jpg|png)$/i, '/600x900bb.$1');
+  }
+  function mhFromItunes(r) {
+    if (!r) return null;
+    if (r.kind && r.kind !== 'feature-movie') return null;
+    const title = r.trackName || r.collectionName;
+    if (!title) return null;
+    let desc = r.longDescription || r.shortDescription || r.description || '';
+    desc = String(desc).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    const year = r.releaseDate ? String(r.releaseDate).slice(0, 4) : '';
+    return {
+      id: String(r.trackId || r.collectionId || ''),
+      title: String(title),
+      year: year,
+      desc: desc.slice(0, 230),
+      genre: r.primaryGenreName || '',
+      rating: r.contentAdvisoryRating && r.contentAdvisoryRating !== 'NR' ? r.contentAdvisoryRating : '',
+      img: mhBigArt(r.artworkUrl100 || r.artworkUrl60 || ''),
+      preview: r.previewUrl || '',
+      apple: r.trackViewUrl || ''
+    };
+  }
+  function mhFromRss(e) {
+    if (!e) return null;
+    const title = e['im:name'] && e['im:name'].label ? String(e['im:name'].label) : '';
+    if (!title) return null;
+    const imgs = e['im:image'] || [];
+    const img = imgs.length ? mhBigArt(imgs[imgs.length - 1].label) : '';
+    let preview = '';
+    (e.link || []).forEach((l) => {
+      const a = (l && l.attributes) || {};
+      if (!preview && a.href && /video|m4v|mp4/i.test(String(a.type || '') + String(a.href))) preview = String(a.href);
+    });
+    const year = e['im:releaseDate'] && e['im:releaseDate'].label ? String(e['im:releaseDate'].label).slice(0, 4) : '';
+    const desc = e.summary && e.summary.label ? String(e.summary.label).replace(/\s+/g, ' ').trim() : '';
+    const genre = e.category && e.category.attributes ? String(e.category.attributes.label || '') : '';
+    const id = e.id && e.id.attributes ? String(e.id.attributes['im:id'] || '') : '';
+    return {
+      id: id, title: title, year: year, desc: desc.slice(0, 230), genre: genre, rating: '',
+      img: img, preview: preview, apple: e.id && e.id.label ? String(e.id.label) : ''
+    };
+  }
+  function mhFetchJson(url) {
+    const onServer = serverUrlFor(url);
+    const direct = () => fetch(url, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error('bad');
+      return r.json();
+    });
+    const relay = () => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(url)).then((r) => r.json());
+    if (!onServer) return direct().catch(relay);
+    return fetch(onServer, { cache: 'no-store' }).then((r) => {
+      if (!r.ok) throw new Error('bad');
+      return r.json();
+    }).catch(direct).catch(relay);
+  }
+  function mhItunesSearchUrl(term, limit) {
+    return 'https://itunes.apple.com/search?media=movie&entity=movie&limit=' + (limit || 24) + '&term=' + encodeURIComponent(term);
+  }
+  let mhPlayerEl = null;
+  let mhVideoEl = null;
+  let mhPTitleEl = null;
+  let mhPNoteEl = null;
+  let mhPFullEl = null;
+  let mhPNow = null;
+  function mhEnsurePlayer() {
+    if (mhPlayerEl) return mhPlayerEl;
+    mhPlayerEl = document.createElement('div');
+    mhPlayerEl.className = 'mh-player';
+    mhPlayerEl.hidden = true;
+    mhVideoEl = document.createElement('video');
+    mhVideoEl.controls = true;
+    mhVideoEl.playsInline = true;
+    mhVideoEl.setAttribute('playsinline', '');
+    mhVideoEl.setAttribute('aria-label', 'Movie trailer player');
+    mhPTitleEl = document.createElement('div');
+    mhPTitleEl.className = 'mh-ptitle';
+    mhPNoteEl = document.createElement('div');
+    mhPNoteEl.className = 'mh-pnote';
+    const actions = document.createElement('div');
+    actions.className = 'mh-pactions';
+    mhPFullEl = document.createElement('button');
+    mhPFullEl.type = 'button';
+    mhPFullEl.className = 'mh-pclose';
+    mhPFullEl.textContent = 'Find full movie';
+    mhPFullEl.addEventListener('click', () => { if (mhPNow) mhFindFull(mhPNow); });
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'mh-pclose';
+    close.textContent = '\u00d7 Close player';
+    close.addEventListener('click', mhClosePlayer);
+    actions.appendChild(mhPFullEl);
+    actions.appendChild(close);
+    mhPlayerEl.appendChild(mhVideoEl);
+    mhPlayerEl.appendChild(mhPTitleEl);
+    mhPlayerEl.appendChild(mhPNoteEl);
+    mhPlayerEl.appendChild(actions);
+    if (moviesPanel) moviesPanel.appendChild(mhPlayerEl);
+    return mhPlayerEl;
+  }
+  function mhClosePlayer() {
+    if (mhVideoEl) {
+      try { mhVideoEl.pause(); } catch (e) {}
+      try { mhVideoEl.removeAttribute('src'); mhVideoEl.load(); } catch (e) {}
+    }
+    if (mhPlayerEl) mhPlayerEl.hidden = true;
+  }
+  function mhPlayUrl(url, m) {
+    mhEnsurePlayer();
+    mhPNow = m;
+    mhPFullEl.hidden = false;
+    mhPTitleEl.textContent = m.title + (m.year ? ' (' + m.year + ')' : '');
+    mhPNoteEl.textContent = 'Official trailer \u00b7 press Find full movie to look for the whole film inside Xies';
+    mhVideoEl.src = url;
+    mhPlayerEl.hidden = false;
+    const pr = mhVideoEl.play();
+    if (pr && pr.catch) pr.catch(() => {});
+  }
+  function mhFindFull(m) {
+    if (!m) return;
+    mhClosePlayer();
+    openMovies(false);
+    const tab = activeTab();
+    if (!tab) return;
+    tab.title = String(m.title || 'Movie').slice(0, 34) + ' \u00b7 full movie';
+    loadYouTubeHub(tab, m.title + (m.year ? ' ' + m.year : '') + ' full movie');
+  }
+  function mhWatch(m) {
+    if (!m) return;
+    if (m.preview) { mhPlayUrl(m.preview, m); return; }
+    mhEnsurePlayer();
+    mhPNow = m;
+    mhPFullEl.hidden = true;
+    mhPTitleEl.textContent = m.title + (m.year ? ' (' + m.year + ')' : '');
+    mhPNoteEl.textContent = 'Loading trailer\u2026';
+    mhPlayerEl.hidden = false;
+    const lookup = m.id ? 'https://itunes.apple.com/lookup?id=' + encodeURIComponent(m.id) + '&entity=movie' : '';
+    const done = (r) => {
+      const url = r && r.previewUrl ? r.previewUrl : '';
+      if (url) {
+        m.preview = url;
+        if (!m.desc && r.longDescription) m.desc = String(r.longDescription).slice(0, 230);
+        if (!m.genre && r.primaryGenreName) m.genre = r.primaryGenreName;
+        mhPlayUrl(url, m);
+      } else {
+        mhPNoteEl.textContent = 'No trailer came back. Press Find full movie to search the whole film inside Xies.';
+        mhPFullEl.hidden = false;
+      }
+    };
+    if (!lookup) { done(null); return; }
+    mhFetchJson(lookup).then((data) => done(data && data.results && data.results[0] ? data.results[0] : null)).catch(() => done(null));
+  }
   function mhPlayMovie(m) {
     if (!m) return;
     openMovies(false);
@@ -6722,11 +6885,11 @@
     const strong = document.createElement('strong');
     strong.textContent = m.title;
     const small = document.createElement('small');
-    small.textContent = (m.year ? m.year + ' \u00b7 ' : '') + 'Full movie';
+    small.textContent = (m.year ? m.year + ' \u00b7 ' : '') + (m.genre || 'Movie');
     b.appendChild(thumb);
     b.appendChild(strong);
     b.appendChild(small);
-    b.addEventListener('click', () => mhPlayMovie(m));
+    b.addEventListener('click', () => mhWatch(m));
     return b;
   }
   function mhRenderHero() {
@@ -6762,11 +6925,11 @@
     meta.appendChild(b1);
     const b2 = document.createElement('span');
     b2.className = 'mh-badge';
-    b2.textContent = 'Full movie';
+    b2.textContent = m.genre || 'Movie';
     meta.appendChild(b2);
     const b3 = document.createElement('span');
     b3.className = 'mh-badge';
-    b3.textContent = 'Free';
+    b3.textContent = m.rating || 'HD';
     meta.appendChild(b3);
     if (m.rating) {
       const b4 = document.createElement('span');
@@ -6784,11 +6947,20 @@
     watch.type = 'button';
     watch.className = 'mh-watch';
     watch.textContent = '\u25b6 Watch';
-    watch.addEventListener('click', () => mhPlayMovie(m));
+    watch.addEventListener('click', () => mhWatch(m));
+    const full = document.createElement('button');
+    full.type = 'button';
+    full.className = 'mh-watch alt';
+    full.textContent = 'Find full movie';
+    full.addEventListener('click', () => mhFindFull(m));
+    const acts = document.createElement('div');
+    acts.className = 'mh-actions';
+    acts.appendChild(watch);
+    acts.appendChild(full);
     txtw.appendChild(meta);
     txtw.appendChild(h);
     txtw.appendChild(desc);
-    txtw.appendChild(watch);
+    txtw.appendChild(acts);
     inr.appendChild(poster);
     inr.appendChild(txtw);
     mhHero.appendChild(back);
@@ -6855,39 +7027,45 @@
     moviesHubStyle();
     const seq = ++mhSeq;
     mhRenderChips();
-    if (mhNote) mhNote.textContent = 'Loading movies from the Internet Archive\u2026';
+    if (mhNote) mhNote.textContent = 'Loading popular movies through Xies Server\u2026';
     if (mhRows) mhRows.textContent = '';
     if (mhHero) mhHero.textContent = '';
     const heroBox = document.createElement('div');
     heroBox.className = 'mh-loading';
     heroBox.textContent = 'Loading movies\u2026';
     if (mhHero) mhHero.appendChild(heroBox);
-    const trendUrl = mhArchiveUrl(mhBuildQuery('', mhGenre), 30, 'downloads desc');
-    const rowDefs = mhGenre ? [] : [
-      ['Action & Adventure', 'action'],
-      ['Comedy', 'comedy'],
-      ['Sci-Fi & Horror', 'scifi'],
-      ['Animation', 'animation']
+    const genre = mhGenre;
+    const rssUrl = 'https://itunes.apple.com/us/rss/topmovies/limit=50/json';
+    const genreTerms = { action: 'marvel', comedy: 'comedy', drama: 'drama', scifi: 'star wars', horror: 'horror', animation: 'disney', romance: 'romance', mystery: 'mystery', western: 'western', classic: 'classic', documentary: 'documentary' };
+    const topJob = genre
+      ? mhFetchJson(mhItunesSearchUrl(genreTerms[genre] || genre, 30)).then((data) => (data && data.results ? data.results : []).map(mhFromItunes).filter(Boolean))
+      : mhFetchJson(rssUrl).then((data) => (data && data.feed && data.feed.entry ? data.feed.entry : []).map(mhFromRss).filter(Boolean));
+    const rowDefs = genre ? [] : [
+      ['Marvel & Superheroes', 'Marvel'],
+      ['Disney & Family', 'Disney'],
+      ['Star Wars & Space', 'Star Wars'],
+      ['Wizards & Fantasy', 'Harry Potter']
     ];
-    const rowJobs = rowDefs.map((r) => mhFetch(mhArchiveUrl(mhBuildQuery('', r[1]), 16, 'downloads desc'))
-      .then(mhDocs).then((items) => ({ title: r[0], items: items })).catch(() => ({ title: r[0], items: [] })));
-    Promise.all([mhFetch(trendUrl).then(mhDocs).catch(() => []), Promise.all(rowJobs)]).then((res) => {
+    const rowJobs = rowDefs.map((r) => mhFetchJson(mhItunesSearchUrl(r[1], 16))
+      .then((data) => ({ title: r[0], items: (data && data.results ? data.results : []).map(mhFromItunes).filter(Boolean) }))
+      .catch(() => ({ title: r[0], items: [] })));
+    Promise.all([topJob.catch(() => []), Promise.all(rowJobs)]).then((res) => {
       if (seq !== mhSeq || !moviesHubOn) return;
       const trend = res[0] || [];
       const rowResults = res[1] || [];
       if (!trend.length) {
         mhFeatured = [];
         mhRenderHero();
-        mhLoadingNote('No movies came back. Check the connection or try another genre.');
-        if (mhNote) mhNote.textContent = 'Internet Archive did not answer. Try again in a moment.';
+        mhLoadingNote('No movies came back. Check the connection or try again.');
+        if (mhNote) mhNote.textContent = 'The movie list did not load. Tap a genre or try again in a moment.';
         return;
       }
       mhFeatured = trend.slice(0, 5);
       mhFeatureIdx = 0;
       mhRenderHero();
-      const rows = [{ title: (mhGenre ? mhGenreLabel(mhGenre) : 'Trending') + ' Movies', items: trend }].concat(rowResults.filter((r) => r.items.length));
+      const rows = [{ title: (genre ? mhGenreLabel(genre) + ' Movies' : 'Trending Movies'), items: trend }].concat(rowResults.filter((r) => r.items.length));
       mhRenderRows(rows);
-      if (mhNote) mhNote.textContent = 'Free full movies stream inside Xies from the Internet Archive \u00b7 pick a poster to watch \u00b7 keyboard and mouse ready';
+      if (mhNote) mhNote.textContent = 'Popular movies from the iTunes Store \u00b7 Watch plays the official trailer \u00b7 Find full movie searches the whole film inside Xies';
       mhAutoHero();
     });
   }
@@ -6912,20 +7090,20 @@
     box.textContent = 'Searching movies\u2026';
     if (mhHero) mhHero.appendChild(box);
     if (mhHeroTimer) { clearInterval(mhHeroTimer); mhHeroTimer = null; }
-    mhFetch(mhArchiveUrl(mhBuildQuery(q, ''), 40, 'downloads desc')).then(mhDocs).catch(() => []).then((items) => {
+    mhFetchJson(mhItunesSearchUrl(q, 50)).then((data) => (data && data.results ? data.results : []).map(mhFromItunes).filter(Boolean)).catch(() => []).then((items) => {
       if (seq !== mhSeq || !moviesHubOn) return;
       if (!items.length) {
         mhFeatured = [];
         mhRenderHero();
         mhLoadingNote('No movies matched \u201c' + q + '\u201d. Try fewer words or another spelling.');
-        if (mhNote) mhNote.textContent = 'Search tries almost every movie in the Internet Archive';
+        if (mhNote) mhNote.textContent = 'Search finds almost every movie from the iTunes Store';
         return;
       }
       mhFeatured = items.slice(0, 4);
       mhFeatureIdx = 0;
       mhRenderHero();
       mhRenderRows([{ title: items.length + ' result' + (items.length === 1 ? '' : 's') + ' for \u201c' + q + '\u201d', items: items, grid: true }]);
-      if (mhNote) mhNote.textContent = 'Press a poster to watch the full movie inside Xies \u00b7 ' + items.length + ' found';
+      if (mhNote) mhNote.textContent = 'Press a poster to watch the official trailer \u00b7 ' + items.length + ' found';
       mhAutoHero();
     });
   }
