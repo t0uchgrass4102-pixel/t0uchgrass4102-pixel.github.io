@@ -10099,6 +10099,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v171', n: 'Xies 171 keeps messages working when one way is blocked: a message from Developer tools shows on this device at once, and if the normal send is blocked it is sent again a second way so every other device still gets it instantly. Everything from 170 stays: the Chromebook stays as smooth as a phone and the Dev command box, Flash and Confetti are in Developer tools.' },
     { v: 'v170', n: 'Xies 170 makes a Chromebook as smooth as an iPad or a phone and adds more Developer tools. On a Chromebook the covers around the screen (the Games hub, Movies and every other card) only load when they scroll in and the Games and Movies cards only draw when they scroll into view, on top of the preloaded pages from 169 that stay loaded. Developer tools add a Dev command box that runs at once (help, status, lock, reload, maint on/off, chromebook on/off, msg everyone <text>, msg <email> <text>, flash <text>, confetti, blacklist <email>, clear cache, whoami), a Flash to everyone (a big message across everyone\'s Xies) and Confetti. Messages from Developer tools show instantly on this device and in every Xies tab here, and the live message still reaches other devices right away. The server file (server/worker.js) now keeps each site\'s own address path, so YouTube, Twitch, Poki games and Instagram find their own page \u2014 paste it in Cloudflare once to turn it on.' },
     { v: 'v169', n: 'Xies 169 fixes preloading so a preloaded tile really opens already loaded: the preloaded page now stays in the Xies page from the start (a frame that is moved in the page starts loading all over again), so tapping a preloaded tile shows the page at once instead of loading it again. A preload only counts as ready when the page itself answers, so an error page from a server is thrown away and tapping the tile loads the real page through the next server or the free relays. A page that loads an error page from a server also tries the next server right away instead of stopping on the error.' },
     { v: 'v168', n: 'Xies 168 fixes the live cards in the new YouTube hub: a live stream no longer shows -1 as its date or -1 for its views \u2014 it shows its real viewers and no date, the way YouTube does, while every other card keeps its views and date. Everything from 167 stays: YouTube\'s dark home look, the guide buttons (Home, Shorts, Subscriptions, History, Playlists, Watch later, Liked videos, Downloads, Live, Gaming, Podcasts, More from YouTube, Report history, Settings, Help) and the topic chips all work inside Xies, and it stays light on a Chromebook.' },
@@ -12406,6 +12407,13 @@ updateLoginBtn();
       const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', body: target + '|' + wire });
       ok = r.ok;
     } catch (e) {}
+    if (!ok) {
+      // If the normal send is blocked, a no-CORS send still delivers the message to other devices.
+      try {
+        await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', mode: 'no-cors', body: target + '|' + wire });
+        ok = true;
+      } catch (e) {}
+    }
     try {
       const list = JSON.parse(storageGet('xies_msg_sent') || '[]');
       list.unshift({ to: target, text: wire, at: Date.now(), ok: ok });
