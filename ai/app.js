@@ -2090,11 +2090,12 @@ function makeCard(it){
 var a=acc();
 var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
 var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
-var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="auto";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";if(src)v.src=src;
+var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";
 v.addEventListener("playing",function(){poster.style.opacity="0";});
 v.addEventListener("loadeddata",function(){poster.style.opacity="0";});
 v.onerror=function(){if(it.playRaw&&v.src!==it.playRaw){v.src=it.playRaw;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".snd span");if(sb)sb.textContent="Video is not available";}};
 card.appendChild(v);
+card._arm=function(){if(!src||v.getAttribute("data-armed"))return;v.setAttribute("data-armed","1");v.preload="auto";v.src=src;};
 var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
 var info=document.createElement("div");info.className="info";
 var who=document.createElement("div");who.className="who";
@@ -2151,6 +2152,8 @@ es.forEach(function(en){
 var card=en.target;var v=card.querySelector("video");if(!v)return;
 if(en.isIntersecting&&en.intersectionRatio>0.55){
 if(card._played)return;card._played=true;
+if(card._arm)card._arm();
+var allC=feedEl.querySelectorAll(".card");for(var ci=0;ci<allC.length;ci++)if(allC[ci]===card){if(allC[ci+1]&&allC[ci+1]._arm)allC[ci+1]._arm();break;}
 try{v.muted=false;}catch(e){}
 var pr=v.play();
 if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});
@@ -2169,6 +2172,7 @@ emptyEl.style.display=list.length?"none":"block";
 if(!list.length){var a=acc();emptyEl.textContent=filterTab==="following"&&!a.following.length?"Follow creators to see them here. Tap Follow on a video.":"No videos to show yet. Scroll or search @username.";return;}
 list.forEach(function(it){feedEl.appendChild(makeCard(it));});
 observeCards();
+if(!io&&feedEl.firstChild&&feedEl.firstChild._arm)feedEl.firstChild._arm();
 }
 window.xiesFeed=function(list,append){
 if(!Array.isArray(list))return;
@@ -2362,9 +2366,9 @@ updateLoginBtn();
   }
   async function tiktokFeedList(primary, wantMore) {
     if (!wantMore && ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
-    const list = (wantMore && ttFeedCache) ? ttFeedCache.data.slice() : [];
+    const base = (wantMore && ttFeedCache) ? ttFeedCache.data.slice() : [];
     const seen = {};
-    list.forEach((v) => { seen[v.id] = 1; });
+    base.forEach((v) => { seen[v.id] = 1; });
     const targets = [];
     if (primary) targets.push({ url: tiktokEmbedUrl(primary), handle: String(primary).replace(/^@/, '') });
     TT_FEED_HANDLES.forEach((h) => {
@@ -2373,29 +2377,38 @@ updateLoginBtn();
       const u = tiktokEmbedUrl(h);
       if (!targets.some((x) => x.url === u)) targets.push({ url: u, handle: key });
     });
+    const maxTargets = primary ? 2 : (wantMore ? 8 : 10);
     if (!targets.length) {
       ttFeedLoaded = {};
-      TT_FEED_HANDLES.slice(0, 4).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
+      TT_FEED_HANDLES.slice(0, maxTargets).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
     }
-    const maxTargets = primary ? 2 : 4;
-    let added = 0;
-    for (let i = 0; i < Math.min(targets.length, maxTargets); i++) {
+    // Read several creators' pages at the same time, then take one video from each creator
+    // in turn, so For You mixes many accounts instead of showing one account's videos.
+    const got = await Promise.all(targets.slice(0, maxTargets).map(async (t) => {
       try {
-        const html = await tiktokFetchHtml(targets[i].url);
+        const html = await tiktokFetchHtml(t.url);
         const st = tiktokStateFromHtml(html);
-        if (!st || !Array.isArray(st.videoList)) continue;
-        const author = String((st.userInfo && st.userInfo.uniqueId) || targets[i].handle || 'tiktok');
-        st.videoList.forEach((v) => {
-          const it = tiktokFeedItem(v, author);
-          if (it.id && !seen[it.id]) {
-            seen[it.id] = 1;
-            list.push(it);
-            added++;
-          }
-        });
-        if (!primary) ttFeedLoaded[targets[i].handle] = 1;
-      } catch (e) {}
+        if (!st || !Array.isArray(st.videoList)) return [];
+        const author = String((st.userInfo && st.userInfo.uniqueId) || t.handle || 'tiktok');
+        if (!primary) ttFeedLoaded[t.handle] = 1;
+        return st.videoList.map((v) => tiktokFeedItem(v, author));
+      } catch (e) { return []; }
+    }));
+    const fresh = [];
+    let more = true;
+    for (let r = 0; more && r < 80; r++) {
+      more = false;
+      for (let i = 0; i < got.length; i++) {
+        const arr = got[i];
+        if (!arr || r >= arr.length) continue;
+        more = true;
+        const it = arr[r];
+        if (!it || !it.id || seen[it.id]) continue;
+        seen[it.id] = 1;
+        fresh.push(it);
+      }
     }
+    const list = base.concat(fresh);
     if (!list.length) {
       const saved = tiktokSavedList();
       if (saved && saved.length) {
@@ -2405,19 +2418,19 @@ updateLoginBtn();
       return null;
     }
     ttFeedCache = { t: Date.now(), data: list };
-    if (wantMore) return added > 0 ? list.slice(-added) : [];
+    if (wantMore) return fresh.length ? fresh : [];
     tiktokSaveList(list);
     return list;
   }
   function tiktokSavedList() {
     try {
       const o = JSON.parse(storageGet('xies_tt_feed_saved') || 'null');
-      if (o && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
+      if (o && o.v === 2 && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
     } catch (e) {}
     return [];
   }
   function tiktokSaveList(list) {
-    try { storageSet('xies_tt_feed_saved', JSON.stringify({ t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
+    try { storageSet('xies_tt_feed_saved', JSON.stringify({ v: 2, t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
   }
   let ttMoreBusy = false;
   async function tiktokFeedMore(tab) {
@@ -3117,7 +3130,7 @@ updateLoginBtn();
     const down = list.filter((s) => serverHealth[s] && !serverHealth[s].ok);
     if (up.length) {
       const fastest = up.slice().sort((a, b) => serverHealth[a].ms - serverHealth[b].ms)[0];
-      return up.length + ' of ' + list.length + ' free server' + (list.length === 1 ? '' : 's') + ' connected (' + fastest + ', ' + srvMs(serverHealth[fastest].ms) + ' ms). Pages and games use ' + (up.length === 1 ? 'it' : 'them') + ' first; if a server goes down Xies switches to the next one, then free relays.' + (down.length ? ' Down now: ' + down.join(', ') + '.' : '');
+      return up.length + ' of ' + list.length + ' free server' + (list.length === 1 ? '' : 's') + ' connected (' + srvMs(serverHealth[fastest].ms) + ' ms). Pages and games use ' + (up.length === 1 ? 'it' : 'them') + ' first; if a server goes down Xies switches to the next one, then free relays.' + (down.length ? ' Down now: ' + down.length + '.' : '');
     }
     return 'Your free server' + (list.length === 1 ? ' is' : 's are') + ' not answering right now. Xies is using free relays until a server comes back.';
   }
@@ -3156,7 +3169,7 @@ updateLoginBtn();
       const prev = serverHealth[srv];
       if (ok && prev && prev.ok && prev.ms && prev.ms < ms) ms = prev.ms;
       serverHealth[srv] = { ok: ok, ms: ms, at: Date.now() };
-      srvNoteChange('server:' + srv, list.length === 1 ? 'Your Xies Server' : ('Server ' + srv.replace(/^https:\/\//, '')), ok, ms);
+      srvNoteChange('server:' + srv, list.length === 1 ? 'Your Xies Server' : ('Xies Server ' + (list.indexOf(srv) + 1)), ok, ms);
       paintServerPill();
     }));
     serverChecking = false;
@@ -3241,9 +3254,10 @@ updateLoginBtn();
   }
   function serverRows() {
     const rows = [];
-    serverList().forEach((u) => {
+    const list = serverList();
+    list.forEach((u, i) => {
       const h = serverHealth[u];
-      rows.push({ label: serverList().length === 1 ? 'Your Xies Server' : ('Server ' + u.replace(/^https:\/\//, '')), sub: u, kind: 'server', ok: h ? h.ok : undefined, ms: h ? srvMs(h.ms) : 0 });
+      rows.push({ label: list.length === 1 ? 'Your Xies Server' : ('Xies Server ' + (i + 1)), sub: '', kind: 'server', ok: h ? h.ok : undefined, ms: h ? srvMs(h.ms) : 0 });
     });
     RELAY_CHECKS.forEach((r) => {
       const h = relayHealth[r.name];
@@ -4631,7 +4645,7 @@ updateLoginBtn();
       (checked
         ? 'Live check from this device: loaded through relay: ' + (ok.join(', ') || 'none') + '; failed: ' + (fail.join(', ') || 'none') + '.'
         : 'Last recheck from the owner\'s phone network (2026-12-19): loaded through relay: ' + (ok.join(', ') || 'none') + '; failed: ' + (fail.join(', ') || 'none') + '; not checked: ' + (unknown.join(', ') || 'none') + '.') +
-      ' To fix Xies websites: use Fix Xies, turn on the free Xies Server in Settings (school networks can block free relays), reload Xies, clear the page cache, and try the sites again.';
+      ' To fix Xies websites: use Fix Xies, reload Xies, clear the page cache, and try the sites again (school networks can block free relays, and the built-in Xies Servers get around that).';
   }
   function xiesFixContext() {
     return '\n\nXies websites for fixing: ' + siteReportText();
@@ -5237,7 +5251,7 @@ updateLoginBtn();
   function xiesSelfCheck() {
     let engine = 'bing';
     try { engine = storageGet('xies_search_engine') || 'bing'; } catch (e) {}
-    return 'server ' + (serverBase() ? 'on (' + serverBase() + ')' : 'not set') +
+    return 'server ' + (serverBase() ? 'on' : 'not set') +
       ', search engine ' + engine +
       ', internet ' + (navigator.onLine ? 'online' : 'offline') +
       ', JavaScript loaded.';
@@ -9373,6 +9387,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v152', n: 'Xies 152 makes TikTok For You a real mix of creators: Xies reads ten creator pages at once and takes one video from each creator in turn (loading more creators as you scroll), so For You is not one account\'s videos, and each video only loads when it comes into view so it plays smoothly. The Xies Server section is gone from Settings and server addresses no longer show anywhere (the server list now says Xies Server 1, 2\u2026), so nobody can just copy the servers.' },
     { v: 'v151', n: 'Xies 151 makes TikTok For You fill in right away: the For You page now waits until the new TikTok page is ready before the videos go in, so opening TikTok no longer stays on Loading videos until you reload (and the retry always runs even if the page was still loading). The real TikTok like, comment, bookmark and share counts still fill in as each video comes into view.' },
     { v: 'v150', n: 'Xies 150 fills in the real TikTok counts on the For You feed: as each video comes into view, Xies reads that video\'s TikTok page through the Xies Servers, so the like, comment, bookmark and share buttons show the same numbers as TikTok.' },
     { v: 'v149', n: 'Xies 149 gives TikTok its real For You look: TikTok\'s own dark desktop layout with the sidebar (Search, For You, Shop, Explore, Following, Short dramas, LIVE, Upload, Profile, More) and a full-height For You video feed that shows the creator, Follow button, caption and sound, the like, comment, save and share buttons, up and down arrows to jump between videos, and a play bar with play/pause, time, a seek bar, mute, CC and full screen. On smaller screens the For You/Following top bar and the Home/Search/Profile bar stay.' },
@@ -9620,7 +9635,6 @@ updateLoginBtn();
   }
   function paintGamesCloud() {
     const on = gamesCloudOn();
-    const host = gameServerHost();
     if (ghCloud) {
       ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
       ghCloud.setAttribute('aria-label', 'Cloud loading ' + (on ? 'on' : 'off') + ', click to turn it ' + (on ? 'off' : 'on'));
@@ -9629,9 +9643,7 @@ updateLoginBtn();
       if (lbl) lbl.textContent = on ? 'Cloud on' : 'Cloud off';
     }
     if (ghNote) ghNote.textContent = on
-      ? (host
-        ? 'Cloud on \u00b7 every game opens the real game through the Xies Server (' + host + ') \u00b7 tap Cloud to turn it off'
-        : 'Cloud on \u00b7 every game opens the real game through the Xies Server as soon as it answers \u00b7 tap Cloud to turn it off')
+      ? 'Cloud on \u00b7 every game opens the real game through the Xies Server as soon as it answers \u00b7 tap Cloud to turn it off'
       : 'Cloud off \u00b7 every game opens the real game through the free relay \u00b7 tap Cloud to turn it back on';
   }
   function renderGames(query) {

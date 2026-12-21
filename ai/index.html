@@ -1835,38 +1835,6 @@
           <div><strong>Fix Xies</strong><span class="setting-desc">Fix the website yourself, or save a website fix.</span></div>
           <button class="settings-btn" id="fixBtn" type="button">Open</button>
         </div>
-        <div class="setting-row" style="display:block">
-          <div>
-            <strong>Xies Server</strong>
-            <span class="setting-desc">Optional free servers for faster pages and full games: Cloudflare Workers, Render, Deno or Oracle. Add more than one and Xies switches if one goes down. Leave blank for free relays.</span>
-          </div>
-          <div class="bg-url-row">
-            <input id="serverUrl" class="access-input" type="text" inputmode="url" placeholder="https://one.workers.dev, https://two.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button class="ai-send" id="serverSave" type="button">Save</button>
-          </div>
-          <p class="review-note" id="serverNote">No server yet. Xies uses free relays and fast video APIs.</p>
-          <details class="free-server" id="freeServer" style="margin-top:8px;border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:8px 10px">
-            <summary style="cursor:pointer;font-weight:700;font-size:.85rem">Free servers (free forever, $0)</summary>
-            <div class="free-card" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)">
-              <strong style="font-size:.83rem">Cloudflare Workers — easiest, no card needed</strong>
-              <p style="margin:4px 0;font-size:.78rem;line-height:1.45;opacity:.85">100,000 requests/day, always on. Open dash.cloudflare.com → Workers &amp; Pages → Create → Worker, paste the Xies Server code, tap Deploy, copy the workers.dev address it gives you, paste it into Xies Server above and tap Save.</p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="settings-btn" id="copyWorkerBtn" type="button">Copy server code</button>
-                <a class="settings-btn" href="/xies-server.js" download="xies-server.js" style="text-decoration:none">Download file</a>
-                <a class="settings-btn" href="/xies-server.js" target="_blank" rel="noopener" style="text-decoration:none">Open server code</a>
-              </div>
-            </div>
-            <div class="free-card" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)">
-              <strong style="font-size:.83rem">Oracle Cloud Always Free (best free VPS)</strong>
-              <p style="margin:4px 0;font-size:.78rem;line-height:1.45;opacity:.85">Up to 4 Arm cores and 24 GB RAM in total (1 big VM or up to 4 small ones), plus 2 small AMD VMs, 200 GB storage and 10 TB outbound per month. Card needed only to verify, stays free inside those limits. Run node server/node-server.mjs on the VM and paste its https:// address into Xies Server above.</p>
-            </div>
-            <div class="free-card" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)">
-              <strong style="font-size:.83rem">Google Cloud always free (backup server)</strong>
-              <p style="margin:4px 0;font-size:.78rem;line-height:1.45;opacity:.85">One small e2-micro VM (1 GB RAM, 30 GB disk, 1 GB free outbound per month, US regions). Card needed. Run node server/node-server.mjs on it and paste its https:// address into Xies Server above.</p>
-            </div>
-            <p class="review-note" style="margin-top:8px">Add more than one free server and Xies checks each one, uses the fastest healthy server first, switches to the next if one goes down, then falls back to free relays. Nothing here costs money.</p>
-          </details>
-        </div>
         <div class="setting-row">
           <div><strong>Update log</strong><span class="setting-desc">See what changed in every Xies update.</span></div>
           <button class="settings-btn" id="updatesBtn" type="button">Open</button>
@@ -2176,6 +2144,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=151&b=1"></script>
+<script src="/ai/app.js?v=152&b=1"></script>
 </body>
 </html>

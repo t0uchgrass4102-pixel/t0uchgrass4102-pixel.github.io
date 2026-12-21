@@ -1,1 +1,1 @@
-{"version":"2026-12-20.151","notes":"Xies 151 update: TikTok For You now fills in as soon as it opens (the videos wait for the new TikTok page to be ready instead of being dropped), plus the real TikTok like, comment, bookmark and share counts on each video"}
+{"version":"2026-12-20.152","notes":"Xies 152 update: TikTok For You mixes many creators (one video from each creator in turn, more as you scroll) and loads each video only as it comes up so it plays smoothly; the Xies Server section is gone from Settings and server addresses are hidden from the server list"}
