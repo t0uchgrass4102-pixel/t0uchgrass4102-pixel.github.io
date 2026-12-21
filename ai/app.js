@@ -4365,17 +4365,25 @@ updateLoginBtn();
     const target = next + '/p/' + url;
     loadEmbed(tab, target, true);
     let loaded = false;
+    const tryNext = () => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
+      if (String(tab.frame.getAttribute('src') || '') !== target) return;
+      loadProxiedPage(tab, url, seq);
+    };
     try {
       tab.frame.addEventListener('load', () => {
         try { if (String(tab.frame.src) === target) loaded = true; } catch (e) {}
+        if (!loaded) return;
+        // A real page that loaded from the Xies Server reports back through its own script.
+        // An error page from the server (Bad gateway, a block page) never reports, so Xies
+        // moves on to the next server instead of stopping on the error page.
+        setTimeout(tryNext, 1600);
       }, { once: true });
     } catch (e) {}
     setTimeout(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
-      // The page itself loaded from this Xies Server: no need to try the next one.
-      if (loaded) { tab.proxyGotReport = true; return; }
+      if (String(tab.frame.getAttribute('src') || '') !== target) return;
       // This Xies Server did not answer in time: retry automatically on the next one before any error shows.
-      tab.proxyGotReport = false;
       loadProxiedPage(tab, url, seq);
     }, cbModeOn() ? 4500 : 5500);
     return true;
@@ -4531,7 +4539,9 @@ updateLoginBtn();
       '.tile.done .tile-bar i{width:100%;opacity:1;animation:none;transition:width .16s linear}' +
       '@keyframes tileBarMove{from{transform:translateX(-45%)}to{transform:translateX(260%)}}' +
       '#xiesPreloadHost{position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}' +
-      '.xies-preload-frame{position:fixed;left:-9999px;top:0;width:414px;height:760px;border:0;visibility:hidden;opacity:0;pointer-events:none}' +
+      // Preloaded pages live right in the Xies page from the start: a frame that is moved in the
+      // page starts loading again, so opening a preloaded tile only shows its frame instead.
+      '.xies-preload-frame{position:absolute;left:0;top:0;width:100%;height:100%;border:0;visibility:hidden;opacity:0;pointer-events:none;z-index:0}' +
       '.recent-head{margin:26px 0 10px;text-align:left;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#b39ddb}' +
       '#recentTiles{margin-top:0}' +
       '.start-note{color:#b9a3d6;font-size:.72rem;margin:24px auto 0;max-width:420px}' +
@@ -4842,6 +4852,23 @@ updateLoginBtn();
       preloadFrames.set(job.key, item);
       preloadQueued[job.key] = 'done';
       let finished = false;
+      let reportTimer = null;
+      const markReady = () => {
+        if (preloadFrames.get(job.key) !== item) return;
+        if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
+        if (item.state === 'ready') return;
+        item.state = 'ready';
+        tilePrefetchAt[job.key] = Date.now();
+        tileBarState(job.url, 'done');
+      };
+      item.onReport = markReady;
+      const drop = () => {
+        if (preloadFrames.get(job.key) !== item) return;
+        removePreload(job.key);
+        preloadQueued[job.key] = '';
+        tileBarState(job.url, 'fail');
+        setTimeout(runTilePrefetch, 160);
+      };
       const finish = (ok) => {
         if (finished) return;
         finished = true;
@@ -4851,21 +4878,21 @@ updateLoginBtn();
           setTimeout(runTilePrefetch, 120);
           return;
         }
-        if (ok) {
-          item.state = 'ready';
-          tilePrefetchAt[job.key] = Date.now();
-          tileBarState(job.url, 'done');
-        } else {
-          removePreload(job.key);
-          preloadQueued[job.key] = '';
-          tileBarState(job.url, 'fail');
-        }
+        if (!ok) { drop(); return; }
+        item.loaded = true;
+        if (item.state === 'ready') { setTimeout(runTilePrefetch, 160); return; }
+        // A page that loaded from the Xies Server reports back through its own script, so only a
+        // real page is marked ready. An error page or a block page never reports and is dropped,
+        // so tapping the tile loads it again the normal way instead of opening the error.
+        reportTimer = setTimeout(() => { if (item.state !== 'ready') drop(); }, 1800);
         setTimeout(runTilePrefetch, 160);
       };
       frame.addEventListener('load', () => finish(true));
       const timer = setTimeout(() => finish(false), cbModeOn() ? 9000 : 11000);
       frame.src = srv + '/p/' + job.url;
-      preloadHostEl.appendChild(frame);
+      // The frame lives in the page from the start, so opening it never moves it in the page
+      // (a moved iframe starts loading again) and the page that was preloaded stays loaded.
+      viewportEl.appendChild(frame);
     }
   }
   function claimPreloadedFrame(url) {
@@ -4883,20 +4910,22 @@ updateLoginBtn();
     const item = claimPreloadedFrame(url);
     if (!item) return false;
     const frame = item.iframe;
-    const ready = item.state === 'ready';
+    const ready = item.state === 'ready' || item.loaded === true;
     frame.className = 'frame';
     frame.removeAttribute('title');
     frame.removeAttribute('tabindex');
     frame.removeAttribute('aria-hidden');
     const old = tab.frame;
     if (old && old !== frame && old.parentNode) old.parentNode.removeChild(old);
-    viewportEl.appendChild(frame);
+    // The preloaded frame already lives in the page, so it is shown where it is and the page
+    // that was preloaded stays loaded (moving a frame would load it again from the start).
+    if (frame.parentNode !== viewportEl) viewportEl.appendChild(frame);
     tab.frame = frame;
     tab.loading = !ready;
     tab.rawHtml = null;
     tab.title = item.title || siteHostOf(url) || 'Page';
     tab.pageUrl = url;
-    tab.proxyGotReport = ready;
+    tab.proxyGotReport = item.state === 'ready';
     tab.proxyTried = (item.servers || []).slice();
     tileBarState(url, 'done');
     if (!ready) {
@@ -5320,8 +5349,11 @@ updateLoginBtn();
         if (item && item.iframe && item.iframe.contentWindow === e.source) {
           if (data.type === 'proxy-url') {
             if (typeof data.title === 'string' && data.title.trim()) item.title = data.title.trim().slice(0, 80);
-            item.state = 'ready';
-            tileBarState(item.url, 'done');
+            if (typeof item.onReport === 'function') item.onReport();
+            else {
+              item.state = 'ready';
+              tileBarState(item.url, 'done');
+            }
           }
           return;
         }
@@ -10065,6 +10097,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v169', n: 'Xies 169 fixes preloading so a preloaded tile really opens already loaded: the preloaded page now stays in the Xies page from the start (a frame that is moved in the page starts loading all over again), so tapping a preloaded tile shows the page at once instead of loading it again. A preload only counts as ready when the page itself answers, so an error page from a server is thrown away and tapping the tile loads the real page through the next server or the free relays. A page that loads an error page from a server also tries the next server right away instead of stopping on the error.' },
     { v: 'v168', n: 'Xies 168 fixes the live cards in the new YouTube hub: a live stream no longer shows -1 as its date or -1 for its views \u2014 it shows its real viewers and no date, the way YouTube does, while every other card keeps its views and date. Everything from 167 stays: YouTube\'s dark home look, the guide buttons (Home, Shorts, Subscriptions, History, Playlists, Watch later, Liked videos, Downloads, Live, Gaming, Podcasts, More from YouTube, Report history, Settings, Help) and the topic chips all work inside Xies, and it stays light on a Chromebook.' },
     { v: 'v167', n: 'Xies 167 gives YouTube its real look inside Xies: the YouTube hub now looks and works like YouTube\'s own home page — the dark YouTube look with the top bar (guide button, YouTube logo, search bar with the mic, Create, Notifications and your avatar), the left guide (Home, Shorts, Subscriptions, You with History, Playlists, Watch later, Liked videos and Downloads, Explore with Live, Gaming and Podcasts, More from YouTube, Report history, Settings and Help) and the topic chips at the top (All, Gaming, Music, Dhar Mann, Storytelling, Mixes, Shelters, Secondary schools, Field goals, Indie pop music, Seasons, Live, Podcasts, News and Comedy). Every guide button opens that page on YouTube inside Xies, every chip searches YouTube right in the hub, and every video card (big picture, length, channel letter, title, channel and views with the date) plays the video inside Xies. On a Chromebook the hub stays light: 12 cards at a time, pictures only load as you scroll, and no animations or shadows.' },
     { v: 'v166', n: 'Xies 166 makes Chromebook mode lighter and smoother: the every-4-second Chromebook check (Linewize, page markers and the browser check) no longer runs while Chromebook mode is already on, so a Chromebook stops re-checking every few seconds and spends that time on pages, videos and games \u2014 as smooth as Xies on a phone. Everything from the big 165 update stays: the blank-page watch on every page, the tab-switch video pause, the lighter Chromebook CSS, Super AI with the Super thinking level and all the real games.' },
