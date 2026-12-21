@@ -74,7 +74,7 @@
   const QUICK_LINKS = [
     { name: 'YouTube', url: 'https://www.youtube.com/', color: '#ef4444', letter: 'Y' },
     { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
-    { name: 'Roblox', url: 'https://now.gg/games/roblox-mini-games.html', color: '#e11d48', letter: 'R' },
+    { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
     { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
     { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
     { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
@@ -499,7 +499,7 @@
     music: 'https://music.youtube.com/',
     amazon: 'https://www.amazon.com/',
     github: 'https://github.com/',
-    roblox: 'https://now.gg/games/roblox-mini-games.html',
+    roblox: 'https://www.roblox.com/',
     fortnite: 'https://www.fortnite.com/',
     minecraft: 'https://www.minecraft.net/',
     fnf: 'https://www.crazygames.com/game/friday-night-funkin',
@@ -8835,6 +8835,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v146', n: 'Xies 146 sends Roblox back to roblox.com: the Roblox tile, typing roblox and the Games hub Roblox card now open roblox.com again through the Xies Servers, so you can log in and play the games on Roblox instead of being sent to now.gg, which does not work. Pages still stay in their sandbox, so Roblox cannot send the whole Xies window away.' },
     { v: 'v145', n: 'Xies 145 turns off everything that can cause YouTube errors while you are on YouTube, and turns it all back on when you leave. Going on YouTube now also turns off Chromebook mode (its request and header rewriting can trip YouTube\'s embed security check), on top of ad blocking, popup blocking, Cloak and ReCloak, and Chromebook mode no longer switches itself back on while you are on YouTube; the moment you leave YouTube (another page, another tab, closing the tab or Home) they all come back exactly as they were.' },
     { v: 'v144', n: 'Xies 144 is the Preload update: Xies now loads your apps before you tap them. The home screen preloads up to eight app tiles and your recent sites in the background, warms the YouTube hub list and the TikTok feed, and keeps the pages loaded — tapping an app opens it already loaded, and a page that is still loading keeps loading in the tab instead of starting over, so the loading screens and retries for apps that are already loaded are gone.' },
     { v: 'v143', n: 'Xies 143 fixes the Google robot check page for good: if you land on Google\'s "unusual traffic" /sorry page, Xies reads the search it was checking and opens the clean Xies results page (with DuckDuckGo and Bing results when Google blocks the Xies Servers), and a Google search link with extra bits or a trailing slash still opens the results page.' },
@@ -9012,7 +9013,7 @@ viewEl.appendChild(body);}
     { id: 'eaglercraft', name: 'Eaglercraft', tag: 'Play Minecraft in your browser · official 1.8.8', art: 'EC', c1: '#3b1d6e', c2: '#16a34a', kind: 'eaglercraft', url: 'https://eaglercraft.com/play' },
     { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Official browser Classic · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/', maint: 'Minecraft Classic is getting fixed and will be back very soon.' },
     { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'MinecraftWeb launcher 26.3 · play in browser', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://minecraftweb.pages.dev/', maint: 'Minecraft: Java Edition is getting fixed and will be back very soon.' },
-    { id: 'roblox', name: 'Roblox', tag: 'Real Roblox in the browser · now.gg', art: 'RBX', c1: '#3b0764', c2: '#e2231a', kind: 'url', url: 'https://now.gg/games/roblox-mini-games.html' },
+    { id: 'roblox', name: 'Roblox', tag: 'Real Roblox · log in and play', art: 'RBX', c1: '#3b0764', c2: '#e2231a', kind: 'url', url: 'https://www.roblox.com/' },
     { id: 'brookhaven', name: 'Brookhaven RP', tag: 'Roblox roleplay in the browser · now.gg', art: 'BRK', c1: '#312e81', c2: '#f472b6', kind: 'url', url: 'https://now.gg/apps/mini-games-rb/19905/Brookhaven.html' },
     { id: 'bloxd', name: 'Bloxd.io', tag: 'Voxel sandbox · play with friends', art: 'BLX', c1: '#3b0764', c2: '#16a34a', kind: 'url', url: 'https://bloxd.io/' },
     { id: 'slither', name: 'Slither.io', tag: 'Multiplayer snake · play now', art: 'SL', c1: '#14532d', c2: '#84cc16', kind: 'url', url: 'https://slither.io/' },
