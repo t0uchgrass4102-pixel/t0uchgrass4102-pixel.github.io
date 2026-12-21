@@ -1,0 +1,25 @@
+name: Chromebook activities sim
+
+on:
+  push:
+    paths:
+      - '.github/workflows/chromebook-activities.yml'
+      - 'probe/**'
+  workflow_dispatch:
+
+jobs:
+  activities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright Chromium
+        run: |
+          npm init -y >/dev/null 2>&1
+          npm i playwright >/dev/null 2>&1
+          npx playwright install --with-deps chromium
+      - name: Run the Chromebook activities
+        run: node probe/chromebook-activities.mjs
