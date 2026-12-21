@@ -1873,7 +1873,7 @@ viewEl.appendChild(body);}
       '<section class="view" id="view"></section>' +
       '<script>' + js + '<\/script></body></html>';
   }
-  function tiktokHubDoc(rawUrl) {
+  function tiktokHubDoc(rawUrl, tag) {
     const chips = TIKTOK_CREATORS.map((c) =>
       '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
       '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
@@ -2016,6 +2016,7 @@ svg{display:block}
 function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),"*");}catch(e){}}
 function go(u){send({type:"navigate",url:u});}
 var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view"),toastEl=document.getElementById("toast");
+window.xiesFeedTag=__SEQ__;
 var items=[],filterTab="foryou",searchText="",io=null,toastT=null,xiesSrv=__SRV__;
 var I={
 play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>',
@@ -2298,7 +2299,7 @@ viewEl.appendChild(body);
 }
 updateLoginBtn();
 })();
-`.replace('__SRV__', JSON.stringify(hubSrv)).replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
+`.replace('__SRV__', JSON.stringify(hubSrv)).replace('__SEQ__', String(Number(tag) || 0)).replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' + css + '</style></head><body>' +
       '<div class="app">' +
@@ -2471,29 +2472,49 @@ updateLoginBtn();
       });
     });
   }
+  function hubWin(tab, seq) {
+    let w = null;
+    try { w = tab.frame.contentWindow; } catch (e) {}
+    if (!w || typeof w.xiesFeed !== 'function' || w.xiesFeedTag !== seq) return null;
+    return w;
+  }
   function loadTikTokHubFeed(tab, seq, rawUrl) {
+    const deliver = (list) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab) || !list || !list.length) return false;
+      const w = hubWin(tab, seq);
+      if (!w) return false;
+      try { w.xiesFeed(list.slice(0, 36)); return true; } catch (e) { return false; }
+    };
+    const waitDeliver = (list, tries) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      if (deliver(list)) return;
+      if (tries > 0) setTimeout(() => waitDeliver(list, tries - 1), 200);
+    };
+    const waitFail = (tries) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      const w = hubWin(tab, seq);
+      if (w) {
+        try { w.xiesFeedFail(); } catch (e) {}
+        return;
+      }
+      if (tries > 0) setTimeout(() => waitFail(tries - 1), 200);
+    };
+    // The For You page may still be loading its script when the videos are ready,
+    // so wait for that exact page to be ready instead of dropping the videos.
     tiktokFeedList('').then((list) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       if (!list || !list.length) throw new Error('empty');
-      let w = null;
-      try { w = tab.frame.contentWindow; } catch (e) {}
-      if (!w || typeof w.xiesFeed !== 'function') return;
-      w.xiesFeed(list.slice(0, 36));
+      waitDeliver(list, 60);
     }).catch(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-      let w = null;
-      try { w = tab.frame.contentWindow; } catch (e) {}
-      if (!w || typeof w.xiesFeed !== 'function') return;
       // Try once more by itself in a few seconds so TikTok never stays stuck on "busy".
       setTimeout(() => {
         if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
         tiktokFeedList('').then((list) => {
           if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-          if (list && list.length && w && typeof w.xiesFeed === 'function') w.xiesFeed(list.slice(0, 36));
-          else if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
-        }).catch(() => {
-          if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
-        });
+          if (list && list.length) waitDeliver(list, 20);
+          else waitFail(30);
+        }).catch(() => waitFail(30));
       }, 3500);
     });
   }
@@ -3740,7 +3761,7 @@ updateLoginBtn();
         tab.pageUrl = url;
         tab.title = 'TikTok';
         ensureSandboxFrame(tab);
-        tab.frame.srcdoc = tiktokHubDoc(url);
+        tab.frame.srcdoc = tiktokHubDoc(url, seq);
         renderTabs();
         if (tab.id === activeId) activateTab(tab.id);
         else syncChrome();
@@ -9352,6 +9373,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v151', n: 'Xies 151 makes TikTok For You fill in right away: the For You page now waits until the new TikTok page is ready before the videos go in, so opening TikTok no longer stays on Loading videos until you reload (and the retry always runs even if the page was still loading). The real TikTok like, comment, bookmark and share counts still fill in as each video comes into view.' },
     { v: 'v150', n: 'Xies 150 fills in the real TikTok counts on the For You feed: as each video comes into view, Xies reads that video\'s TikTok page through the Xies Servers, so the like, comment, bookmark and share buttons show the same numbers as TikTok.' },
     { v: 'v149', n: 'Xies 149 gives TikTok its real For You look: TikTok\'s own dark desktop layout with the sidebar (Search, For You, Shop, Explore, Following, Short dramas, LIVE, Upload, Profile, More) and a full-height For You video feed that shows the creator, Follow button, caption and sound, the like, comment, save and share buttons, up and down arrows to jump between videos, and a play bar with play/pause, time, a seek bar, mute, CC and full screen. On smaller screens the For You/Following top bar and the Home/Search/Profile bar stay.' },
     { v: 'v148', n: 'Xies 148 gets around Google\'s "unusual traffic" robot check: Google treats the Xies Servers as a robot, so Google searches and Google pages now load straight from your own device like a normal Chromebook request (a Google search uses Google\'s igu=1 page, which is made for frames), so you get real Google results and the reCAPTCHA is on google.com where it works.' },
