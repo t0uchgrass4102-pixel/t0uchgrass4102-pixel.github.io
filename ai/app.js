@@ -9770,6 +9770,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v162', n: 'Xies 162 locks the A code and makes the codes clear: the daily codes are now only B, C, D and F — B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day (no Re-cloak or Looper) and F is view only for 1 day (no AI, no Re-cloak or Looper). A is locked: typing an A code is no longer valid, and only developer emails get everything unlimited. Developer tools now open only for the developer email — the daily secret number still gives everything unlimited to any email, but never Developer tools. The join screen lists what each code gives in plain words and Developer tools shows only the B, C, D, F codes today.' },
     { v: 'v161', n: 'Xies 161 redoes the access codes: A is everything unlimited (until you stop it), B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day, E is limited for 30 days and F is view only for 1 day with no AI (you can see the site, but Re-cloak, Looper and AI are locked). Developer stays with developer emails only: a non-developer email that enters the A code gets everything unlimited but never Developer tools.' },
     { v: 'v160', n: 'Xies 160 goes back to fast: the v158 Chromebook limits are scrapped, so the home screen preloads up to 8 apps again two at a time (3 recent sites + 8 quick links), the quick links warm in the background again and the YouTube and TikTok feeds warm at home again; TikTok For You loads the next video, its covers and its counts right away again. TikTok For You also never waits for the slowest creator page anymore: it opens with the first 6 creator pages that answer within 3 seconds and only asks the two Xies Servers and the public relay, so opening TikTok is quick again. The study timer and the instant Developer tools messages stay.' },
     { v: 'v159', n: 'Xies 159 adds the Study timer: tap Study in the top bar, pick a focus length and a break length (25 and 5 minutes by default), then Start, Pause or Reset and watch the countdown in big text with a progress bar. When focus ends a gentle chime plays and the timer switches to a break, then back to focus when the break ends; focus sessions finished today are counted on this device, the timer keeps running if you close the panel, and everything stays inside Xies with no account and no sound files. Developer tools now sends messages with no delay: owner messages arrive instantly on a live connection (the 30 second check stays as a backup), and Developer tools also has Test instant message, Copy access report and a recent messages sent list.' },
@@ -11613,14 +11614,14 @@ updateLoginBtn();
     custom: null
   };
   const RC_TIERS = {
-    A: { label: 'Everything \\u00b7 unlimited', days: 0, all: true },
-    B: { label: 'Everything \\u00b7 1 year \\u00b7 a little limited', days: 365, all: true },
-    C: { label: 'Limited \\u00b7 1 week', days: 7, all: true },
-    D: { label: 'Very limited \\u00b7 1 day', days: 1, all: false },
-    E: { label: 'Limited \\u00b7 30 days', days: 30, all: true },
-    F: { label: 'View only \\u00b7 no AI \\u00b7 1 day', days: 1, all: false, ai: false }
+    A: { label: 'Locked · everything unlimited (developer emails only)', days: 0, all: true },
+    B: { label: 'Everything for 1 year · a little limited · no dev tools', days: 365, all: true },
+    C: { label: 'Limited for 1 week · no dev tools', days: 7, all: true },
+    D: { label: 'Very limited for 1 day · no Re-cloak or Looper', days: 1, all: false },
+    E: { label: 'Limited for 30 days', days: 30, all: true },
+    F: { label: 'View only for 1 day · no AI, no Re-cloak or Looper', days: 1, all: false, ai: false }
   };
-  const RC_TIER_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const RC_TIER_LETTERS = ['B', 'C', 'D', 'F'];
   const RC_DAY_MS = 86400000;
   const RC_KEYS = {
     cloak: 'xies_rc_cloak',
@@ -11760,7 +11761,7 @@ updateLoginBtn();
     const today = rcDailyNumber();
     const yest = rcDailyNumber(new Date(Date.now() - RC_DAY_MS));
     if (s === today || s === yest) return { owner: true, tier: 'A' };
-    const m = s.match(/^(\d{6})([A-F])$/);
+    const m = s.match(/^(\d{6})([BCDF])$/);
     if (!m || (m[1] !== today && m[1] !== yest)) return null;
     return { owner: false, tier: m[2], day: m[1] === today ? 'today' : 'yesterday' };
   }
@@ -12405,7 +12406,7 @@ updateLoginBtn();
         rcSaveBlacklist(rcReadBlacklist().filter((e) => e !== email));
         rcServerBlacklistPush(email);
         const code = rcNewRejoinCode();
-        const tier = RC_TIERS[rcDevBlacklistTier && rcDevBlacklistTier.value] ? rcDevBlacklistTier.value : 'A';
+        const tier = RC_TIERS[rcDevBlacklistTier && rcDevBlacklistTier.value] ? rcDevBlacklistTier.value : 'B';
         const entries = rcReadRejoin().filter((x) => String(x.email).toLowerCase() !== email);
         entries.unshift({ email: email, code: code, tier: tier, at: Date.now() });
         rcSaveRejoin(entries);
@@ -12603,7 +12604,7 @@ updateLoginBtn();
   }
   let rcPeopleQuery = '';
   function rcSavePersonEdit(email, tier, days) {
-    const t = RC_TIERS[tier] ? tier : 'A';
+    const t = RC_TIERS[tier] ? tier : 'B';
     const d = Math.max(0, Math.round(Number(days) || 0));
     const list = rcReadPeople().map((p) => {
       if (String(p.email).toLowerCase() !== email) return p;
@@ -12716,6 +12717,11 @@ updateLoginBtn();
     if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
     if (rcDevCodes) {
       rcDevCodes.textContent = '';
+      const head = document.createElement('div');
+      head.className = 'review-note';
+      head.style.margin = '4px 0 6px';
+      head.textContent = 'Daily codes today: B, C, D and F only (A is locked). Developer tools open for developer emails only.';
+      rcDevCodes.appendChild(head);
       RC_TIER_LETTERS.forEach((letter) => {
         const code = num + letter;
         const row = document.createElement('div');
@@ -12872,20 +12878,21 @@ updateLoginBtn();
     if (codeText) {
       const code = rcCheckCode(codeText);
       if (!code) {
-        rcJoinMsg.textContent = "That code isn't valid today. Codes change at midnight.";
+        rcJoinMsg.textContent = "That code isn't valid today. Today's codes are B, C, D and F only (A is locked), and they change at midnight.";
         rcJoinCodeInput.focus();
         return;
       }
       if (code.owner) {
         rcJoinCodeInput.value = '';
-        rcOpenOwner(email, 'Owner secret number');
+        if (rcIsOwnerEmail(email)) rcOpenOwner(email, 'Owner secret number');
+        else rcGrantAccess('A', 'number', 'Owner secret number', 0);
         return;
       }
       rcGrantAccess(code.tier, 'code', code.tier + ' code', 0);
       rcJoinCodeInput.value = '';
       return;
     }
-    rcJoinMsg.textContent = "Enter today's activation code to join, or ask the owner to add your email.";
+    rcJoinMsg.textContent = "Enter today's activation code (B, C, D or F) to join, or ask the owner to add your email.";
     rcJoinCodeInput.focus();
   }
   function rcLockDevice() {

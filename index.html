@@ -1438,21 +1438,22 @@
   <div class="joincard">
     <div class="joinlogo">X</div>
     <h1>Xies</h1>
-    <p>Join with your email. Owner emails get everything and Developer tools.</p>
+    <p>Join with your email. Developer emails get everything unlimited and Developer tools.</p>
     <form class="joinform" id="joinForm">
       <div class="rc-field">
         <label for="joinEmail">Your email</label>
         <input id="joinEmail" type="email" placeholder="name@school.org" autocomplete="email" autocapitalize="off" spellcheck="false">
       </div>
       <div class="rc-field">
-        <label for="joinCode">Activation code (owner emails can skip this)</label>
-        <input id="joinCode" type="text" placeholder="Today's code, if the owner gave you one" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label for="joinCode">Activation code (B, C, D or F — developer emails skip this)</label>
+        <input id="joinCode" type="text" placeholder="Today's B, C, D or F code" autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>
       <button type="submit">Join Xies</button>
     </form>
-    <p class="review-note" id="joinMsg">Enter your email to join. Today's code or yesterday's code works (A–F codes; spaces and dashes are fine); owner emails are unlimited.</p>
+    <p class="review-note" id="joinMsg">Enter your email and today's code (B, C, D or F — yesterday's code also works, spaces and dashes are fine). Developer emails skip the code.</p>
+    <p class="review-note" id="joinCodesHelp"><b>B</b> — everything for 1 year (a little limited)<br><b>C</b> — limited for 1 week<br><b>D</b> — very limited for 1 day (no Re-cloak or Looper)<br><b>F</b> — view only for 1 day (no AI, no Re-cloak or Looper)<br><b>A is locked</b> — only developer emails get everything unlimited, and Developer tools only open for the developer email.</p>
     <p class="review-note">Your email is shared with the Xies owner through the Xies Server so they can see who joined, see if you are online and send you a message. Nothing is sold or shown to anyone else.</p>
-    <p class="review-note">The owner's secret number also opens Developer tools.</p>
+    <p class="review-note">The developer's daily secret number in the code box gives everything unlimited (Developer tools still need the developer email).</p>
   </div>
 </div>
 <div class="app">
@@ -1838,7 +1839,7 @@
           <button class="settings-btn" id="looperBtn" type="button">Open</button>
         </div>
         <div class="setting-row rc-hidden" id="devRow">
-          <div><strong>Developer tools</strong><span class="setting-desc">Today's secret number, A–F codes and email access.</span></div>
+          <div><strong>Developer tools</strong><span class="setting-desc">Today's secret number, B, C, D and F codes and email access.</span></div>
           <button class="settings-btn" id="devToolsBtn" type="button">Open</button>
         </div>
         <div class="setting-row">
@@ -2003,7 +2004,7 @@
           <div class="rc-field"><label for="devPersonEmail">Email</label><input id="devPersonEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         </div>
         <div class="rc-row" style="margin-top:8px">
-          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="A">A · Everything · unlimited</option><option value="B">B · Everything · 1 year · a little limited</option><option value="C">C · Limited · 1 week</option><option value="D">D · Very limited · 1 day</option><option value="E">E · Limited · 30 days</option><option value="F">F · View only · no AI · 1 day</option></select></div>
+          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="B">B · Everything for 1 year · a little limited · no dev tools</option><option value="C">C · Limited for 1 week · no dev tools</option><option value="D">D · Very limited for 1 day · no Re-cloak or Looper</option><option value="F">F · View only for 1 day · no AI, no Re-cloak or Looper</option></select></div>
           <div class="rc-field"><label for="devPersonDays">Extra days (0 = use tier)</label><input id="devPersonDays" type="number" min="0" max="365" value="0"></div>
         </div>
         <div class="rc-row" style="margin-top:10px">
@@ -2035,7 +2036,7 @@
         <p class="review-note" style="margin-top:12px">Blacklist (blocked emails can never join again unless you unblacklist them):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devBlacklistEmail">Email to blacklist (instant)</label><input id="devBlacklistEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-          <div class="rc-field"><label for="devBlacklistTier">After unblacklist, new code gives</label><select id="devBlacklistTier"><option value="A">A · Everything · unlimited</option><option value="B">B · Everything · 1 year · a little limited</option><option value="C">C · Limited · 1 week</option><option value="D">D · Very limited · 1 day</option><option value="E">E · Limited · 30 days</option><option value="F">F · View only · no AI · 1 day</option></select></div>
+          <div class="rc-field"><label for="devBlacklistTier">After unblacklist, new code gives</label><select id="devBlacklistTier"><option value="B">B · Everything for 1 year · a little limited · no dev tools</option><option value="C">C · Limited for 1 week · no dev tools</option><option value="D">D · Very limited for 1 day · no Re-cloak or Looper</option><option value="F">F · View only for 1 day · no AI, no Re-cloak or Looper</option></select></div>
         </div>
         <div class="rc-row" style="margin-top:8px"><button class="settings-btn" id="devBlacklistAdd" type="button">Blacklist instantly</button></div>
         <div id="devBlacklist"></div>
@@ -2185,6 +2186,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=161&b=1"></script>
+<script src="/ai/app.js?v=162&b=1"></script>
 </body>
 </html>
