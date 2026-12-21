@@ -1543,6 +1543,24 @@
   .cookie-copy { color: #6b7280; }
   .cookie-copy strong { color: #111827; }
   ::-webkit-scrollbar-thumb { background: #d1d5db; }
+  /* Make the white dashboard win even when a custom background is turned on */
+  body.has-bg, body.has-bg .app { background: #f3f4f6 !important; }
+  .topbar, body.has-bg .topbar { background: #ffffff !important; color: #111827 !important; border-bottom: 1px solid #e5e7eb !important; }
+  .tabstrip, body.has-bg .tabstrip { background: #ffffff !important; border-bottom: 1px solid #e5e7eb !important; }
+  .navbar, body.has-bg .navbar { background: #ffffff !important; border-color: #e5e7eb !important; }
+  .viewport, body.has-bg .viewport { background: #f3f4f6 !important; }
+  #start, body.has-bg .start { background: #f9fafb !important; }
+  .brand { color: #111827 !important; }
+  .brand .dot { background: #ffffff !important; color: #f97316 !important; }
+  .btn { background: #ffffff !important; border-color: #d1d5db !important; color: #374151 !important; }
+  .btn[aria-pressed="true"] { background: #111827 !important; border-color: #111827 !important; color: #ffffff !important; }
+  .navbtn { background: #ffffff !important; border: 1px solid #e5e7eb !important; color: #374151 !important; }
+  #urlInput { background: #f9fafb !important; border-color: #e5e7eb !important; color: #111827 !important; }
+  .go { background: #111827 !important; color: #ffffff !important; }
+  .tab { background: #f3f4f6 !important; color: #6b7280 !important; }
+  .tab.active { background: #ffffff !important; color: #111827 !important; border-color: #d1d5db !important; }
+  .xies-start-search { background: #ffffff !important; }
+  .xies-start-search input { color: #111827 !important; }
 </style>
 </head>
 <body>
