@@ -122,6 +122,10 @@ function clientScript(base, origin) {
   return '<script>(function(){' +
     'var BASE=' + b + ',ORIGIN=' + o + ';' +
     'function toProxy(u){try{if(!u)return u;var s=String(u);if(s.charAt(0)==="#")return s;if(s.indexOf(ORIGIN+"/p/")===0)return s;if(/^\\/p\\/https?:/i.test(s))return s;if(/^(data|blob|javascript|about|mailto|tel):/i.test(s))return s;var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/")===0)return abs.slice(ORIGIN.length);return "/p/"+abs}catch(e){return u}}' +
+    // Keep the site's own address path in the bar (no /p/ in front), so sites that read
+    // their path (YouTube, Twitch, Poki games, Instagram) find their own page.
+    'function toPath(u){try{if(!u)return u;var s=String(u);if(s.charAt(0)==="#")return s;var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/")===0)abs=abs.slice(ORIGIN.length+3);var t=new URL(abs);return t.pathname+t.search+t.hash}catch(e){return u}}' +
+    'try{history.replaceState(history.state,"",toPath(BASE))}catch(e){}' +
     'function patchProp(proto,name){try{var d=Object.getOwnPropertyDescriptor(proto,name);if(!d||!d.set||!d.configurable)return;Object.defineProperty(proto,name,{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){try{v=toProxy(v)}catch(e){}return d.set.call(this,v)}})}catch(e){}}' +
     'try{patchProp(HTMLImageElement.prototype,"src");patchProp(HTMLScriptElement.prototype,"src");patchProp(HTMLLinkElement.prototype,"href");patchProp(HTMLIFrameElement.prototype,"src");patchProp(HTMLMediaElement.prototype,"src");patchProp(HTMLSourceElement.prototype,"src");patchProp(HTMLAnchorElement.prototype,"href");patchProp(HTMLFormElement.prototype,"action")}catch(e){}' +
     'try{var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){try{if(/^(src|href|action|poster|data-src)$/i.test(String(n)))v=toProxy(v)}catch(e){}return sa.call(this,n,v)}}catch(e){}' +
@@ -129,7 +133,7 @@ function clientScript(base, origin) {
     'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{arguments[1]=toProxy(u)}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
     'var W=window.WebSocket;if(W){var PW=function(url,protocols){try{var abs=new URL(url,BASE).href;var httpAbs=abs.replace(/^ws/i,"http");var ws=ORIGIN.replace(/^http/i,"ws")+"/p/"+httpAbs;return protocols?new W(ws,protocols):new W(ws)}catch(e){return protocols?new W(url,protocols):new W(url)}};PW.prototype=W.prototype;PW.CONNECTING=W.CONNECTING;PW.OPEN=W.OPEN;PW.CLOSING=W.CLOSING;PW.CLOSED=W.CLOSED;window.WebSocket=PW}' +
     'try{var ow=window.open;window.open=function(u){try{arguments[0]=toProxy(u)}catch(e){}return ow?ow.apply(window,arguments):null}}catch(e){}' +
-    'try{var p=history.pushState;if(p)history.pushState=function(s,t,u){try{if(u)arguments[2]=toProxy(u)}catch(e){}return p.apply(this,arguments)};var rp=history.replaceState;if(rp)history.replaceState=function(s,t,u){try{if(u)arguments[2]=toProxy(u)}catch(e){}return rp.apply(this,arguments)}}catch(e){}' +
+    'try{var p=history.pushState;if(p)history.pushState=function(s,t,u){try{if(u)arguments[2]=toPath(u)}catch(e){}return p.apply(this,arguments)};var rp=history.replaceState;if(rp)history.replaceState=function(s,t,u){try{if(u)arguments[2]=toPath(u)}catch(e){}return rp.apply(this,arguments)}}catch(e){}' +
     'function report(){try{parent.postMessage({source:"xies",type:"proxy-url",url:BASE,title:document.title},"*")}catch(e){}}' +
     'report();window.addEventListener("load",report);setTimeout(report,1200);setTimeout(report,3000);' +
     'document.addEventListener("click",function(){setTimeout(report,350)},true);' +

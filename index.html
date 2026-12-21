@@ -2002,6 +2002,11 @@
         <p class="review-note" id="devDate"></p>
         <p class="review-note" id="devOwner"></p>
         <div id="devCodes"></div>
+        <div class="rc-row" style="margin-top:10px">
+          <div class="rc-field"><label for="devCmd">Dev command — runs instantly</label><input id="devCmd" type="text" maxlength="160" placeholder="help · status · lock · maint on · msg everyone hi · flash hi · confetti · blacklist name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <button class="settings-btn" id="devCmdRun" type="button">Run</button>
+        </div>
+        <p class="review-note" id="devCmdNote">Type a command and press Enter — it runs at once and the answer shows right here.</p>
         <p class="review-note" style="margin-top:12px">Email access (shared through Xies Server when it is set, else on this device):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devPersonEmail">Email</label><input id="devPersonEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -2028,6 +2033,11 @@
         <div class="rc-row" style="margin-top:8px">
           <div class="rc-field"><label for="devMsgAll">Message everyone</label><input id="devMsgAll" type="text" maxlength="140" placeholder="Type a short message for everyone" autocomplete="off"></div>
           <button class="settings-btn" id="devMsgAllSend" type="button">Send</button>
+        </div>
+        <div class="rc-row" style="margin-top:8px">
+          <div class="rc-field"><label for="devFlashText">Flash to everyone</label><input id="devFlashText" type="text" maxlength="120" placeholder="A big message across everyone's Xies, instantly" autocomplete="off"></div>
+          <button class="settings-btn" id="devFlashSend" type="button">Flash</button>
+          <button class="settings-btn" id="devConfetti" type="button">Confetti</button>
         </div>
         <div class="rc-row" style="margin-top:8px">
           <button class="settings-btn" id="devMsgTest" type="button">Test instant message</button>
@@ -2189,6 +2199,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=169&b=1"></script>
+<script src="/ai/app.js?v=170&b=1"></script>
 </body>
 </html>

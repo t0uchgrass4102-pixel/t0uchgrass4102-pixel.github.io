@@ -4607,7 +4607,9 @@ updateLoginBtn();
       const img = document.createElement('img');
       img.className = 'app-cover';
       img.alt = '';
-      img.loading = 'eager';
+      // On a Chromebook the covers around the screen (the Games hub, movies and the rest) only
+      // load when they scroll in, so opening them stays as quick as on a phone.
+      try { img.loading = cbModeOn() ? 'lazy' : 'eager'; } catch (e) { img.loading = 'eager'; }
       img.decoding = 'async';
       img.referrerPolicy = 'no-referrer';
       img.addEventListener('load', () => {
@@ -10097,6 +10099,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v170', n: 'Xies 170 makes a Chromebook as smooth as an iPad or a phone and adds more Developer tools. On a Chromebook the covers around the screen (the Games hub, Movies and every other card) only load when they scroll in and the Games and Movies cards only draw when they scroll into view, on top of the preloaded pages from 169 that stay loaded. Developer tools add a Dev command box that runs at once (help, status, lock, reload, maint on/off, chromebook on/off, msg everyone <text>, msg <email> <text>, flash <text>, confetti, blacklist <email>, clear cache, whoami), a Flash to everyone (a big message across everyone\'s Xies) and Confetti. Messages from Developer tools show instantly on this device and in every Xies tab here, and the live message still reaches other devices right away. The server file (server/worker.js) now keeps each site\'s own address path, so YouTube, Twitch, Poki games and Instagram find their own page \u2014 paste it in Cloudflare once to turn it on.' },
     { v: 'v169', n: 'Xies 169 fixes preloading so a preloaded tile really opens already loaded: the preloaded page now stays in the Xies page from the start (a frame that is moved in the page starts loading all over again), so tapping a preloaded tile shows the page at once instead of loading it again. A preload only counts as ready when the page itself answers, so an error page from a server is thrown away and tapping the tile loads the real page through the next server or the free relays. A page that loads an error page from a server also tries the next server right away instead of stopping on the error.' },
     { v: 'v168', n: 'Xies 168 fixes the live cards in the new YouTube hub: a live stream no longer shows -1 as its date or -1 for its views \u2014 it shows its real viewers and no date, the way YouTube does, while every other card keeps its views and date. Everything from 167 stays: YouTube\'s dark home look, the guide buttons (Home, Shorts, Subscriptions, History, Playlists, Watch later, Liked videos, Downloads, Live, Gaming, Podcasts, More from YouTube, Report history, Settings, Help) and the topic chips all work inside Xies, and it stays light on a Chromebook.' },
     { v: 'v167', n: 'Xies 167 gives YouTube its real look inside Xies: the YouTube hub now looks and works like YouTube\'s own home page — the dark YouTube look with the top bar (guide button, YouTube logo, search bar with the mic, Create, Notifications and your avatar), the left guide (Home, Shorts, Subscriptions, You with History, Playlists, Watch later, Liked videos and Downloads, Explore with Live, Gaming and Podcasts, More from YouTube, Report history, Settings and Help) and the topic chips at the top (All, Gaming, Music, Dhar Mann, Storytelling, Mixes, Shelters, Secondary schools, Field goals, Indie pop music, Seasons, Live, Podcasts, News and Comedy). Every guide button opens that page on YouTube inside Xies, every chip searches YouTube right in the hub, and every video card (big picture, length, channel letter, title, channel and views with the date) plays the video inside Xies. On a Chromebook the hub stays light: 12 cards at a time, pictures only load as you scroll, and no animations or shadows.' },
@@ -12092,6 +12095,12 @@ updateLoginBtn();
   const rcDevMsgAllSend = rcEl('devMsgAllSend');
   const rcDevMsgNote = rcEl('devMsgNote');
   const rcDevMsgTest = rcEl('devMsgTest');
+  const rcDevCmd = rcEl('devCmd');
+  const rcDevCmdRun = rcEl('devCmdRun');
+  const rcDevCmdNote = rcEl('devCmdNote');
+  const rcDevFlash = rcEl('devFlashText');
+  const rcDevFlashSend = rcEl('devFlashSend');
+  const rcDevConfetti = rcEl('devConfetti');
   const rcDevCopyReport = rcEl('devCopyReport');
   const rcDevBlacklistEmail = rcEl('devBlacklistEmail');
   const rcDevBlacklistTier = rcEl('devBlacklistTier');
@@ -12327,22 +12336,90 @@ updateLoginBtn();
   function xiesMsgSeenSet(t) {
     try { storageSet('xies_msg_seen', String(t)); } catch (e) {}
   }
-  async function xiesSendMessage(to, text) {
+  let xiesMsgEcho = { k: '', at: 0 };
+  function xiesMsgKind(text) {
+    const t = String(text || '');
+    if (t.indexOf('flash~') === 0) return { kind: 'flash', text: t.slice(6) };
+    if (t.indexOf('confetti~') === 0) return { kind: 'confetti', text: '' };
+    return { kind: 'banner', text: t };
+  }
+  function xiesShowFlash(text) {
+    try {
+      let box = document.getElementById('xiesFlash');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'xiesFlash';
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483601;display:grid;place-items:center;padding:24px;background:rgba(8,5,18,.88);color:#fff;font:800 clamp(1.5rem,6vw,3.4rem)/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center;cursor:pointer;overflow-wrap:anywhere';
+        box.addEventListener('click', () => { try { box.remove(); } catch (e) {} });
+        (document.body || document.documentElement).appendChild(box);
+      }
+      box.textContent = String(text || '');
+      if (window.__xiesFlashT) clearTimeout(window.__xiesFlashT);
+      window.__xiesFlashT = setTimeout(() => { try { box.remove(); } catch (e) {} }, 6000);
+    } catch (e) {}
+  }
+  function xiesShowConfetti() {
+    try {
+      const host = document.createElement('div');
+      host.id = 'xiesConfetti';
+      host.style.cssText = 'position:fixed;inset:0;z-index:2147483599;pointer-events:none;overflow:hidden';
+      if (!document.getElementById('xiesConfettiCss')) {
+        const st = document.createElement('style');
+        st.id = 'xiesConfettiCss';
+        st.textContent = '@keyframes xiesFall{to{transform:translateY(112vh) rotate(720deg);opacity:.25}}';
+        document.head.appendChild(st);
+      }
+      const colors = ['#a855f7', '#f472b6', '#fde047', '#38bdf8', '#34d399', '#fb923c'];
+      for (let i = 0; i < 60; i++) {
+        const p = document.createElement('i');
+        p.style.cssText = 'position:absolute;top:-20px;left:' + (Math.random() * 100).toFixed(1) + '%;width:10px;height:14px;border-radius:2px;background:' + colors[i % colors.length] + ';opacity:.95';
+        p.style.setProperty('animation', 'xiesFall ' + (1.6 + Math.random() * 1.4).toFixed(2) + 's linear ' + (Math.random() * 0.5).toFixed(2) + 's forwards', 'important');
+        p.style.setProperty('transform', 'rotate(' + Math.floor(Math.random() * 360) + 'deg)', 'important');
+        host.appendChild(p);
+      }
+      (document.body || document.documentElement).appendChild(host);
+      setTimeout(() => { try { host.remove(); } catch (e) {} }, 3600);
+    } catch (e) {}
+  }
+  function xiesApplyMessage(to, text, local) {
+    const me = rcEmail();
+    if (to !== 'all' && to !== me) return;
+    const k = xiesMsgKind(text);
+    const echo = to + '|' + String(text || '');
+    if (!local && xiesMsgEcho.k === echo && Date.now() - xiesMsgEcho.at < 12000) return;
+    if (local) xiesMsgEcho = { k: echo, at: Date.now() };
+    if (k.kind === 'confetti') xiesShowConfetti();
+    else if (k.kind === 'flash') xiesShowFlash(k.text);
+    else if (k.text) xiesShowMessage(k.text);
+  }
+  async function xiesSendMessage(to, text, kind) {
     const msg = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     const target = String(to || 'all').trim().toLowerCase() || 'all';
-    if (!msg) return false;
+    const k = kind === 'flash' ? 'flash' : kind === 'confetti' ? 'confetti' : '';
+    if (!msg && k !== 'confetti') return false;
+    const wire = k === 'confetti' ? 'confetti~' : (k === 'flash' ? 'flash~' : '') + msg;
+    // It shows on this device the moment it is sent and in every other Xies tab here, with no wait.
+    try { xiesApplyMessage(target, wire, true); } catch (e) {}
+    try { storageSet('xies_msg_local', JSON.stringify({ to: target, text: wire, at: Date.now() })); } catch (e) {}
     let ok = false;
     try {
-      const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', body: target + '|' + msg });
+      const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', body: target + '|' + wire });
       ok = r.ok;
     } catch (e) {}
     try {
       const list = JSON.parse(storageGet('xies_msg_sent') || '[]');
-      list.unshift({ to: target, text: msg, at: Date.now(), ok: ok });
+      list.unshift({ to: target, text: wire, at: Date.now(), ok: ok });
       storageSet('xies_msg_sent', JSON.stringify(list.slice(0, 12)));
     } catch (e) {}
     return ok;
   }
+  window.addEventListener('storage', (e) => {
+    try {
+      if (!e || e.key !== 'xies_msg_local' || !e.newValue) return;
+      const d = JSON.parse(e.newValue);
+      if (d && d.to && d.text) xiesApplyMessage(String(d.to), String(d.text), false);
+    } catch (err) {}
+  });
   function xiesShowMessage(text) {
     try {
       let box = document.getElementById('xiesMsgBanner');
@@ -12380,6 +12457,7 @@ updateLoginBtn();
         const txt = await r.text();
         let newest = since;
         let last = null;
+        let lastTo = 'all';
         String(txt || '').split(/\n+/).forEach((line) => {
           if (!line || line.charAt(0) !== '{') return;
           try {
@@ -12393,11 +12471,12 @@ updateLoginBtn();
             if (to !== 'all' && to !== me) return;
             if (t && t <= since) return;
             last = text;
+            lastTo = to;
             if (t > newest) newest = t;
           } catch (e) {}
         });
         if (newest > since) xiesMsgSeenSet(newest);
-        if (last) xiesShowMessage(last);
+        if (last) xiesApplyMessage(lastTo, last, false);
       }
     } catch (e) {}
     xiesMsgChecking = false;
@@ -12415,7 +12494,7 @@ updateLoginBtn();
     const since = xiesMsgSeenGet();
     if (t && t <= since) return;
     if (t) xiesMsgSeenSet(t);
-    xiesShowMessage(text);
+    xiesApplyMessage(to, text, false);
   }
   let xiesMsgES = null;
   function xiesMsgLiveNote(on) {
@@ -12509,11 +12588,12 @@ updateLoginBtn();
       if (rcDevMsgNote) rcDevMsgNote.textContent = 'Type a message for everyone first.';
       return;
     }
+    if (rcDevMsgNote) rcDevMsgNote.textContent = 'Sent \u2014 it shows on everyone\'s Xies right now.';
     rcDevMsgAllSend.disabled = true;
     const ok = await xiesSendMessage('all', text);
     rcDevMsgAllSend.disabled = false;
-    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it shows on everyone\'s Xies right away.' : 'Could not send right now. Try again.';
-    if (ok && rcDevMsgAll) rcDevMsgAll.value = '';
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it showed instantly and every other device gets it live.' : 'It showed on this device; sending to other devices failed. Try again.';
+    if (rcDevMsgAll) rcDevMsgAll.value = '';
     rcRenderSent();
   });
   if (rcDevMsgTest) rcDevMsgTest.addEventListener('click', async () => {
@@ -12522,10 +12602,154 @@ updateLoginBtn();
       if (rcDevMsgNote) rcDevMsgNote.textContent = 'Join with your email first, then test a message to yourself.';
       return;
     }
+    if (rcDevMsgNote) rcDevMsgNote.textContent = 'Test message shown on this device right now.';
     rcDevMsgTest.disabled = true;
-    const ok = await xiesSendMessage(me, 'Test message from Developer tools \u2014 it should show right away.');
+    const ok = await xiesSendMessage(me, 'Test message from Developer tools \u2014 it shows right away.');
     rcDevMsgTest.disabled = false;
-    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Test message sent \u2014 it should pop up on this device within a second.' : 'Could not send the test message right now. Try again.';
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Test message sent \u2014 it showed instantly on this device.' : 'It showed on this device; sending to other devices failed. Try again.';
+    rcRenderSent();
+  });
+  function rcDevNote2(text) {
+    try {
+      const t = String(text || '');
+      if (rcDevCmdNote) rcDevCmdNote.textContent = t;
+      if (rcDevMsgNote) rcDevMsgNote.textContent = t;
+    } catch (e) {}
+  }
+  const RC_COMMANDS = [
+    ['help', 'Show every command'],
+    ['status', 'Xies version, who joined, who is online, AI maintenance, blacklist, Chromebook mode and the server'],
+    ['lock', 'Lock Developer tools'],
+    ['reload', 'Reload Xies'],
+    ['maint on', 'Turn AI maintenance on'],
+    ['maint off', 'Turn AI maintenance off'],
+    ['chromebook on', 'Turn Chromebook mode on'],
+    ['chromebook off', 'Turn Chromebook mode off'],
+    ['msg everyone <text>', 'Message everyone right now'],
+    ['msg <email> <text>', 'Message one person right now'],
+    ['flash <text>', 'Show a big flash across everyone\'s Xies'],
+    ['confetti', 'Send confetti to everyone'],
+    ['blacklist <email>', 'Blacklist an email instantly'],
+    ['clear cache', 'Forget every saved page and preloaded page'],
+    ['whoami', 'Your email and access']
+  ];
+  function rcDevStatusLine() {
+    const accs = rcReadAccounts();
+    let online = 0;
+    accs.forEach((p) => { if (Date.now() - (Number(p.acceptedAt) || 0) < 180000) online++; });
+    let bl = 0;
+    try { bl = (rcReadBlacklist() || []).length; } catch (e) { bl = 0; }
+    let ver = '';
+    try { ver = UPDATE_LOG && UPDATE_LOG[0] ? UPDATE_LOG[0].v : ''; } catch (e) { ver = ''; }
+    let srv = '';
+    try { srv = serverUsable() || (serverBase() ? serverBase() + ' (not answering yet)' : 'no server set'); } catch (e) { srv = ''; }
+    return 'Xies ' + (ver || '') + ' \u00b7 AI maintenance ' + (aiMaintOn() ? 'on' : 'off') + ' \u00b7 Chromebook mode ' + (cbModeOn() ? 'on' : 'off') + ' \u00b7 joined ' + accs.length + ' \u00b7 online ' + online + ' \u00b7 blacklisted ' + bl + ' \u00b7 server: ' + srv;
+  }
+  async function rcDevRunCmd() {
+    const raw = String((rcDevCmd && rcDevCmd.value) || '').trim();
+    if (!raw) { rcDevNote2('Type a command first. Try: help'); return; }
+    const sp = raw.indexOf(' ');
+    const name = (sp < 0 ? raw : raw.slice(0, sp)).toLowerCase();
+    const rest = sp < 0 ? '' : raw.slice(sp + 1).trim();
+    const low = rest.toLowerCase();
+    if (name === 'help' || name === '?') {
+      rcDevNote2('Commands: ' + RC_COMMANDS.map((c) => c[0]).join(' \u00b7 '));
+      return;
+    }
+    if (name === 'status') { rcDevNote2(rcDevStatusLine()); return; }
+    if (name === 'whoami') {
+      const me = rcEmail();
+      const a = rcGetAccess();
+      rcDevNote2('You: ' + (me || 'not joined') + ' \u00b7 ' + (rcIsOwnerEmail(me) ? 'developer' : 'normal') + ' \u00b7 ' + (a ? a.tier : 'no code') + ' \u00b7 ' + (a && a.label ? a.label : ''));
+      return;
+    }
+    if (name === 'lock') {
+      rc.devUnlocked = false;
+      try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+      openDevTools(false);
+      if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !rcIsOwnerEmail(rcEmail()));
+      rcDevNote2('Developer tools locked.');
+      return;
+    }
+    if (name === 'reload') { rcDevNote2('Reloading Xies\u2026'); setTimeout(() => { try { location.reload(); } catch (e) {} }, 120); return; }
+    if (name === 'maint') {
+      const on = low !== 'off' && low !== '0' && low !== 'false';
+      storageSet('xies_ai_maintenance', on ? '1' : '0');
+      if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
+      setAiMode(fmMode);
+      if (aiOpen) aiRender();
+      if (aiFoot) aiFoot.textContent = aiStatusText();
+      rcDevNote2('AI maintenance ' + (on ? 'on' : 'off') + '.');
+      return;
+    }
+    if (name === 'chromebook' || name === 'cb') {
+      const on = low !== 'off' && low !== '0' && low !== 'false';
+      cbSetMode(on);
+      rcDevNote2('Chromebook mode ' + (on ? 'on' : 'off') + '.');
+      return;
+    }
+    if (name === 'clear' || name === 'cache') {
+      try { pageCache.clear(); } catch (e) {}
+      try { fastCache.clear(); } catch (e) {}
+      try { Array.from(preloadFrames.keys()).forEach((k) => removePreload(k)); } catch (e) {}
+      rcDevNote2('Saved pages and preloaded pages cleared.');
+      return;
+    }
+    if (name === 'blacklist') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(low)) { rcDevNote2('Type a full email: blacklist name@school.org'); return; }
+      rcBlacklistNow(low);
+      rcDevNote2('Blacklisted ' + low + ' instantly.');
+      return;
+    }
+    if (name === 'confetti') {
+      const ok = await xiesSendMessage('all', 'Confetti!', 'confetti');
+      rcDevNote2(ok ? 'Confetti sent \u2014 it shows right now.' : 'Confetti showed on this device; other devices did not get it.');
+      rcRenderSent();
+      return;
+    }
+    if (name === 'flash') {
+      if (!rest) { rcDevNote2('Type the flash text: flash Hello everyone'); return; }
+      const ok = await xiesSendMessage('all', rest, 'flash');
+      rcDevNote2(ok ? 'Flash sent \u2014 it shows across everyone\'s Xies right now.' : 'Flash showed on this device; other devices did not get it.');
+      rcRenderSent();
+      return;
+    }
+    if (name === 'msg' || name === 'message') {
+      if (!rest) { rcDevNote2('Type a message: msg everyone Hello, or msg name@school.org Hello'); return; }
+      let to = 'all';
+      let text = rest;
+      const m = rest.match(/^(\S+)\s+([\s\S]+)$/);
+      if (m) {
+        const first = m[1].toLowerCase();
+        if (first === 'everyone' || first === 'all') { to = 'all'; text = m[2]; }
+        else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(first)) { to = first; text = m[2]; }
+      }
+      if (!text.trim()) { rcDevNote2('Type the message text after the person.'); return; }
+      const ok = await xiesSendMessage(to, text);
+      rcDevNote2(ok ? ('Message sent to ' + (to === 'all' ? 'everyone' : to) + ' \u2014 it shows right now.') : 'It showed on this device; other devices did not get it.');
+      rcRenderSent();
+      return;
+    }
+    rcDevNote2('Unknown command "' + name + '". Try: help');
+  }
+  if (rcDevCmdRun) rcDevCmdRun.addEventListener('click', () => { rcDevRunCmd().catch(() => {}); });
+  if (rcDevCmd) rcDevCmd.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      rcDevRunCmd().catch(() => {});
+    }
+  });
+  if (rcDevFlashSend) rcDevFlashSend.addEventListener('click', async () => {
+    const text = String((rcDevFlash && rcDevFlash.value) || '').trim();
+    if (!text) { rcDevNote2('Type the flash text first.'); return; }
+    if (rcDevFlash) rcDevFlash.value = '';
+    const ok = await xiesSendMessage('all', text, 'flash');
+    rcDevNote2(ok ? 'Flash sent \u2014 it shows across everyone\'s Xies right now.' : 'Flash showed on this device; other devices did not get it.');
+    rcRenderSent();
+  });
+  if (rcDevConfetti) rcDevConfetti.addEventListener('click', async () => {
+    const ok = await xiesSendMessage('all', 'Confetti!', 'confetti');
+    rcDevNote2(ok ? 'Confetti sent \u2014 it shows right now.' : 'Confetti showed on this device; other devices did not get it.');
     rcRenderSent();
   });
   if (rcDevCopyReport) rcDevCopyReport.addEventListener('click', async () => {
@@ -12580,7 +12804,7 @@ updateLoginBtn();
       row.className = 'rc-personrow';
       const to = document.createElement('span');
       to.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere';
-      to.textContent = (m.to === 'all' ? 'Everyone' : m.to) + ': ' + String(m.text || '');
+      to.textContent = (m.to === 'all' ? 'Everyone' : m.to) + ': ' + (String(m.text || '').indexOf('flash~') === 0 ? '\u26a1 ' + String(m.text).slice(6) : String(m.text || '').indexOf('confetti~') === 0 ? '\ud83c\udf89 Confetti' : String(m.text || ''));
       const st = document.createElement('span');
       st.className = 'review-note';
       st.style.margin = '0';
@@ -13884,6 +14108,9 @@ updateLoginBtn();
     // Chromebook smooth: no heavy blur and no smooth scrolling, so pages, games, YouTube,
     // TikTok and the AI scroll and draw smoother on a Chromebook.
     css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important}';
+    // Chromebook mode stays as smooth as a phone: the Games and Movies cards only draw when
+    // they scroll into view instead of drawing every card at once.
+    css += '.gh-card,.mh-card{content-visibility:auto;contain-intrinsic-size:auto 170px}';
     return css;
   }
   function cbPlayAnim(auto, reason) {
