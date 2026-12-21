@@ -1988,6 +1988,9 @@ svg{display:block}
 .cav{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:800 1rem/1 inherit;color:#fff}
 .cnm{font-size:.66rem;font-weight:700;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{font-size:.76rem;color:rgba(255,255,255,.65);margin:8px 0;line-height:1.45}
+.qrw{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 12px}
+.qrbox{width:216px;height:216px;border-radius:16px;background:#fff;padding:10px;display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.qrbox img{width:100%;height:100%;display:block;image-rendering:pixelated}
 .top,.bottom{display:none}
 @media (max-width:900px){
 .side{display:none}
@@ -2344,8 +2347,13 @@ var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x
 var st=document.createElement("strong");st.textContent="TikTok username";
 h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
 var body=document.createElement("div");body.className="vbody";
+var qw=document.createElement("div");qw.className="qrw";
+try{
+if(typeof qrcode==="function"){var qr=qrcode(0,"M");qr.addData("https://www.tiktok.com/login","Byte");qr.make();var qb=document.createElement("div");qb.className="qrbox";qb.innerHTML=qr.createImgTag(6,10,"TikTok log in QR code");qw.appendChild(qb);}
+}catch(e){}
+var qc=document.createElement("p");qc.className="note";qc.style.textAlign="center";qc.style.margin="0";qc.textContent="Scan this with your phone camera or the TikTok app to open TikTok's log in and sign in. Then come back here and save your @username.";qw.appendChild(qc);body.appendChild(qw);
 var rl=document.createElement("button");rl.type="button";rl.className="pbtn";rl.style.width="100%";rl.style.margin="0 0 6px";rl.textContent="Log in to TikTok";rl.addEventListener("click",function(){go("https://www.tiktok.com/login");});body.appendChild(rl);
-var rn=document.createElement("p");rn.className="note";rn.style.textAlign="center";rn.textContent="Opens the real TikTok log in inside Xies. After you log in, TikTok opens your own For You with popular videos picked for you.";body.appendChild(rn);
+var rn=document.createElement("p");rn.className="note";rn.style.textAlign="center";rn.textContent="Or open TikTok's log in page right here in Xies.";body.appendChild(rn);
 var sh1=document.createElement("div");sh1.className="shead";sh1.textContent="Or just save your username on this device";body.appendChild(sh1);
 var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Type your TikTok username to like, follow and keep your place in For You.";body.appendChild(note);
 var un=document.createElement("input");un.className="field";un.placeholder="@username";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="off";un.autocapitalize="off";body.appendChild(un);
@@ -2464,7 +2472,7 @@ updateLoginBtn();
       '<section class="view" id="view"></section>' +
       '<div class="toast" id="toast"></div>' +
       '</div>' +
-      '<script>' + js + '<\/script></body></html>';
+      '<script src="/ai/qrcode.js"><\/script><script>' + js + '<\/script></body></html>';
   }
   const TT_FEED_HANDLES = ['@therock', '@mrbeast', '@tiktok', '@khaby.lame', '@charlidamelio', '@selenagomez', '@billieeilish', '@taylorswift', '@drake', '@zendaya', '@arianagrande', '@kimkardashian', '@kyliejenner', '@rihanna', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull'];
   let ttFeedCache = null;
@@ -9536,6 +9544,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v157', n: 'Xies 157 adds a real QR code to TikTok\'s Log in screen: the Log in sheet in TikTok now shows a QR code you scan with your phone camera or the TikTok app to open TikTok\'s log in and sign in with your own account, then come back and save your @username so Xies keeps your likes, follows and place in For You. The QR code is drawn right inside Xies (no outside QR website) and stays available offline.' },
     { v: 'v156', n: 'Xies 156 makes TikTok For You popular and different every time, and lets you log in to your own TikTok: For You now mixes the biggest accounts (The Rock, MrBeast, Khaby Lame, Selena Gomez, Taylor Swift and the rest), picks them in a different order and starts each creator\'s videos at a different spot every time you open it (the old small-creator feed is dropped). The Log in screen now has a Log in to TikTok button that opens TikTok\'s real log in inside Xies, so after you sign in TikTok opens your own For You, Profile has Open real TikTok, and any other TikTok page (like tiktok.com/foryou or tiktok.com/login) opens the real TikTok through the Xies Servers.' },
     { v: 'v155', n: 'Xies 155 fixes Watch @user so any creator\'s videos really play right away: the creator\'s videos are put into the feed before the creator view opens, so tapping Watch @user on any @username or tiktok.com/@username link shows their videos (and Follow @user adds them to Following and your feed).' },
     { v: 'v154', n: 'Xies 154 lets you go on any creator in TikTok For You: type any @username or paste a tiktok.com/@username link in Search and tap Watch @user to play that creator\'s videos right in the hub, Follow @user follows any creator and their videos join your feed, and Following now loads videos from every creator you follow instead of only the built-in list.' },
