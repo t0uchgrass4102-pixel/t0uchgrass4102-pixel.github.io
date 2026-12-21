@@ -1487,6 +1487,12 @@
     if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
     return String(n);
   }
+  function tiktokStat(v, name) {
+    const s2 = v && v.statsV2 ? v.statsV2 : null;
+    const s1 = v && v.stats ? v.stats : null;
+    const n = Number((s2 && s2[name] != null) ? s2[name] : ((s1 && s1[name] != null) ? s1[name] : (v ? v[name] : 0))) || 0;
+    return n > 0 ? tiktokCount(n) : '';
+  }
   function tiktokImage(u, alt) {
     const safe = String(u || '');
     if (!/^https?:\/\//i.test(safe)) return '';
@@ -1713,7 +1719,7 @@
     return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, 14000)
       .then((t) => { ttHtmlCache = { target: target, t: Date.now(), html: t }; return t; });
   }
-  function tiktokHubDoc(rawUrl) {
+  function tiktokHubDocV148(rawUrl) {
     const chips = TIKTOK_CREATORS.map((c) =>
       '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
       '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
@@ -1867,6 +1873,430 @@ viewEl.appendChild(body);}
       '<section class="view" id="view"></section>' +
       '<script>' + js + '<\/script></body></html>';
   }
+  function tiktokHubDoc(rawUrl) {
+    const chips = TIKTOK_CREATORS.map((c) =>
+      '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
+      '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
+      '<span class="cnm">' + escapeHtml(c[1]) + '</span></button>').join('');
+    const svg = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+    const side = [
+      ['search', 'Search', svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>'), ''],
+      ['foryou', 'For You', svg('<path d="M4.2 10.7 12 4.4l7.8 6.3V19a1.6 1.6 0 0 1-1.6 1.6h-3.4v-5.8H9.2v5.8H5.8A1.6 1.6 0 0 1 4.2 19z"/>'), ' on'],
+      ['soon', 'Shop', svg('<path d="M5.6 8.2h12.8l.9 11.4H4.7z"/><path d="M9 8.2V6.4a3 3 0 0 1 6 0v1.8"/>'), ''],
+      ['soon', 'Explore', svg('<circle cx="12" cy="12" r="8.6"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/>'), ''],
+      ['following', 'Following', svg('<circle cx="9.2" cy="8.4" r="3.4"/><path d="M2.8 19.8a6.4 6.4 0 0 1 12.8 0"/><path d="M16.2 5.4a3.4 3.4 0 0 1 0 6"/><path d="M17.8 14.2a6.4 6.4 0 0 1 3.4 5.6"/>'), ''],
+      ['soon', 'Short dramas', svg('<rect x="3" y="5" width="18" height="14" rx="2.6"/><path d="M10 9.2v5.6l5-2.8z" fill="currentColor" stroke="none"/>'), ''],
+      ['soon', 'LIVE', svg('<circle cx="12" cy="12" r="2.2"/><path d="M8 8a5.6 5.6 0 0 0 0 8"/><path d="M16 8a5.6 5.6 0 0 1 0 8"/><path d="M5 5.2a9.6 9.6 0 0 0 0 13.6"/><path d="M19 5.2a9.6 9.6 0 0 1 0 13.6"/>'), ''],
+      ['soon', 'Upload', svg('<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3"/><path d="M12 16.2V8"/><path d="m8.6 11.2 3.4-3.4 3.4 3.4"/>'), ''],
+      ['profile', 'Profile', svg('<circle cx="12" cy="8.2" r="3.7"/><path d="M4.6 20.4a7.4 7.4 0 0 1 14.8 0"/>'), ''],
+      ['soon', 'More', svg('<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>'), '']
+    ].map((n) => '<button type="button" class="nv' + n[3] + '" data-act="' + n[0] + '"' + (n[0] === 'soon' ? ' data-name="' + n[1] + '"' : '') + '>' + n[2] + '<span>' + n[1] + '</span></button>').join('');
+    const css = `
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{overflow:hidden}
+button{font-family:inherit}
+svg{display:block}
+.app{height:100%;width:100%;background:#000}
+.side{position:fixed;left:0;top:0;bottom:0;width:236px;z-index:10;display:flex;flex-direction:column;padding:10px 8px 14px;background:#000;border-right:1px solid rgba(255,255,255,.07);overflow:hidden}
+.logo{display:flex;align-items:center;gap:5px;padding:8px 10px 14px;border:0;background:none;color:#fff;cursor:pointer;text-align:left}
+.tnote{font-size:1.66rem;font-weight:900;line-height:1;color:#fff;text-shadow:1.6px 0 0 #25f4ee,-1.6px 0 0 #fe2c55}
+.tword{font-size:1.42rem;font-weight:900;line-height:1;letter-spacing:-.045em;color:#fff}
+.snav{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.snav::-webkit-scrollbar{display:none}
+.nv{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#fff;font:600 .95rem/1 inherit;cursor:pointer;text-align:left;white-space:nowrap;flex:0 0 auto}
+.nv:hover{background:rgba(255,255,255,.07)}
+.nv.on{background:rgba(255,255,255,.1)}
+.nv svg{width:24px;height:24px;flex:0 0 auto}
+.nv span{overflow:hidden;text-overflow:ellipsis}
+.sbot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:10px 8px 0}
+.coins{height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;background:#ffd600;color:#000;font:800 .86rem/1 inherit;cursor:pointer}
+.coins svg,.getapp svg{width:18px;height:18px}
+.getapp{height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(255,255,255,.26);border-radius:8px;background:transparent;color:#fff;font:700 .86rem/1 inherit;cursor:pointer}
+.stage{position:relative;height:100%;margin-left:236px;background:#000}
+.player{position:relative;display:flex;align-items:stretch;justify-content:center;height:100%;width:100%}
+.feed{flex:1 1 0%;min-width:0;max-width:min(560px,calc(100vh * .5625));height:100%;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;background:#000}
+.feed::-webkit-scrollbar{display:none}
+.card{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}
+.card img.poster{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .25s}
+.card video{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;background:#000}
+.ov{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.26),transparent 16%,transparent 56%,rgba(0,0,0,.74))}
+.info{position:absolute;left:14px;right:78px;bottom:60px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+.who{display:flex;align-items:center;gap:8px;pointer-events:auto;max-width:100%}
+.wav{width:38px;height:38px;flex:0 0 auto;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 .9rem/1 inherit;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+.who b{font-size:.9rem;font-weight:700;min-width:0;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.follow{flex:0 0 auto;height:30px;padding:0 16px;border:0;border-radius:6px;background:#fe2c55;color:#fff;font:700 .8rem/1 inherit;cursor:pointer}
+.follow.on{background:rgba(255,255,255,.18)}
+.desc{margin:0;font-size:.86rem;line-height:1.4;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card.open-cap .desc{-webkit-line-clamp:unset;overflow:visible}
+.snd{display:flex;align-items:center;gap:6px;pointer-events:auto;max-width:100%;font-size:.8rem;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.snd svg{width:14px;height:14px;flex:0 0 auto}
+.snd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.card.cc-off .desc,.card.cc-off .snd span{display:none}
+.rail{position:absolute;right:10px;bottom:60px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:12px}
+.rbtn{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0;color:#fff;font:700 .7rem/1 inherit;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.rbtn .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:background .12s,transform .12s}
+.rbtn:hover .ic{background:rgba(255,255,255,.22)}
+.rbtn:active .ic{transform:scale(.94)}
+.rbtn .ic svg{width:24px;height:24px}
+.rbtn.on .ic{color:#fe2c55;background:rgba(254,44,85,.2)}
+.rbtn.saved.on .ic{color:#ffd600;background:rgba(255,214,0,.18)}
+.rbtn .cnt{min-height:12px}
+.rbtn.avb .rav{width:46px;height:46px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;color:#fff;font:800 .92rem/1 inherit}
+.cbar{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:4px;padding:6px 8px 7px;background:linear-gradient(0deg,rgba(0,0,0,.62),rgba(0,0,0,0))}
+.ibtn{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.ibtn:hover{background:rgba(255,255,255,.12)}
+.ibtn svg{width:20px;height:20px}
+.ibtn.cc{font:800 .68rem/1 inherit}
+.ibtn.cc.off{color:rgba(255,255,255,.42)}
+.tm{flex:0 0 auto;font:600 .68rem/1 inherit;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.prog{flex:1 1 auto;min-width:36px;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.ptrack{position:relative;width:100%;height:3px;border-radius:2px;background:rgba(255,255,255,.32)}
+.pfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:#fff}
+.pdot{position:absolute;left:0;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);opacity:0;transition:opacity .12s}
+.prog:hover .pdot{opacity:1}
+.steps{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;margin-left:10px;align-self:center}
+.step{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;cursor:pointer}
+.step:hover{background:rgba(255,255,255,.2)}
+.step svg{width:22px;height:22px}
+.empty{position:absolute;left:0;right:0;top:47%;z-index:3;text-align:center;color:rgba(255,255,255,.72);font-size:.86rem;padding:0 24px;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:84px;z-index:20;transform:translateX(-50%) translateY(8px);max-width:82%;padding:10px 14px;border-radius:8px;background:rgba(22,24,35,.94);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:.8rem;line-height:1.35;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.view{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;background:#0b0b0f;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:30px}
+.view.on{display:flex}
+.vhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;background:#0b0b0f;border-bottom:1px solid rgba(255,255,255,.1)}
+.vhead button{appearance:none;border:0;background:transparent;color:#fff;font-size:1.25rem;cursor:pointer;padding:2px 6px}
+.vhead strong{font-size:1rem}
+.vbody{padding:14px 14px 30px;max-width:640px;width:100%;margin:0 auto}
+.pcard{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pav{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:800 1.6rem/1 inherit;background:linear-gradient(135deg,#fe2c55,#25f4ee);color:#fff}
+.pcard b{display:block;font-size:1.05rem}
+.pcard span{font-size:.8rem;color:rgba(255,255,255,.65)}
+.pbtn{appearance:none;border:0;border-radius:9px;padding:10px 14px;background:#fe2c55;color:#fff;font:800 .8rem/1 inherit;cursor:pointer;margin:0 8px 8px 0}
+.pbtn.ghost{background:rgba(255,255,255,.14)}
+.field{width:100%;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;padding:0 12px;font:500 .92rem/1 inherit;margin:6px 0 10px;outline:none}
+.shead{font-size:.9rem;font-weight:800;margin:18px 0 8px}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.gitem{position:relative;border:0;background:#111;padding:0;cursor:pointer;display:block;overflow:hidden;border-radius:4px}
+.gitem img{display:block;width:100%;aspect-ratio:9/14;object-fit:cover;background:#1a1a1a}
+.gitem span{position:absolute;left:6px;bottom:5px;font:700 .68rem/1 inherit;text-shadow:0 1px 3px #000}
+.chips{display:flex;gap:10px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.cr{appearance:none;border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto;width:66px;cursor:pointer;padding:0}
+.cav{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:800 1rem/1 inherit;color:#fff}
+.cnm{font-size:.66rem;font-weight:700;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:.76rem;color:rgba(255,255,255,.65);margin:8px 0;line-height:1.45}
+.top,.bottom{display:none}
+@media (max-width:900px){
+.side{display:none}
+.stage{margin-left:0}
+.feed{max-width:none}
+.steps{display:none}
+.top{display:flex;position:absolute;left:0;right:0;top:0;z-index:8;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:linear-gradient(180deg,rgba(0,0,0,.62),transparent)}
+.lg{appearance:none;border:1px solid rgba(255,255,255,.32);background:rgba(0,0,0,.3);color:#fff;border-radius:9px;padding:6px 10px;font:700 .72rem/1 inherit;cursor:pointer}
+.ftabs{display:flex;gap:14px;align-items:center}
+.ftabs button{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.62);font:800 .95rem/1 inherit;padding:6px 2px;cursor:pointer;position:relative}
+.ftabs button.on{color:#fff}
+.ftabs button.on:after{content:"";position:absolute;left:26%;right:26%;bottom:0;height:2px;border-radius:2px;background:#fff}
+.sbtn{appearance:none;border:0;background:transparent;color:#fff;cursor:pointer;padding:4px 6px}
+.sbtn svg{width:22px;height:22px}
+.bottom{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:9;align-items:center;justify-content:space-around;height:calc(54px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:rgba(0,0,0,.86);border-top:1px solid rgba(255,255,255,.1)}
+.bottom button{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.62);font:700 .64rem/1.1 inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.bottom button.on{color:#fff}
+.bottom svg{width:22px;height:22px}
+.cbar{bottom:calc(54px + env(safe-area-inset-bottom,0px))}
+.info,.rail{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.view{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+}
+`;
+    const js = `
+(function(){
+function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),"*");}catch(e){}}
+function go(u){send({type:"navigate",url:u});}
+var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view"),toastEl=document.getElementById("toast");
+var items=[],filterTab="foryou",searchText="",io=null,toastT=null;
+var I={
+play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>',
+pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.4" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.8" y="5" width="3.8" height="14" rx="1.2"/></svg>',
+heart:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.7s-7.7-4.8-7.7-10.5A4.5 4.5 0 0 1 12 7.4a4.5 4.5 0 0 1 7.7 2.8c0 5.7-7.7 10.5-7.7 10.5z"/></svg>',
+comment:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4.4H4a1.6 1.6 0 0 0-1.6 1.6v9.2A1.6 1.6 0 0 0 4 16.8h4.6L12 21l3.4-4.2H20a1.6 1.6 0 0 0 1.6-1.6V6A1.6 1.6 0 0 0 20 4.4z"/></svg>',
+book:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.4h12a1 1 0 0 1 1 1V21l-7-4.4L5 21V4.4a1 1 0 0 1 1-1z"/></svg>',
+share:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.2 19.4c.9-4.4 4.2-6.6 9.2-6.6V17l8.4-7L12.4 3v4.4C7 7.4 3.6 11.2 3.2 19.4z"/></svg>',
+note:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 18.4a2.7 2.7 0 1 1-2-2.6V5.6l11-2.4v10.4a2.7 2.7 0 1 1-2-2.6V6.6L9 8.2z"/></svg>',
+vol:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9.6h3.2L12 5.7v12.6L7.2 14.4H4z"/><path d="M14.8 9a4.3 4.3 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+mute:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9.6h3.2L12 5.7v12.6L7.2 14.4H4z"/><path d="m15.4 9.6 5.2 4.8m0-4.8-5.2 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+full:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 9V4.6H9"/><path d="M19.4 9V4.6H15"/><path d="M4.6 15v4.4H9"/><path d="M19.4 15v4.4H15"/></svg>'
+};
+function toast(msg){if(!toastEl)return;toastEl.textContent=msg;toastEl.classList.add("on");if(toastT)clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove("on");},2400);}
+function acc(){try{var a=JSON.parse(localStorage.getItem("xies_tt_account")||"null");if(a&&typeof a==="object")return {name:String(a.name||"You"),user:String(a.user||"you"),logged:!!a.logged,likes:Array.isArray(a.likes)?a.likes:[],following:Array.isArray(a.following)?a.following:[],history:Array.isArray(a.history)?a.history:[],saved:Array.isArray(a.saved)?a.saved:[]};}catch(e){}return {name:"You",user:"you",logged:false,likes:[],following:[],history:[],saved:[]};}
+function saveAcc(a){try{localStorage.setItem("xies_tt_account",JSON.stringify(a));}catch(e){}}
+function liked(a,id){return a.likes.some(function(v){return v.id===id;});}
+function savedIt(a,id){return (a.saved||[]).some(function(v){return v.id===id;});}
+function following(a,who){return a.following.indexOf(who)>=0;}
+function hueFor(n){var h=0,s=String(n||"");for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return "hsl("+h+",65%,45%)";}
+function snap(it){return {id:it.id,cover:it.cover||"",coverRaw:it.coverRaw||it.cover||"",play:it.play||"",playRaw:it.playRaw||it.play||"",author:it.author,desc:it.desc||"",views:it.views||"",likes:it.likes||"",comments:it.comments||"",saves:it.saves||"",shares:it.shares||""};}
+function toggleLike(it){var a=acc();if(liked(a,it.id))a.likes=a.likes.filter(function(v){return v.id!==it.id;});else{a.likes.unshift(snap(it));a.likes=a.likes.slice(0,60);}saveAcc(a);updateHearts();}
+function toggleSave(it){var a=acc();if(savedIt(a,it.id))a.saved=a.saved.filter(function(v){return v.id!==it.id;});else{a.saved.unshift(snap(it));a.saved=a.saved.slice(0,60);}saveAcc(a);updateHearts();}
+function toggleFollow(who){var a=acc();if(following(a,who))a.following=a.following.filter(function(v){return v!==who;});else a.following.unshift(who);saveAcc(a);if(filterTab==="following")renderFeed();else updateHearts();toast(following(acc(),who)?"Following @"+who:"Unfollowed @"+who);}
+function addHistory(it){var a=acc();a.history=[{id:it.id,author:it.author,desc:it.desc,coverRaw:it.coverRaw||it.cover||""}].concat(a.history.filter(function(v){return v.id!==it.id;})).slice(0,40);saveAcc(a);}
+function updateHearts(){
+var a=acc();
+Array.prototype.forEach.call(feedEl.querySelectorAll(".rbtn.like"),function(b){var on=liked(a,b.getAttribute("data-id"));b.classList.toggle("on",on);b.setAttribute("aria-label",on?"Unlike":"Like");});
+Array.prototype.forEach.call(feedEl.querySelectorAll(".rbtn.saved"),function(b){var on=savedIt(a,b.getAttribute("data-id"));b.classList.toggle("on",on);b.setAttribute("aria-label",on?"Remove from saved":"Save");});
+Array.prototype.forEach.call(feedEl.querySelectorAll(".follow"),function(b){var u=b.getAttribute("data-author");var f=following(a,u);b.classList.toggle("on",f);b.textContent=f?"Following":"Follow";});
+}
+function visibleList(){var a=acc();return items.filter(function(it){if(filterTab==="following"&&!following(a,it.author))return false;if(searchText){var q=searchText.toLowerCase();if((it.desc+" @"+it.author).toLowerCase().indexOf(q)<0)return false;}return true;});}
+function fmt(s){s=Math.floor(Number(s)||0);var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r;}
+function fallbackCopy(u){try{var ta=document.createElement("textarea");ta.value=u;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);toast("Link copied");}catch(e){toast(u);}}
+function copyText(u){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){toast("Link copied");},function(){fallbackCopy(u);});return;}}catch(e){}fallbackCopy(u);}
+function makeCard(it){
+var a=acc();
+var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
+var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
+var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="auto";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";if(src)v.src=src;
+v.addEventListener("playing",function(){poster.style.opacity="0";});
+v.addEventListener("loadeddata",function(){poster.style.opacity="0";});
+v.onerror=function(){if(it.playRaw&&v.src!==it.playRaw){v.src=it.playRaw;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".snd span");if(sb)sb.textContent="Video is not available";}};
+card.appendChild(v);
+var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
+var info=document.createElement("div");info.className="info";
+var who=document.createElement("div");who.className="who";
+var wav=document.createElement("button");wav.type="button";wav.className="wav";wav.style.background=it.author===a.user?"#fe2c55":hueFor(it.author);wav.textContent=String(it.author||"t").charAt(0).toUpperCase();wav.setAttribute("aria-label","Open @"+it.author);wav.addEventListener("click",function(e){e.stopPropagation();go("https://www.tiktok.com/@"+it.author);});who.appendChild(wav);
+var ub=document.createElement("b");ub.textContent="@"+it.author;who.appendChild(ub);
+var fb=document.createElement("button");fb.type="button";fb.className="follow"+(following(a,it.author)?" on":"");fb.setAttribute("data-author",it.author);fb.textContent=following(a,it.author)?"Following":"Follow";fb.addEventListener("click",function(e){e.stopPropagation();toggleFollow(it.author);});who.appendChild(fb);
+info.appendChild(who);
+var p=document.createElement("p");p.className="desc";p.textContent=it.desc||"TikTok video";info.appendChild(p);
+var snd=document.createElement("div");snd.className="snd";snd.innerHTML=I.note;var st=document.createElement("span");st.textContent="Original sound - @"+it.author;snd.appendChild(st);info.appendChild(snd);
+card.appendChild(info);
+var rail=document.createElement("div");rail.className="rail";
+var av=document.createElement("button");av.type="button";av.className="rbtn avb";av.setAttribute("aria-label","Creator @"+it.author);var avc=document.createElement("span");avc.className="rav";avc.style.background=it.author===a.user?"#fe2c55":hueFor(it.author);avc.textContent=String(it.author||"t").charAt(0).toUpperCase();av.appendChild(avc);av.addEventListener("click",function(e){e.stopPropagation();go("https://www.tiktok.com/@"+it.author);});rail.appendChild(av);
+function rbtn(cls,ico,txt,on,label,fn){var bt=document.createElement("button");bt.type="button";bt.className="rbtn "+cls+(on?" on":"");var ic=document.createElement("span");ic.className="ic";ic.innerHTML=ico;bt.appendChild(ic);var tt=document.createElement("span");tt.className="cnt";tt.textContent=txt||"";bt.appendChild(tt);bt.setAttribute("aria-label",label);bt.addEventListener("click",function(e){e.stopPropagation();fn();});rail.appendChild(bt);return bt;}
+var likeBtn=rbtn("like",I.heart,it.likes||"",liked(a,it.id),liked(a,it.id)?"Unlike":"Like",function(){toggleLike(it);});likeBtn.setAttribute("data-id",it.id);
+rbtn("cmt",I.comment,it.comments||"",false,"Caption",function(){card.classList.toggle("open-cap");});
+var saveBtn=rbtn("saved",I.book,it.saves||"",savedIt(a,it.id),savedIt(a,it.id)?"Remove from saved":"Save",function(){toggleSave(it);});saveBtn.setAttribute("data-id",it.id);
+rbtn("share",I.share,it.shares||"",false,"Share",function(){copyText(it.url||("https://www.tiktok.com/@"+it.author+"/video/"+it.id));});
+card.appendChild(rail);
+var cbar=document.createElement("div");cbar.className="cbar";
+var pb=document.createElement("button");pb.type="button";pb.className="ibtn play";pb.setAttribute("aria-label","Play");pb.innerHTML=I.play;
+pb.addEventListener("click",function(e){e.stopPropagation();try{if(v.paused){v.muted=false;var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}else v.pause();}catch(err){}});
+cbar.appendChild(pb);
+var tm=document.createElement("span");tm.className="tm";tm.textContent="0:00 / 0:00";cbar.appendChild(tm);
+var prog=document.createElement("div");prog.className="prog";prog.setAttribute("aria-label","Seek");
+var track=document.createElement("div");track.className="ptrack";var fill=document.createElement("div");fill.className="pfill";var dot=document.createElement("div");dot.className="pdot";track.appendChild(fill);track.appendChild(dot);prog.appendChild(track);cbar.appendChild(prog);
+var vol=document.createElement("button");vol.type="button";vol.className="ibtn vol";vol.setAttribute("aria-label","Mute");vol.innerHTML=I.vol;vol.addEventListener("click",function(e){e.stopPropagation();v.muted=!v.muted;});cbar.appendChild(vol);
+var cc=document.createElement("button");cc.type="button";cc.className="ibtn cc";cc.textContent="CC";cc.setAttribute("aria-label","Captions");cc.addEventListener("click",function(e){e.stopPropagation();card.classList.toggle("cc-off");cc.classList.toggle("off",card.classList.contains("cc-off"));});cbar.appendChild(cc);
+var fsb=document.createElement("button");fsb.type="button";fsb.className="ibtn fs";fsb.setAttribute("aria-label","Full screen");fsb.innerHTML=I.full;
+fsb.addEventListener("click",function(e){e.stopPropagation();try{if(document.fullscreenElement){document.exitFullscreen();}else if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen();}else if(v.webkitEnterFullscreen){v.webkitEnterFullscreen();}}catch(err){}});
+cbar.appendChild(fsb);
+card.appendChild(cbar);
+function drawBar(){var d=Number(v.duration);if(isFinite(d)&&d>0){var x=Math.max(0,Math.min(1,v.currentTime/d));fill.style.width=(x*100)+"%";dot.style.left=(x*100)+"%";}tm.textContent=fmt(v.currentTime)+" / "+fmt(d);}
+v.addEventListener("timeupdate",drawBar);
+v.addEventListener("loadedmetadata",drawBar);
+v.addEventListener("durationchange",drawBar);
+v.addEventListener("play",function(){pb.innerHTML=I.pause;pb.setAttribute("aria-label","Pause");});
+v.addEventListener("pause",function(){pb.innerHTML=I.play;pb.setAttribute("aria-label","Play");});
+v.addEventListener("volumechange",function(){vol.innerHTML=(v.muted||v.volume===0)?I.mute:I.vol;vol.setAttribute("aria-label",v.muted?"Unmute":"Mute");});
+function seekTo(e){var d=Number(v.duration);if(!(isFinite(d)&&d>0))return;var r=track.getBoundingClientRect();var x=(e.clientX-r.left)/Math.max(1,r.width);x=Math.max(0,Math.min(1,x));v.currentTime=x*d;drawBar();}
+var drag=false;
+prog.addEventListener("pointerdown",function(e){e.stopPropagation();drag=true;try{prog.setPointerCapture(e.pointerId);}catch(err){}seekTo(e);});
+prog.addEventListener("pointermove",function(e){if(drag)seekTo(e);});
+prog.addEventListener("pointerup",function(){drag=false;});
+prog.addEventListener("pointercancel",function(){drag=false;});
+v.addEventListener("click",function(){try{if(v.paused){v.muted=false;var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}else v.pause();}catch(e){}});
+card.addEventListener("dblclick",function(e){var t=e.target;if(t&&t.closest&&t.closest(".rail,.info,.cbar"))return;toggleLike(it);});
+return card;
+}
+function observeCards(){
+if(io){io.disconnect();io=null;}
+if(!("IntersectionObserver" in window))return;
+io=new IntersectionObserver(function(es){
+es.forEach(function(en){
+var card=en.target;var v=card.querySelector("video");if(!v)return;
+if(en.isIntersecting&&en.intersectionRatio>0.55){
+if(card._played)return;card._played=true;
+try{v.muted=false;}catch(e){}
+var pr=v.play();
+if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});
+var id=card.getAttribute("data-id");for(var k=0;k<items.length;k++)if(items[k].id===id){addHistory(items[k]);break;}
+}else if(!en.isIntersecting&&card._played){card._played=false;try{v.pause();}catch(e){}}
+});
+},{threshold:[0,0.55]});
+Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){io.observe(c);});
+}
+function renderFeed(){
+var list=visibleList();
+if(io){io.disconnect();io=null;}
+feedEl.innerHTML="";
+emptyEl.style.display=list.length?"none":"block";
+if(!list.length){var a=acc();emptyEl.textContent=filterTab==="following"&&!a.following.length?"Follow creators to see them here. Tap Follow on a video.":"No videos to show yet. Scroll or search @username.";return;}
+list.forEach(function(it){feedEl.appendChild(makeCard(it));});
+observeCards();
+}
+window.xiesFeed=function(list,append){
+if(!Array.isArray(list))return;
+if(append){
+var have={};items.forEach(function(v){have[v.id]=1;});
+var fresh=list.filter(function(v){return v&&v.id&&!have[v.id];});
+if(!fresh.length)return;
+items=items.concat(fresh);
+var shown={};Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){shown[c.getAttribute("data-id")]=1;});
+visibleList().forEach(function(it){if(!shown[it.id])feedEl.appendChild(makeCard(it));});
+observeCards();
+}else{items=list;renderFeed();}
+};
+window.xiesFeedFail=function(){if(!items.length){emptyEl.style.display="block";emptyEl.textContent="TikTok is busy right now. Reload to try again.";}};
+feedEl.addEventListener("scroll",function(){if(feedEl.scrollTop+feedEl.clientHeight>feedEl.scrollHeight-260)send({type:"more"});},{passive:true});
+function stepBy(d){var cards=feedEl.querySelectorAll(".card");if(!cards.length)return;var h=feedEl.clientHeight||1;var idx=Math.round(feedEl.scrollTop/h)+d;if(idx<0)idx=0;if(idx>cards.length-1)idx=cards.length-1;feedEl.scrollTo({top:idx*h,behavior:"smooth"});}
+document.addEventListener("keydown",function(e){var ae=document.activeElement;if(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA"))return;if(e.key==="Escape"&&viewEl.classList.contains("on")){e.preventDefault();closeView();return;}if(viewEl.classList.contains("on"))return;var dy=0;if(e.key==="ArrowDown"||e.key==="PageDown")dy=innerHeight*0.85;else if(e.key==="ArrowUp"||e.key==="PageUp")dy=-innerHeight*0.85;else if(e.key===" ")dy=e.shiftKey?-innerHeight*0.85:innerHeight*0.85;if(dy){e.preventDefault();feedEl.scrollBy({top:dy,behavior:"smooth"});}});
+function closeView(){viewEl.classList.remove("on");viewEl.innerHTML="";}
+var sides=document.querySelectorAll(".nv"),qtabs=document.querySelectorAll(".ft"),tabsBtns=document.querySelectorAll(".bottom button");
+function setFilter(tab){
+filterTab=tab;searchText="";
+Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.toggle("on",a===tab);});
+Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x.getAttribute("data-f")===tab);});
+Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x.getAttribute("data-tab")==="home");});
+closeView();renderFeed();feedEl.scrollTop=0;
+}
+Array.prototype.forEach.call(document.querySelectorAll(".nv,.coins,.getapp"),function(b){
+b.addEventListener("click",function(){
+var act=b.getAttribute("data-act");
+if(act==="foryou"||act==="following")setFilter(act);
+else if(act==="search")showSearch();
+else if(act==="profile")showProfile();
+else toast((b.getAttribute("data-name")||"That")+" opens on TikTok \\u2014 For You works here now");
+});
+});
+document.getElementById("logo").addEventListener("click",function(){setFilter("foryou");});
+Array.prototype.forEach.call(qtabs,function(t){t.addEventListener("click",function(){setFilter(t.getAttribute("data-f"));});});
+Array.prototype.forEach.call(tabsBtns,function(b){
+b.addEventListener("click",function(){
+var tab=b.getAttribute("data-tab");
+if(tab==="search"){Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x===b);});showSearch();}
+else if(tab==="profile"){Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x===b);});showProfile();}
+else setFilter("foryou");
+});
+});
+document.getElementById("stepUp").addEventListener("click",function(){stepBy(-1);});
+document.getElementById("stepDn").addEventListener("click",function(){stepBy(1);});
+function updateLoginBtn(){var a=acc();var b=document.getElementById("login");if(b)b.textContent=a.logged?("@"+a.user):"Log in";}
+document.getElementById("login").addEventListener("click",function(){var a=acc();if(a.logged)showProfile();else showLogin();});
+document.getElementById("sbtn").addEventListener("click",showSearch);
+function showLogin(){
+viewEl.classList.add("on");viewEl.innerHTML="";
+var a=acc();
+var h=document.createElement("div");h.className="vhead";
+var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x.setAttribute("aria-label","Close");x.addEventListener("click",closeView);
+var st=document.createElement("strong");st.textContent="TikTok username";
+h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Type your TikTok username to like, follow and keep your place in For You.";body.appendChild(note);
+var un=document.createElement("input");un.className="field";un.placeholder="@username";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="off";un.autocapitalize="off";body.appendChild(un);
+var lg=document.createElement("button");lg.type="button";lg.className="pbtn";lg.style.width="100%";lg.style.margin="4px 0 10px";lg.textContent="Save username";body.appendChild(lg);
+var nt=document.createElement("p");nt.className="note";nt.style.textAlign="center";nt.textContent="No password needed: your username stays on this device and nothing is sent anywhere.";body.appendChild(nt);
+function doLogin(){var v=un.value.trim().replace(/^@/,"");if(!v){un.focus();return;}var n=acc();n.user=v.slice(0,30);n.name=(v.indexOf("@")>0?v.split("@")[0]:v).slice(0,30);n.logged=1;saveAcc(n);updateLoginBtn();closeView();showProfile();}
+lg.addEventListener("click",doLogin);
+un.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doLogin();}});
+viewEl.appendChild(body);
+}
+function showSearch(){
+viewEl.classList.add("on");viewEl.innerHTML="";
+var h=document.createElement("div");h.className="vhead";
+var st=document.createElement("strong");st.textContent="Search TikTok";
+var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x.setAttribute("aria-label","Close");x.addEventListener("click",closeView);
+h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var inp=document.createElement("input");inp.className="field";inp.placeholder="Search videos or type @username";inp.value=searchText||"";body.appendChild(inp);
+var row=document.createElement("div");var gs=document.createElement("button");gs.type="button";gs.className="pbtn";gs.textContent="Search videos";var gu=document.createElement("button");gu.type="button";gu.className="pbtn ghost";gu.textContent="Open @user";
+gs.addEventListener("click",function(){var v=inp.value.trim();if(!v)return;searchText=v;filterTab="foryou";Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.toggle("on",a==="foryou");});closeView();renderFeed();});
+gu.addEventListener("click",function(){var v=inp.value.trim().replace(/^@/,"");if(v)go("https://www.tiktok.com/@"+v);});
+row.appendChild(gs);row.appendChild(gu);body.appendChild(row);
+inp.addEventListener("keydown",function(e){if(e.key!=="Enter")return;e.preventDefault();var v=inp.value.trim();if(!v)return;if(v.charAt(0)==="@"||(v.indexOf(" ")<0&&/^[A-Za-z0-9._]{2,30}$/.test(v)))go("https://www.tiktok.com/@"+v.replace(/^@/,""));else{searchText=v;filterTab="foryou";closeView();renderFeed();}});
+var note=document.createElement("p");note.className="note";note.textContent="Type @username to open that account, or type words to search the videos.";body.appendChild(note);
+var sh=document.createElement("div");sh.className="shead";sh.textContent="Suggested creators";body.appendChild(sh);
+var chips=document.createElement("div");chips.className="chips";chips.innerHTML=__CHIPS__;body.appendChild(chips);
+Array.prototype.forEach.call(chips.querySelectorAll(".cr"),function(b){b.addEventListener("click",function(){go(b.getAttribute("data-u"));});});
+viewEl.appendChild(body);
+}
+function gridSection(host,title,arr,emptyMsg,badge){
+var sh=document.createElement("div");sh.className="shead";sh.textContent=title;host.appendChild(sh);
+if(!arr||!arr.length){var nt=document.createElement("p");nt.className="note";nt.textContent=emptyMsg;host.appendChild(nt);return;}
+var gr=document.createElement("div");gr.className="sgrid";
+arr.forEach(function(it){
+var bt=document.createElement("button");bt.type="button";bt.className="gitem";
+var im=document.createElement("img");im.loading="lazy";im.alt="";if(it.coverRaw||it.cover)im.src=it.coverRaw||it.cover;bt.appendChild(im);
+var spn=document.createElement("span");spn.textContent=badge||"";bt.appendChild(spn);
+bt.addEventListener("click",function(){
+searchText="";filterTab="foryou";
+Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.toggle("on",a==="foryou");});
+Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x.getAttribute("data-f")==="foryou");});
+Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x.getAttribute("data-tab")==="home");});
+closeView();renderFeed();
+var idx=-1;for(var k=0;k<items.length;k++)if(items[k].id===it.id)idx=k;
+if(idx>=0)feedEl.scrollTop=idx*(feedEl.clientHeight||1);else toast("That video is not in this feed right now.");
+});
+gr.appendChild(bt);
+});
+host.appendChild(gr);
+}
+function showProfile(){
+viewEl.classList.add("on");viewEl.innerHTML="";
+var a=acc();
+var h=document.createElement("div");h.className="vhead";
+var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x.setAttribute("aria-label","Close");x.addEventListener("click",closeView);
+var st=document.createElement("strong");st.textContent="My account";
+h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var pc=document.createElement("div");pc.className="pcard";
+var av=document.createElement("div");av.className="pav";av.textContent=String(a.name||"Y").charAt(0).toUpperCase();
+var info=document.createElement("div");var bb=document.createElement("b");bb.textContent=a.name||"You";var ss=document.createElement("span");ss.textContent="@"+(a.user||"you");info.appendChild(bb);info.appendChild(ss);pc.appendChild(av);pc.appendChild(info);body.appendChild(pc);
+var nm=document.createElement("input");nm.className="field";nm.placeholder="Your display name";nm.value=a.name||"";body.appendChild(nm);
+var un=document.createElement("input");un.className="field";un.placeholder="Your username (@you)";un.value=a.user||"";body.appendChild(un);
+var sv=document.createElement("button");sv.type="button";sv.className="pbtn";sv.textContent="Save account";sv.addEventListener("click",function(){var n=acc();n.name=nm.value.trim().slice(0,30)||"You";n.user=un.value.trim().replace(/^@/,"").slice(0,30)||"you";saveAcc(n);showProfile();});body.appendChild(sv);
+var lgin=document.createElement("button");lgin.type="button";lgin.className="pbtn ghost";lgin.textContent=a.logged?"Log out":"Log in";lgin.addEventListener("click",function(){var n=acc();if(n.logged){n.logged=0;saveAcc(n);updateLoginBtn();showProfile();}else showLogin();});body.appendChild(lgin);
+gridSection(body,"Liked videos ("+a.likes.length+")",a.likes,"No liked videos yet. Tap the heart on a video.","\\u2665");
+gridSection(body,"Saved videos ("+a.saved.length+")",a.saved,"No saved videos yet. Tap the bookmark on a video.","\\u2605");
+var sh=document.createElement("div");sh.className="shead";sh.textContent="Following ("+a.following.length+")";body.appendChild(sh);
+if(a.following.length){var ch=document.createElement("div");ch.className="chips";a.following.forEach(function(u){var bt=document.createElement("button");bt.type="button";bt.className="cr";var cv=document.createElement("span");cv.className="cav";cv.style.background=hueFor(u);cv.textContent=u.charAt(0).toUpperCase();var nm2=document.createElement("span");nm2.className="cnm";nm2.textContent="@"+u;bt.appendChild(cv);bt.appendChild(nm2);bt.addEventListener("click",function(){go("https://www.tiktok.com/@"+u);});ch.appendChild(bt);});body.appendChild(ch);}else{var nt2=document.createElement("p");nt2.className="note";nt2.textContent="You are not following anyone yet. Tap Follow on a video.";body.appendChild(nt2);}
+viewEl.appendChild(body);
+}
+updateLoginBtn();
+})();
+`.replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' + css + '</style></head><body>' +
+      '<div class="app">' +
+      '<aside class="side">' +
+      '<button class="logo" id="logo" type="button" aria-label="TikTok For You"><span class="tnote">\u266a</span><span class="tword">TikTok</span></button>' +
+      '<nav class="snav">' + side + '</nav>' +
+      '<div class="sbot">' +
+      '<button type="button" class="coins" data-act="soon" data-name="Get Coins">' + svg('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.6v8.8"/><path d="M14.6 9.8c-.6-.7-1.5-1-2.6-1-1.4 0-2.4.8-2.4 1.9 0 1.2 1 1.6 2.4 2s2.6.8 2.6 2-1.1 1.9-2.6 1.9c-1.1 0-2-.3-2.6-1"/>') + '<span>Get Coins</span></button>' +
+      '<button type="button" class="getapp" data-act="soon" data-name="Get App">' + svg('<rect x="7.2" y="2.8" width="9.6" height="18.4" rx="2.4"/><path d="M10.6 18.4h2.8"/>') + '<span>Get App</span></button>' +
+      '</div></aside>' +
+      '<div class="stage">' +
+      '<div class="player">' +
+      '<div class="feed" id="feed"></div>' +
+      '<div class="steps">' +
+      '<button type="button" class="step" id="stepUp" aria-label="Previous video">' + svg('<path d="m6 14.5 6-6 6 6"/>') + '</button>' +
+      '<button type="button" class="step" id="stepDn" aria-label="Next video">' + svg('<path d="m6 9.5 6 6 6-6"/>') + '</button>' +
+      '</div>' +
+      '<div class="empty" id="empty">Loading videos\u2026</div>' +
+      '</div>' +
+      '<div class="top">' +
+      '<button class="lg" id="login" type="button">Log in</button>' +
+      '<div class="ftabs"><button type="button" class="ft on" data-f="foryou">For You</button><button type="button" class="ft" data-f="following">Following</button></div>' +
+      '<button class="sbtn" id="sbtn" type="button" aria-label="Search">' + svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>') + '</button>' +
+      '</div>' +
+      '<div class="bottom">' +
+      '<button type="button" class="on" data-tab="home">' + svg('<path d="M4.2 10.7 12 4.4l7.8 6.3V19a1.6 1.6 0 0 1-1.6 1.6h-3.4v-5.8H9.2v5.8H5.8A1.6 1.6 0 0 1 4.2 19z"/>') + '<span>Home</span></button>' +
+      '<button type="button" data-tab="search">' + svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>') + '<span>Search</span></button>' +
+      '<button type="button" data-tab="profile">' + svg('<circle cx="12" cy="8.2" r="3.7"/><path d="M4.6 20.4a7.4 7.4 0 0 1 14.8 0"/>') + '<span>Profile</span></button>' +
+      '</div>' +
+      '</div>' +
+      '<section class="view" id="view"></section>' +
+      '<div class="toast" id="toast"></div>' +
+      '</div>' +
+      '<script>' + js + '<\/script></body></html>';
+  }
   const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik', '@lorengray', '@its_me_peachy', '@therock', '@mrbeast', '@selenagomez', '@billieeilish', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull', '@kyliejenner', '@kimkardashian', '@arianagrande', '@rihanna', '@drake', '@taylorswift', '@zendaya'];
   let ttFeedCache = null;
   let ttFeedLoaded = {};
@@ -1885,7 +2315,11 @@ viewEl.appendChild(body);}
       desc: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
       play: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
       playRaw: playRaw,
-      author: String(v.authorUniqueId || author || 'tiktok')
+      author: String(v.authorUniqueId || author || 'tiktok'),
+      likes: tiktokStat(v, 'diggCount'),
+      comments: tiktokStat(v, 'commentCount'),
+      saves: tiktokStat(v, 'collectCount'),
+      shares: tiktokStat(v, 'shareCount')
     };
   }
   async function tiktokFeedList(primary, wantMore) {
@@ -8881,6 +9315,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v149', n: 'Xies 149 gives TikTok its real For You look: TikTok\'s own dark desktop layout with the sidebar (Search, For You, Shop, Explore, Following, Short dramas, LIVE, Upload, Profile, More) and a full-height For You video feed that shows the creator, Follow button, caption and sound, the like, comment, save and share buttons with their counts, up and down arrows to jump between videos, and a play bar with play/pause, time, a seek bar, mute, CC and full screen. On smaller screens the For You/Following top bar and the Home/Search/Profile bar stay.' },
     { v: 'v148', n: 'Xies 148 gets around Google\'s "unusual traffic" robot check: Google treats the Xies Servers as a robot, so Google searches and Google pages now load straight from your own device like a normal Chromebook request (a Google search uses Google\'s igu=1 page, which is made for frames), so you get real Google results and the reCAPTCHA is on google.com where it works.' },
     { v: 'v147', n: 'Xies 147 keeps preloaded pages in the same sandbox as normal pages: a page that was preloaded before you tapped it (like Roblox) can no longer send the whole Xies window away, so Roblox stays inside its tab.' },
     { v: 'v146', n: 'Xies 146 sends Roblox back to roblox.com: the Roblox tile, typing roblox and the Games hub Roblox card now open roblox.com again through the Xies Servers, so you can log in and play the games on Roblox instead of being sent to now.gg, which does not work. Pages still stay in their sandbox, so Roblox cannot send the whole Xies window away.' },
