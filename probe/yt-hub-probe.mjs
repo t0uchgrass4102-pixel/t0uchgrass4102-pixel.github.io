@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-const HOME = 'https://t0uchgrass4102-pixel.github.io/ai/?v=167&b=1';
+const HOME = 'https://t0uchgrass4102-pixel.github.io/ai/?v=168&b=1';
 const BASE = 'https://t0uchgrass4102-pixel.github.io';
 const UA = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
@@ -11,7 +11,7 @@ async function waitLive() {
       const r = await fetch(BASE + '/version.json?t=' + Date.now(), { cache: 'no-store' });
       if (r.ok) {
         const j = await r.json();
-        if (j && String(j.version || '').indexOf('.167') > 0) return true;
+        if (j && String(j.version || '').indexOf('.168') > 0) return true;
       }
     } catch (e) {}
     await new Promise((r) => setTimeout(r, 5000));
@@ -90,6 +90,7 @@ try {
       cards: d.querySelectorAll('.card').length,
       lazy: Array.from(d.querySelectorAll('.card img')).filter((i) => i.getAttribute('loading') === 'lazy').length,
       c0: c0 ? { u: c0.getAttribute('data-u'), t: ((c0.querySelector('.vt strong') || {}).textContent || '').slice(0, 60), meta: Array.from(c0.querySelectorAll('.vt span')).map((s) => s.textContent).join(' | '), dur: ((c0.querySelector('.dur') || {}).textContent || '') } : null,
+      badMeta: Array.from(d.querySelectorAll('.card')).map((c) => Array.from(c.querySelectorAll('.vt span')).map((s) => s.textContent).join(' | ')).filter((t) => /(^|\D)-1(\D|$)/.test(t)).length,
       cardsH: Math.max.apply(null, Array.from(d.querySelectorAll('.card')).map((c) => Math.round(c.getBoundingClientRect().height)).concat([0])),
       sideW: Math.round((q('#side') || { getBoundingClientRect: () => ({ width: 0 }) }).getBoundingClientRect().width)
     };
