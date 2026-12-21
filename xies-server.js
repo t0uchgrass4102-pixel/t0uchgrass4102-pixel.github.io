@@ -30,7 +30,7 @@ const GAME_HOSTS = ['poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com
 // their own proxy or spend its daily requests on their own stuff.
 const XIES_KEY = 'xies-7c4e91a2';
 const XIES_PATH = 'x.' + XIES_KEY + '/';
-const XIES_ORIGINS = ['https://xies.org', 'https://www.xies.org', 'https://t0uchgrass4102-pixel.github.io'];
+const XIES_ORIGINS = ['https://xies.org', 'https://www.xies.org', 'https://xies.is-a.dev', 'https://t0uchgrass4102-pixel.github.io'];
 const XIES_SELF = ['xies.t0uchgrass-4102.workers.dev', 'xies-backup.t0uchgrass-4102.workers.dev'];
 const RATE_WINDOW_MS = 60000;
 const RATE_MAX = 1200;
