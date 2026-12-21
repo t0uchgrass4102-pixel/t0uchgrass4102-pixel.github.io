@@ -121,6 +121,14 @@
     { name: 'Discord', url: 'https://discord.com/', color: '#5865f2', letter: 'D' },
     { name: 'FNAF', url: 'https://fnaffree.io/', color: '#7c3aed', letter: 'F' },
     { name: 'FNF', url: 'https://www.crazygames.com/game/friday-night-funkin', color: '#facc15', letter: 'F' },
+    { name: 'Poki', url: 'https://poki.com/', color: '#8b5cf6', letter: 'P' },
+    { name: 'CrazyGames', url: 'https://www.crazygames.com/', color: '#f97316', letter: 'C' },
+    { name: 'Blooket', url: 'https://www.blooket.com/', color: '#0ea5e9', letter: 'B' },
+    { name: 'Gimkit', url: 'https://www.gimkit.com/', color: '#22c55e', letter: 'G' },
+    { name: 'Kahoot', url: 'https://kahoot.it/', color: '#7c3aed', letter: 'K' },
+    { name: 'Chess', url: 'https://www.chess.com/', color: '#64748b', letter: 'C' },
+    { name: 'Slither.io', url: 'https://slither.io/', color: '#16a34a', letter: 'S' },
+    { name: '1v1.LOL', url: 'https://1v1.lol/', color: '#ef4444', letter: '1' },
     { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
     { name: 'Bing', url: 'https://www.bing.com/', color: '#f97316', letter: 'B' },
     { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
@@ -10139,7 +10147,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
-    { v: 'v174', n: 'Xies 174 locks every Xies Server so only Xies can use it \u2014 each request carries the Xies key or comes from Xies itself, so nobody else can use the free servers as their own proxy or spend their daily requests, and anyone else gets a tidy "private server" page. Xies now lives at xies.org (no username in the link), the AI is unlimited with no daily cap (any old 40-a-day limit saved on your device is cleared, and developer emails always keep unlimited AI), and the top bar, tabs, tiles and buttons get a clean glassy finish with calm micro-animations and clear focus rings.' },
+    { v: 'v174', n: 'Xies 174 locks every Xies Server so only Xies can use it \u2014 each request carries the Xies key or comes from Xies itself, so nobody else can use the free servers as their own proxy or spend their daily requests, and anyone else gets a tidy "private server" page. Xies now lives at xies.org (no username in the link), and the AI is unlimited with no daily cap (any old 40-a-day limit saved on your device is cleared, and developer emails always keep unlimited AI even during maintenance). Developer tools get click-to-block: click someone\'s email in Joined, Accounts or Email access, click it once more to confirm (or wait 4 seconds) and they are blocked \u2014 no typing needed. The game sites (Poki, CrazyGames, Blooket, Gimkit, Kahoot, Chess, Slither.io, 1v1.LOL) are back in the tiles and ElWeb is added too. The top bar, tabs, tiles and buttons get a clean glassy finish with calm micro-animations and clear focus rings.' },
     { v: 'v173', n: 'Xies 173 makes pages open faster: the server now keeps each rewritten page for a minute in Cloudflare\'s cache (a game page for a day), so the second time you open YouTube History, Twitch, Instagram or a game it comes straight from the cache instead of fetching the whole site again. A page can be up to a minute old \u2014 tap reload for a fresh one. The server file (server/worker.js) carries the change \u2014 paste it in Cloudflare once to turn it on.' },
     { v: 'v172', n: 'Xies 172 fixes the errors and the Chromebook glitches. On a Chromebook every animation now plays once and rests instead of a loop restarting thousands of times a second, so the loading bars and the drifting background no longer flicker and the Chromebook stays calm; cards are never skipped while you scroll, so the page no longer jumps. The server now keeps each site\'s own referrer and origin, so sites that check where a request came from (like FNAF\'s game) are answered instead of "not authorized", and sites that ask for a consent banner (like Twitch) get a quiet answer instead of "__tcfapi is not a function". A site script that fails with a plain object no longer shows as an error.' },
     { v: 'v171', n: 'Xies 171 keeps messages working when one way is blocked: a message from Developer tools shows on this device at once, and if the normal send is blocked it is sent again a second way so every other device still gets it instantly. Everything from 170 stays: the Chromebook stays as smooth as a phone and the Dev command box, Flash and Confetti are in Developer tools.' },
@@ -12591,6 +12599,7 @@ updateLoginBtn();
       const email = document.createElement('span');
       email.style.cssText = 'flex:1 1 100%;font-weight:700;overflow-wrap:anywhere';
       email.textContent = p.email;
+      rcMakeBlockClickable(email, p.email);
       const dot = document.createElement('span');
       dot.textContent = online ? 'Online' : 'Offline';
       dot.style.cssText = 'flex:0 0 auto;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (online ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
@@ -12626,7 +12635,7 @@ updateLoginBtn();
       blockBtn.className = 'rc-tiny';
       blockBtn.textContent = 'Block';
       blockBtn.title = 'Block ' + p.email + ' from Xies';
-      blockBtn.addEventListener('click', () => rcBlacklistNow(p.email));
+      blockBtn.addEventListener('click', () => rcBlockConfirm(p.email, blockBtn));
       row.appendChild(email);
       row.appendChild(dot);
       row.appendChild(info);
@@ -12898,6 +12907,7 @@ updateLoginBtn();
       row.className = 'rc-personrow';
       const email = document.createElement('span');
       email.textContent = p.email;
+      rcMakeBlockClickable(email, p.email);
       const tag = document.createElement('span');
       tag.textContent = p.dev ? 'Developer' : 'Normal';
       tag.style.cssText = 'flex:0 0 auto;min-width:0;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (p.dev ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
@@ -12908,7 +12918,7 @@ updateLoginBtn();
       blockBtn.className = 'rc-tiny';
       blockBtn.textContent = 'Block';
       blockBtn.title = 'Block ' + p.email + ' from Xies';
-      blockBtn.addEventListener('click', () => rcBlacklistNow(p.email));
+      blockBtn.addEventListener('click', () => rcBlockConfirm(p.email, blockBtn));
       row.appendChild(email);
       row.appendChild(tag);
       row.appendChild(info);
@@ -12998,6 +13008,40 @@ updateLoginBtn();
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entries: rcReadRejoin() })
+      });
+    } catch (e) {}
+  }
+  // Clicking someone's email blocks it. The first click arms it and asks for one more
+  // click (within 4 seconds), so nobody gets blocked by accident.
+  let rcBlockArm = null;
+  function rcBlockConfirm(email, el) {
+    const em = String(email || '').trim().toLowerCase();
+    if (!em) return;
+    const now = Date.now();
+    if (rcBlockArm && rcBlockArm.email === em && now - rcBlockArm.at < 4000) {
+      rcBlockArm = null;
+      rcBlacklistNow(em);
+      return;
+    }
+    rcBlockArm = { email: em, at: now };
+    if (rcDevNote) rcDevNote.textContent = 'Click ' + em + ' again to block it \u2014 or wait 4 seconds to cancel.';
+    if (el) {
+      el.style.color = '#fca5a5';
+      setTimeout(() => { try { el.style.color = ''; } catch (e) {} }, 4000);
+    }
+    setTimeout(() => { if (rcBlockArm && rcBlockArm.email === em && rcBlockArm.at === now) rcBlockArm = null; }, 4100);
+  }
+  function rcMakeBlockClickable(el, email) {
+    try {
+      el.style.cursor = 'pointer';
+      el.title = 'Click to block ' + email;
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.addEventListener('click', (e) => { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} rcBlockConfirm(email, el); });
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        try { e.preventDefault(); } catch (err) {}
+        rcBlockConfirm(email, el);
       });
     } catch (e) {}
   }
@@ -13303,6 +13347,7 @@ updateLoginBtn();
       const email = document.createElement('span');
       email.style.cssText = 'flex:1 1 100%;font-weight:700;overflow-wrap:anywhere';
       email.textContent = p.email;
+      rcMakeBlockClickable(email, p.email);
       const sel = document.createElement('select');
       sel.className = 'rc-tiny';
       sel.title = 'Access level';
@@ -13337,7 +13382,7 @@ updateLoginBtn();
       block.className = 'rc-tiny';
       block.textContent = 'Block';
       block.title = 'Instantly block ' + p.email + ' from the app';
-      block.addEventListener('click', () => rcBlacklistNow(p.email));
+      block.addEventListener('click', () => rcBlockConfirm(p.email, block));
       const stop = document.createElement('button');
       stop.type = 'button';
       stop.className = 'rc-tiny';

@@ -1,0 +1,198 @@
+name: ElWeb load test
+
+on:
+  push:
+    paths:
+      - .github/workflows/elweb-load-test.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  load-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Run 1,000 virtual users against ElWeb
+        run: |
+          python3 - <<'PY'
+          import collections, concurrent.futures, datetime, os, random, time, urllib.error, urllib.request
+
+          URL = 'https://elweb-upfql7.freebuff.site/app'
+          USERS = 1000
+          CONCURRENCY = 50
+          TIMEOUT = 20
+          AGENTS = [
+              'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36',
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+              'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+              'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+          ]
+
+          def warmup():
+              try:
+                  req = urllib.request.Request(URL + '?_warm=1', headers={'User-Agent': random.choice(AGENTS)})
+                  with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                      r.read()
+              except Exception:
+                  pass
+
+          def one(i):
+              req = urllib.request.Request(URL + '?_load=%d' % i, headers={
+                  'User-Agent': random.choice(AGENTS),
+                  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                  'Accept-Language': 'en-US,en;q=0.9',
+                  'Cache-Control': 'no-cache',
+              })
+              t0 = time.perf_counter()
+              code = 0
+              note = ''
+              try:
+                  with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+                      r.read()
+                      code = r.status
+              except urllib.error.HTTPError as e:
+                  code = e.code
+                  note = 'HTTP %d' % e.code
+                  try:
+                      e.read()
+                  except Exception:
+                      pass
+              except Exception as e:
+                  note = type(e).__name__ + ': ' + str(e)[:90]
+              ms = (time.perf_counter() - t0) * 1000
+              return code, ms, time.time(), note
+
+          warmup()
+          start = time.time()
+          with concurrent.futures.ThreadPoolExecutor(max_workers=CONCURRENCY) as pool:
+              results = list(pool.map(one, range(USERS)))
+          elapsed = time.time() - start
+
+          lat = sorted(ms for _, ms, _, _ in results)
+          status = collections.Counter(code for code, _, _, _ in results)
+          notes = collections.Counter(note for _, _, _, note in results if note)
+          per_sec = collections.defaultdict(list)
+          for code, ms, at, _ in results:
+              per_sec[int(at - start)].append(ms)
+
+          def pct(p):
+              if not lat:
+                  return 0.0
+              k = int(round((p / 100.0) * (len(lat) - 1)))
+              return lat[max(0, min(len(lat) - 1, k))]
+
+          ok = sum(v for k, v in status.items() if 200 <= k < 400)
+          limited = status.get(429, 0)
+          failed = sum(v for k, v in status.items() if k == 0 or k >= 500)
+          success = (ok / USERS) * 100.0
+          rps = USERS / elapsed if elapsed > 0 else 0.0
+
+          buckets = [(0, 100), (100, 300), (300, 600), (600, 1000), (1000, 2000), (2000, 5000), (5000, 10**9)]
+          hist = []
+          for lo, hi in buckets:
+              n = sum(1 for x in lat if lo <= x < hi)
+              hist.append((lo, hi, n))
+
+          secs = sorted(per_sec)
+          peak_sec = max(secs, key=lambda s: len(per_sec[s])) if secs else 0
+          peak_count = len(per_sec[peak_sec]) if secs else 0
+
+          bottlenecks = []
+          if limited:
+              bottlenecks.append('**Rate limiting (429):** %d of %d requests were throttled. That is the first thing to raise (per-IP or per-minute limits) before more traffic is sent.' % (limited, USERS))
+          if failed:
+              bottlenecks.append('**Errors (5xx / timeouts):** %d requests failed. Check the server log around the peak second (%ds) for crashes or slow upstream calls.' % (failed, peak_sec))
+          if pct(95) > 2000:
+              bottlenecks.append('**Slow tail:** 5%% of requests took over %.0f ms (max %.0f ms). Keep responses under ~1 s or cache repeated content at the edge.' % (pct(95), lat[-1]))
+          elif pct(95) > 1000:
+              bottlenecks.append('**Moderate slow tail:** 5%% of requests took over %.0f ms. Worth checking database or upstream calls at peak load.' % pct(95))
+          if peak_count and peak_count >= max(20, USERS // 20):
+              bottlenecks.append('**Traffic burst:** up to %d requests finished in the same second (%ds). A burst like this can hit connection or rate limits; spreading requests over a few seconds reduces it.' % (peak_count, peak_sec))
+          if not bottlenecks:
+              bottlenecks.append('No clear bottleneck in this run: no rate limits, no errors and a fast tail. To find the real ceiling, raise users in steps (1,000 -> 2,500 -> 5,000) while watching these same numbers.')
+
+          now = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')
+          lines = []
+          lines.append('# ElWeb load test report')
+          lines.append('')
+          lines.append('- **Target:** %s' % URL)
+          lines.append('- **When:** %s' % now)
+          lines.append('- **Virtual users:** %d (max %d at the same time)' % (USERS, CONCURRENCY))
+          lines.append('- **Method:** lightweight GET requests with normal browser headers (no accounts, no writes), one warm-up request excluded')
+          lines.append('- **Total time:** %.2f s' % elapsed)
+          lines.append('')
+          lines.append('## Summary')
+          lines.append('')
+          lines.append('| Metric | Value |')
+          lines.append('|---|---|')
+          lines.append('| Requests sent | %d |' % USERS)
+          lines.append('| Successful (2xx/3xx) | %d (%.1f%%) |' % (ok, success))
+          lines.append('| Rate limited (429) | %d |' % limited)
+          lines.append('| Failed (5xx / timeout) | %d |' % failed)
+          lines.append('| Throughput | %.1f requests/s |' % rps)
+          lines.append('| Average response | %.0f ms |' % (sum(lat) / len(lat) if lat else 0))
+          lines.append('| Median (p50) | %.0f ms |' % pct(50))
+          lines.append('| p90 | %.0f ms |' % pct(90))
+          lines.append('| p95 | %.0f ms |' % pct(95))
+          lines.append('| p99 | %.0f ms |' % pct(99))
+          lines.append('| Fastest | %.0f ms |' % (lat[0] if lat else 0))
+          lines.append('| Slowest | %.0f ms |' % (lat[-1] if lat else 0))
+          lines.append('')
+          lines.append('## Status codes')
+          lines.append('')
+          lines.append('| Code | Count |')
+          lines.append('|---|---|')
+          for code, n in sorted(status.items()):
+              lines.append('| %s | %d |' % (code if code else 'timeout/error', n))
+          if notes:
+              lines.append('')
+              lines.append('Error notes:')
+              for note, n in notes.most_common(8):
+                  lines.append('- %d x %s' % (n, note))
+          lines.append('')
+          lines.append('## Response time spread')
+          lines.append('')
+          lines.append('| Range | Requests |')
+          lines.append('|---|---|')
+          for lo, hi, n in hist:
+              label = ('%d-%d ms' % (lo, hi)) if hi < 10**9 else ('%d ms and up' % lo)
+              lines.append('| %s | %d |' % (label, n))
+          lines.append('')
+          lines.append('## Requests per second')
+          lines.append('')
+          lines.append('| Second | Requests | Average ms |')
+          lines.append('|---|---|---|')
+          for s in secs[:30]:
+              lines.append('| %ds | %d | %.0f |' % (s, len(per_sec[s]), sum(per_sec[s]) / len(per_sec[s])))
+          if len(secs) > 30:
+              lines.append('| ... | %d more seconds | |' % (len(secs) - 30))
+          lines.append('')
+          lines.append('## Potential bottlenecks')
+          lines.append('')
+          for b in bottlenecks:
+              lines.append('- ' + b)
+          lines.append('')
+          lines.append('## Notes')
+          lines.append('')
+          lines.append('- This test is read-only: it only opens the public page (%d GET requests), so nothing on the site is changed.' % USERS)
+          lines.append('- Latency is measured from GitHub Actions (shared network), so real users on school Wi-Fi may see different numbers.')
+          lines.append('- Run it again from the Actions tab to compare after changes; keep concurrency modest so the test stays safe.')
+
+          report = '\n'.join(lines) + '\n'
+          with open('load-test-report.md', 'w', encoding='utf-8') as f:
+              f.write(report)
+          summary = os.environ.get('GITHUB_STEP_SUMMARY')
+          if summary:
+              with open(summary, 'a', encoding='utf-8') as f:
+                  f.write(report)
+          print(report)
+          PY
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elweb-load-test-report
+          path: load-test-report.md
