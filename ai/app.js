@@ -741,7 +741,9 @@
     if (typeof it.views === 'number') views = it.views;
     else if (typeof it.viewCount === 'number') views = it.viewCount;
     else if (it.views !== undefined && it.views !== null && it.views !== '' && !isNaN(Number(it.views))) views = Number(it.views);
+    if (views !== null && Number(views) < 0) views = null;
     const dur = Number(it.duration || it.lengthSeconds || 0);
+    const pub = it.uploadedDate || it.publishedText || '';
     return {
       id: id,
       title: title.slice(0, 120),
@@ -749,7 +751,7 @@
       thumb: thumb,
       duration: dur > 0 ? dur : 0,
       views: views,
-      published: String(it.uploadedDate || it.publishedText || it.uploaded || '').slice(0, 30)
+      published: String(pub === null || pub === undefined ? '' : pub).slice(0, 30)
     };
   }
 
@@ -10063,6 +10065,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v168', n: 'Xies 168 fixes the live cards in the new YouTube hub: a live stream no longer shows -1 as its date or -1 for its views \u2014 it shows its real viewers and no date, the way YouTube does, while every other card keeps its views and date. Everything from 167 stays: YouTube\'s dark home look, the guide buttons (Home, Shorts, Subscriptions, History, Playlists, Watch later, Liked videos, Downloads, Live, Gaming, Podcasts, More from YouTube, Report history, Settings, Help) and the topic chips all work inside Xies, and it stays light on a Chromebook.' },
     { v: 'v167', n: 'Xies 167 gives YouTube its real look inside Xies: the YouTube hub now looks and works like YouTube\'s own home page — the dark YouTube look with the top bar (guide button, YouTube logo, search bar with the mic, Create, Notifications and your avatar), the left guide (Home, Shorts, Subscriptions, You with History, Playlists, Watch later, Liked videos and Downloads, Explore with Live, Gaming and Podcasts, More from YouTube, Report history, Settings and Help) and the topic chips at the top (All, Gaming, Music, Dhar Mann, Storytelling, Mixes, Shelters, Secondary schools, Field goals, Indie pop music, Seasons, Live, Podcasts, News and Comedy). Every guide button opens that page on YouTube inside Xies, every chip searches YouTube right in the hub, and every video card (big picture, length, channel letter, title, channel and views with the date) plays the video inside Xies. On a Chromebook the hub stays light: 12 cards at a time, pictures only load as you scroll, and no animations or shadows.' },
     { v: 'v166', n: 'Xies 166 makes Chromebook mode lighter and smoother: the every-4-second Chromebook check (Linewize, page markers and the browser check) no longer runs while Chromebook mode is already on, so a Chromebook stops re-checking every few seconds and spends that time on pages, videos and games \u2014 as smooth as Xies on a phone. Everything from the big 165 update stays: the blank-page watch on every page, the tab-switch video pause, the lighter Chromebook CSS, Super AI with the Super thinking level and all the real games.' },
     { v: 'v165', n: 'Xies 165 is the big Chromebook update. Every fetched page now watches itself for a blank page (all sites, not just YouTube) and retries through the Xies Server and then the free relays before it can stay blank. On a Chromebook, switching tabs pauses the old tab\u2019s videos so the sound stops and the Chromebook keeps up, and Chromebook mode turns off heavy animations, transitions and fixed backgrounds so Xies runs as smooth as on a phone. Super AI: Xies AI is now Super AI with a new Super thinking level (the biggest answer budget and the longest, most careful thinking, now the default) and rebuilt prompts that think the whole question through, check the work and show every step. The Games hub adds 11 real popular games \u2014 Subway Surfers, Temple Run 2, Crossy Road, Stickman Hook, Moto X3M, Basketball Stars, Drift Hunters, 8 Ball Pool, Retro Bowl, Snow Rider 3D and Gartic Phone \u2014 all real games that open through the Xies Servers.' },
