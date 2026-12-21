@@ -15,8 +15,7 @@
     (u) => 'https://proxy.cors.dev/' + u,
     (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
     (u) => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),
-    (u) => 'https://cors.eu.org/' + u,
-    (u) => 'https://test.cors.workers.dev/?' + u
+    (u) => 'https://cors.eu.org/' + u
   ];
 
   const PIPED_APIS = [
@@ -1878,6 +1877,10 @@ viewEl.appendChild(body);}
       '<span class="cnm">' + escapeHtml(c[1]) + '</span></button>').join('');
     let hubSrv = '';
     try { hubSrv = healthyServers()[0] || serverBase() || ''; } catch (e) {}
+    let hubSrvList = [];
+    try {
+      healthyServers().concat(DEFAULT_SERVERS).forEach((s) => { if (s && hubSrvList.indexOf(s) < 0) hubSrvList.push(s); });
+    } catch (e) {}
     const svg = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
     const side = [
       ['search', 'Search', svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>'), ''],
@@ -2018,7 +2021,7 @@ function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),
 function go(u){send({type:"navigate",url:u});}
 var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view"),toastEl=document.getElementById("toast");
 window.xiesFeedTag=__SEQ__;
-var items=[],extra=[],filterTab="foryou",creatorHandle="",searchText="",io=null,toastT=null,xiesSrv=__SRV__,ccCache={},ccBusy={};
+var items=[],extra=[],filterTab="foryou",creatorHandle="",searchText="",io=null,toastT=null,xiesSrv=__SRV__,hubSrvList=__SRVL__,ccCache={},ccBusy={};
 var I={
 play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>',
 pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.4" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.8" y="5" width="3.8" height="14" rx="1.2"/></svg>',
@@ -2038,7 +2041,7 @@ function liked(a,id){return a.likes.some(function(v){return v.id===id;});}
 function savedIt(a,id){return (a.saved||[]).some(function(v){return v.id===id;});}
 function following(a,who){return a.following.indexOf(who)>=0;}
 function hueFor(n){var h=0,s=String(n||"");for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return "hsl("+h+",65%,45%)";}
-function snap(it){return {id:it.id,cover:it.cover||"",coverRaw:it.coverRaw||it.cover||"",play:it.play||"",playRaw:it.playRaw||it.play||"",author:it.author,desc:it.desc||"",views:it.views||"",likes:it.likes||"",comments:it.comments||"",saves:it.saves||"",shares:it.shares||""};}
+function snap(it){return {id:it.id,cover:it.cover||"",coverRaw:it.coverRaw||it.cover||"",coverList:it.coverList||[],play:it.play||"",playRaw:it.playRaw||it.play||"",playList:it.playList||[],author:it.author,desc:it.desc||"",views:it.views||"",likes:it.likes||"",comments:it.comments||"",saves:it.saves||"",shares:it.shares||""};}
 function toggleLike(it){var a=acc();if(liked(a,it.id))a.likes=a.likes.filter(function(v){return v.id!==it.id;});else{a.likes.unshift(snap(it));a.likes=a.likes.slice(0,60);}saveAcc(a);updateHearts();}
 function toggleSave(it){var a=acc();if(savedIt(a,it.id))a.saved=a.saved.filter(function(v){return v.id!==it.id;});else{a.saved.unshift(snap(it));a.saved=a.saved.slice(0,60);}saveAcc(a);updateHearts();}
 function toggleFollow(who){var a=acc();if(following(a,who))a.following=a.following.filter(function(v){return v!==who;});else a.following.unshift(who);saveAcc(a);if(following(acc(),who)){loadCreator(who,function(list){if(list&&list.length)appendExtra(list);});}if(filterTab==="following"){renderFeed();ensureFollowed();}else{updateHearts();}toast(following(acc(),who)?("Following @"+who+" - their videos join your feed"):("Unfollowed @"+who));}
@@ -2073,9 +2076,10 @@ var cr=String(v.coverUrl||v.originCoverUrl||v.dynamicCoverUrl||"");
 var ok=cr.indexOf("http")===0?cr:"";
 var pr=String(v.playAddr||"");
 if(pr.indexOf("http")!==0)pr="";
-var play=pr?(xiesSrv?(xiesSrv+"/fetch?url="+encodeURIComponent(pr)):pr):"";
+var pl=[];if(pr){for(var si=0;si<hubSrvList.length;si++){var su=hubSrvList[si]+"/fetch?url="+encodeURIComponent(pr);if(pl.indexOf(su)<0)pl.push(su);}if(pl.indexOf(pr)<0)pl.push(pr);}
+var play=pl[0]||"";
 var cover=ok?(xiesSrv?(xiesSrv+"/fetch?url="+encodeURIComponent(ok)):ok):"";
-list.push({id:String(v.id),cover:cover,coverRaw:ok,play:play,playRaw:pr,author:author,desc:String(v.desc||"").trim().slice(0,120),views:fmtN(v.playCount),likes:"",comments:"",saves:"",shares:""});
+list.push({id:String(v.id),cover:cover,coverRaw:ok,play:play,playList:pl,playRaw:pr,author:author,desc:String(v.desc||"").trim().slice(0,120),views:fmtN(v.playCount),likes:"",comments:"",saves:"",shares:""});
 });
 return list;
 }
@@ -2204,7 +2208,7 @@ var poster=document.createElement("img");poster.className="poster";poster.alt=""
 var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";
 v.addEventListener("playing",function(){poster.style.opacity="0";});
 v.addEventListener("loadeddata",function(){poster.style.opacity="0";});
-v.onerror=function(){if(it.playRaw&&v.src!==it.playRaw){v.src=it.playRaw;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".snd span");if(sb)sb.textContent="Video is not available";}};
+v.onerror=function(){var L=it.playList||[];var nx="";for(var i=0;i<L.length;i++){if(L[i]===v.src&&i+1<L.length){nx=L[i+1];break;}}if(!nx&&it.playRaw&&v.src!==it.playRaw)nx=it.playRaw;if(nx){v.src=nx;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".snd span");if(sb)sb.textContent="Video is not available";}};
 card.appendChild(v);
 card._arm=function(){if(!src||v.getAttribute("data-armed"))return;v.setAttribute("data-armed","1");v.preload="auto";v.src=src;};
 var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
@@ -2436,7 +2440,7 @@ viewEl.appendChild(body);
 }
 updateLoginBtn();
 })();
-`.replace('__SRV__', JSON.stringify(hubSrv)).replace('__SEQ__', String(Number(tag) || 0)).replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
+`.replace('__SRV__', JSON.stringify(hubSrv)).replace('__SRVL__', JSON.stringify(hubSrvList)).replace('__SEQ__', String(Number(tag) || 0)).replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' + css + '</style></head><body>' +
       '<div class="app">' +
@@ -2482,13 +2486,17 @@ updateLoginBtn();
     const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
     const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
     const okCover = /^https?:\/\//i.test(coverRaw) ? coverRaw : '';
+    const playList = playRaw ? mediaCandidates(playRaw) : [];
+    const coverList = okCover ? mediaCandidates(okCover) : [];
     return {
       id: String(v.id || ''),
-      cover: okCover ? (serverUrlFor(okCover) || okCover) : '',
+      cover: coverList[0] || okCover,
+      coverList: coverList,
       coverRaw: okCover,
       views: v.playCount ? tiktokCount(v.playCount) : '',
       desc: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
-      play: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
+      play: playList[0] || playRaw,
+      playList: playList,
       playRaw: playRaw,
       author: String(v.authorUniqueId || author || 'tiktok'),
       likes: tiktokStat(v, 'diggCount'),
@@ -2785,6 +2793,11 @@ updateLoginBtn();
     if (yt && yt.id) q.set('v', yt.id);
     if (yt && yt.list) q.set('list', yt.list);
     if (yt && yt.start) q.set('start', yt.start);
+    try {
+      const list = [];
+      healthyServers().concat(DEFAULT_SERVERS).forEach((s) => { if (s && list.indexOf(s) < 0) list.push(s); });
+      if (list.length) q.set('srv', list.slice(0, 2).join('|'));
+    } catch (e) {}
     return 'https://t0uchgrass4102-pixel.github.io/ai/yt.html?' + q.toString();
   }
   function ytPlayerPage(yt) {
@@ -9776,6 +9789,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v164', n: 'Xies 164 makes videos play and every site load on a Chromebook: every video and cover now tries each Xies Server in turn, then the free relays and the site itself, so when the fastest server or the school Wi-Fi blocks a site (YouTube, TikTok, Roblox and every game) the next one plays it. YouTube\'s player in Xies now falls back to the YouTube player through the Xies Server when YouTube itself is blocked and never answers in 6 seconds, trying both servers. The dead test.cors.workers.dev relay (which answered every request with a CORS error) is gone, so a Chromebook no longer turns Chromebook mode on after two failed requests.' },
     { v: 'v163', n: 'Xies 163 fixes blank pages on newer Chrome and Chromebooks: Chrome 146 and later can leave a sandboxed iframe blank when srcdoc is set again (a Chrome bug, Chromium 584841604), which made the YouTube hub (and search results, the TikTok hub, loading and error pages) come up as just the background on a real Chromebook. Those srcdoc pages now show in the tab frame without the sandbox attribute, so YouTube opens with its trending list and search right away, while pages loaded from a real address (Xies Server /p/ pages, embeds, videos) keep their sandbox. The coding workspace preview also shows without the sandbox so Run never comes up blank.' },
     { v: 'v162', n: 'Xies 162 locks the A code and makes the codes clear: the daily codes are now only B, C, D and F — B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day (no Re-cloak or Looper) and F is view only for 1 day (no AI, no Re-cloak or Looper). A is locked: typing an A code is no longer valid, and only developer emails get everything unlimited. Developer tools now open only for the developer email — the daily secret number still gives everything unlimited to any email, but never Developer tools. The join screen lists what each code gives in plain words and Developer tools shows only the B, C, D, F codes today.' },
     { v: 'v161', n: 'Xies 161 redoes the access codes: A is everything unlimited (until you stop it), B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day, E is limited for 30 days and F is view only for 1 day with no AI (you can see the site, but Re-cloak, Looper and AI are locked). Developer stays with developer emails only: a non-developer email that enters the A code gets everything unlimited but never Developer tools.' },
@@ -10875,8 +10889,26 @@ updateLoginBtn();
   const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn OR publicvideos OR batch OR "stock footage" OR "stock clips" OR trailer OR teaser) AND -subject:(sex OR erotic OR nude OR xxx OR porn OR "stock footage" OR "stock clips")';
   function serverUrlFor(url) {
     if (xiesFetchPatched) return url || '';
-    const srv = serverUsable();
+    const srv = serverUsable() || serverBase();
     return srv ? srv + '/fetch?url=' + encodeURIComponent(url) : '';
+  }
+  // Every video and cover picture tries each Xies Server, then the free relays and the site itself,
+  // so it still plays when the fastest server is blocked, slow or the school Wi-Fi blocks the site.
+  function mediaCandidates(url) {
+    if (!url || !/^https?:\/\//i.test(String(url))) return url ? [url] : [];
+    const out = [];
+    const add = (u) => { if (u && out.indexOf(u) < 0) out.push(u); };
+    try {
+      healthyServers().forEach((s) => add(s + '/fetch?url=' + encodeURIComponent(url)));
+      DEFAULT_SERVERS.forEach((s) => add(s + '/fetch?url=' + encodeURIComponent(url)));
+    } catch (e) {}
+    try {
+      add('https://proxy.cors.dev/' + url);
+      add('https://api.allorigins.win/raw?url=' + encodeURIComponent(url));
+      add('https://cors.eu.org/' + url);
+    } catch (e) {}
+    add(url);
+    return out;
   }
   let moviesHubOn = false;
   let mhSeq = 0;

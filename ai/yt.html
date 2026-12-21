@@ -41,6 +41,19 @@
     src = 'https://www.youtube.com/embed/videoseries?' + p.toString();
   }
   f.src = src;
+  // If YouTube itself is blocked (school Wi-Fi) and the player never answers, try the player
+  // through each Xies Server in turn; the server rewrites its files so the video still plays.
+  var alive = false;
+  window.addEventListener('message', function (e) {
+    try { if (e.source === f.contentWindow || (e.origin && String(e.origin).indexOf('youtube') >= 0)) alive = true; } catch (err) {}
+  });
+  var srvList = (q.get('srv') || '').split('|').filter(function (s) { return /^https:\/\//i.test(s); });
+  srvList.forEach(function (srv, i) {
+    setTimeout(function () {
+      if (alive) return;
+      f.src = srv + '/p/' + src;
+    }, 6000 + i * 6000);
+  });
   var w = document.getElementById('ytw');
   if (id) w.href = 'https://www.youtube.com/watch?v=' + encodeURIComponent(id) + (list ? '&list=' + encodeURIComponent(list) : '');
   else w.href = 'https://www.youtube.com/playlist?list=' + encodeURIComponent(list);
