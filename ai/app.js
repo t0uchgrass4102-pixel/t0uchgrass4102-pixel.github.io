@@ -15192,7 +15192,7 @@ updateLoginBtn();
   })();
   // ===== Move my Xies between the main link and the backup link =====
   const XIES_MAIN_URL = 'https://xies.org/ai/';
-  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/' + XIES_PAGE_PATH + 'https://xies.org/ai/';
+  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/' + XIES_PAGE_PATH + 'https://t0uchgrass4102-pixel.github.io/ai/';
   function xiesOtherLink() {
     const h = String(location.hostname || '').toLowerCase();
     return h.indexOf('workers.dev') >= 0 ? XIES_MAIN_URL : XIES_BACKUP_URL;
