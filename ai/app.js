@@ -2931,17 +2931,24 @@ updateLoginBtn();
     const frame = tab.frame;
     frame.removeAttribute('srcdoc');
     frame.removeAttribute('src');
+    frame.removeAttribute('sandbox');
     frame.removeAttribute('allow');
     frame.removeAttribute('allowfullscreen');
     frame.removeAttribute('referrerpolicy');
     frame.allowFullscreen = false;
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.srcdoc = LOADING_DOC;
   }
 
+  // Chrome 146+ can leave a sandboxed iframe blank when srcdoc is set (Chromium 584841604),
+  // so srcdoc pages (YouTube hub, search, TikTok hub, loading and error pages) show in the
+  // tab frame without the sandbox attribute. Pages loaded from a real address (Xies Server
+  // /p/ pages, embeds) still get the sandbox in loadEmbed.
   function ensureSandboxFrame(tab) {
-    if (!tab.frame.hasAttribute('sandbox')) resetFrame(tab);
+    const frame = tab.frame;
+    if (frame.hasAttribute('sandbox')) frame.removeAttribute('sandbox');
+    if (frame.hasAttribute('src')) frame.removeAttribute('src');
+    if (!frame.hasAttribute('referrerpolicy')) frame.setAttribute('referrerpolicy', 'no-referrer');
   }
 
   function ytLoadingDoc(msg) {
@@ -3674,7 +3681,6 @@ updateLoginBtn();
     const id = nextId++;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.title = 'Web page';
     frame.srcdoc = LOADING_DOC;
@@ -5213,6 +5219,7 @@ updateLoginBtn();
     // Re-render pages already loaded, using the cached copy instead of refetching
     tabs.forEach((t) => {
       if (t.rawHtml && t.pageUrl && !t.loading) {
+        ensureSandboxFrame(t);
         t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds, blockPopups);
       }
     });
@@ -5721,7 +5728,6 @@ updateLoginBtn();
     const prevFrame = document.createElement('iframe');
     prevFrame.id = 'wsPreviewFrame';
     prevFrame.className = 'ws-preview-frame';
-    prevFrame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
     prevFrame.setAttribute('title', 'Code preview');
     const prevNote = document.createElement('div');
     prevNote.id = 'wsPreviewNote';
@@ -9770,6 +9776,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v163', n: 'Xies 163 fixes blank pages on newer Chrome and Chromebooks: Chrome 146 and later can leave a sandboxed iframe blank when srcdoc is set again (a Chrome bug, Chromium 584841604), which made the YouTube hub (and search results, the TikTok hub, loading and error pages) come up as just the background on a real Chromebook. Those srcdoc pages now show in the tab frame without the sandbox attribute, so YouTube opens with its trending list and search right away, while pages loaded from a real address (Xies Server /p/ pages, embeds, videos) keep their sandbox. The coding workspace preview also shows without the sandbox so Run never comes up blank.' },
     { v: 'v162', n: 'Xies 162 locks the A code and makes the codes clear: the daily codes are now only B, C, D and F — B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day (no Re-cloak or Looper) and F is view only for 1 day (no AI, no Re-cloak or Looper). A is locked: typing an A code is no longer valid, and only developer emails get everything unlimited. Developer tools now open only for the developer email — the daily secret number still gives everything unlimited to any email, but never Developer tools. The join screen lists what each code gives in plain words and Developer tools shows only the B, C, D, F codes today.' },
     { v: 'v161', n: 'Xies 161 redoes the access codes: A is everything unlimited (until you stop it), B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day, E is limited for 30 days and F is view only for 1 day with no AI (you can see the site, but Re-cloak, Looper and AI are locked). Developer stays with developer emails only: a non-developer email that enters the A code gets everything unlimited but never Developer tools.' },
     { v: 'v160', n: 'Xies 160 goes back to fast: the v158 Chromebook limits are scrapped, so the home screen preloads up to 8 apps again two at a time (3 recent sites + 8 quick links), the quick links warm in the background again and the YouTube and TikTok feeds warm at home again; TikTok For You loads the next video, its covers and its counts right away again. TikTok For You also never waits for the slowest creator page anymore: it opens with the first 6 creator pages that answer within 3 seconds and only asks the two Xies Servers and the public relay, so opening TikTok is quick again. The study timer and the instant Developer tools messages stay.' },
