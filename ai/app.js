@@ -9808,6 +9808,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v166', n: 'Xies 166 makes Chromebook mode lighter and smoother: the every-4-second Chromebook check (Linewize, page markers and the browser check) no longer runs while Chromebook mode is already on, so a Chromebook stops re-checking every few seconds and spends that time on pages, videos and games \u2014 as smooth as Xies on a phone. Everything from the big 165 update stays: the blank-page watch on every page, the tab-switch video pause, the lighter Chromebook CSS, Super AI with the Super thinking level and all the real games.' },
     { v: 'v165', n: 'Xies 165 is the big Chromebook update. Every fetched page now watches itself for a blank page (all sites, not just YouTube) and retries through the Xies Server and then the free relays before it can stay blank. On a Chromebook, switching tabs pauses the old tab\u2019s videos so the sound stops and the Chromebook keeps up, and Chromebook mode turns off heavy animations, transitions and fixed backgrounds so Xies runs as smooth as on a phone. Super AI: Xies AI is now Super AI with a new Super thinking level (the biggest answer budget and the longest, most careful thinking, now the default) and rebuilt prompts that think the whole question through, check the work and show every step. The Games hub adds 11 real popular games \u2014 Subway Surfers, Temple Run 2, Crossy Road, Stickman Hook, Moto X3M, Basketball Stars, Drift Hunters, 8 Ball Pool, Retro Bowl, Snow Rider 3D and Gartic Phone \u2014 all real games that open through the Xies Servers.' },
     { v: 'v164', n: 'Xies 164 makes videos play and every site load on a Chromebook: every video and cover now tries each Xies Server in turn, then the free relays and the site itself, so when the fastest server or the school Wi-Fi blocks a site (YouTube, TikTok, Roblox and every game) the next one plays it. YouTube\'s player in Xies now falls back to the YouTube player through the Xies Server when YouTube itself is blocked and never answers in 6 seconds, trying both servers. The dead test.cors.workers.dev relay (which answered every request with a CORS error) is gone, so a Chromebook no longer turns Chromebook mode on after two failed requests.' },
     { v: 'v163', n: 'Xies 163 fixes blank pages on newer Chrome and Chromebooks: Chrome 146 and later can leave a sandboxed iframe blank when srcdoc is set again (a Chrome bug, Chromium 584841604), which made the YouTube hub (and search results, the TikTok hub, loading and error pages) come up as just the background on a real Chromebook. Those srcdoc pages now show in the tab frame without the sandbox attribute, so YouTube opens with its trending list and search right away, while pages loaded from a real address (Xies Server /p/ pages, embeds, videos) keep their sandbox. The coding workspace preview also shows without the sandbox so Run never comes up blank.' },
@@ -13670,9 +13671,11 @@ updateLoginBtn();
     }, 700);
   }
   function cbAutoCheck() {
-    if (ytOff) return;
+    // While Chromebook mode is already on there is nothing to detect, so the check stays off
+    // and a Chromebook spends its time on pages, videos and games instead (as smooth as a phone).
+    if (ytOff || cbModeOn()) return;
     if (cbLinewizeMarkers()) { cbAutoEnable('Linewize detected'); return; }
-    if (cbIsChromebook() && !cbModeOn() && storageGet('xies_cb_manual') !== '0') cbAutoEnable('Chromebook detected');
+    if (cbIsChromebook() && storageGet('xies_cb_manual') !== '0') cbAutoEnable('Chromebook detected');
   }
   let cbNetFails = 0;
   try {

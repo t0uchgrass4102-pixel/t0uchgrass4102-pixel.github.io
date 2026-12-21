@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 
-const base = 'https://t0uchgrass4102-pixel.github.io/ai/?v=165&b=1';
+const base = 'https://t0uchgrass4102-pixel.github.io/ai/?v=166&b=1';
 const PHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const CHROMEBOOK_UA = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
 
