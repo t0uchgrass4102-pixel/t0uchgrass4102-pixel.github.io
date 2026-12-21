@@ -2167,17 +2167,21 @@ function fallbackCopy(u){try{var ta=document.createElement("textarea");ta.value=
 function copyText(u){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){toast("Link copied");},function(){fallbackCopy(u);});return;}}catch(e){}fallbackCopy(u);}
 function fmtN(n){n=Number(n)||0;if(n<=0)return "";if(n>=1e9)return (n/1e9).toFixed(1).replace(".0","")+"B";if(n>=1e6)return (n/1e6).toFixed(1).replace(".0","")+"M";if(n>=1e3)return (n/1e3).toFixed(1).replace(".0","")+"K";return String(n);}
 function setCount(card,sel,txt){var e=card.querySelector(sel);if(e)e.textContent=txt||"";}
+var statsCtrl=null,statsIt=null;
 function grabStats(it,card){
 if(!xiesSrv||it._sBusy||it._sStat)return;
+if(statsCtrl&&statsIt&&statsIt!==it){try{statsCtrl.abort();}catch(e){}if(statsIt._sBusy)statsIt._sBusy=false;statsCtrl=null;statsIt=null;}
 it._sBusy=true;
 var url="https://www.tiktok.com/@"+it.author+"/video/"+it.id;
 var ctrl=null,tm=null;
 try{ctrl=new AbortController();tm=setTimeout(function(){try{ctrl.abort();}catch(e){}},9000);}catch(e){}
+statsCtrl=ctrl;statsIt=it;
 fetch(xiesSrv+"/fetch?url="+encodeURIComponent(url),ctrl?{signal:ctrl.signal}:undefined)
 .then(function(r){return r.ok?r.text():Promise.reject(new Error("bad"));})
 .then(function(t){
 if(tm)clearTimeout(tm);
 it._sBusy=false;
+if(statsCtrl===ctrl){statsCtrl=null;statsIt=null;}
 var i=t.indexOf('"statsV2":{');
 if(i<0)i=t.indexOf('"stats":{');
 if(i<0){it._sStat=-1;return;}
@@ -2197,18 +2201,18 @@ setCount(card,".rbtn.cmt .cnt",it.comments);
 setCount(card,".rbtn.saved .cnt",it.saves);
 setCount(card,".rbtn.share .cnt",it.shares);
 })
-.catch(function(){if(tm)clearTimeout(tm);it._sBusy=false;});
+.catch(function(){if(tm)clearTimeout(tm);it._sBusy=false;if(statsCtrl===ctrl){statsCtrl=null;statsIt=null;}});
 }
 function makeCard(it){
 var a=acc();
 var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
-var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
-var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";
+var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.loading="lazy";poster.decoding="async";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
+var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";
 v.addEventListener("playing",function(){poster.style.opacity="0";});
 v.addEventListener("loadeddata",function(){poster.style.opacity="0";});
 v.onerror=function(){if(it.playRaw&&v.src!==it.playRaw){v.src=it.playRaw;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".snd span");if(sb)sb.textContent="Video is not available";}};
 card.appendChild(v);
-card._arm=function(){if(!src||v.getAttribute("data-armed"))return;v.setAttribute("data-armed","1");v.preload="auto";v.src=src;};
+card._arm=function(meta){if(!v.getAttribute("data-armed")){if(!src)return;v.setAttribute("data-armed","1");v.preload=meta?"metadata":"auto";v.src=src;}else if(!meta){v.preload="auto";}};
 var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
 var info=document.createElement("div");info.className="info";
 var who=document.createElement("div");who.className="who";
@@ -2267,13 +2271,13 @@ if(en.isIntersecting&&en.intersectionRatio>0.55){
 if(card._played)return;card._played=true;
 var wasArmed=v.getAttribute("data-armed")==="1";
 if(card._arm)card._arm();
-var allC=feedEl.querySelectorAll(".card");for(var ci=0;ci<allC.length;ci++)if(allC[ci]===card){if(allC[ci+1]&&allC[ci+1]._arm)allC[ci+1]._arm();break;}
-var id=card.getAttribute("data-id");var act=null;for(var k=0;k<items.length;k++)if(items[k].id===id){act=items[k];break;}
-if(act){addHistory(act);if(!card._statsOn){card._statsOn=1;grabStats(act,card);}}
+var allC=feedEl.querySelectorAll(".card");for(var ci=0;ci<allC.length;ci++)if(allC[ci]===card){if(allC[ci+1]&&allC[ci+1]._arm)allC[ci+1]._arm(true);break;}
+var id=card.getAttribute("data-id");var act=null;var allI=allItems();for(var k=0;k<allI.length;k++)if(allI[k].id===id){act=allI[k];break;}
+if(act){addHistory(act);if(!card._statsOn){card._statsOn=1;var si=act;card._statsTm=setTimeout(function(){if(!card._played)return;grabStats(si,card);},900);}}
 var started=false;
 var goPlay=function(){if(started)return;started=true;try{v.muted=false;}catch(e){}var pr=v.play();if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});};
 if(!wasArmed){var fired=false;var once=function(){if(fired)return;fired=true;goPlay();};try{v.addEventListener("loadstart",once,{once:true});}catch(e){}setTimeout(once,250);}else{goPlay();}
-}else if(!en.isIntersecting&&card._played){card._played=false;try{v.pause();}catch(e){}}
+}else if(!en.isIntersecting&&card._played){card._played=false;if(card._statsTm){clearTimeout(card._statsTm);card._statsTm=null;card._statsOn=0;}try{v.pause();}catch(e){}}
 });
 },{threshold:[0,0.55]});
 Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){io.observe(c);});
@@ -4510,7 +4514,9 @@ updateLoginBtn();
     runTilePrefetch();
   }
   function runTilePrefetch() {
-    while (preloadRunning < PRELOAD_WORKERS && preloadQueue.length) {
+    const workers = cbModeOn() ? 1 : PRELOAD_WORKERS;
+    const maxFrames = cbModeOn() ? 4 : PRELOAD_MAX;
+    while (preloadRunning < workers && preloadQueue.length) {
       const job = preloadQueue.shift();
       if (preloadFrames.has(job.key)) { preloadQueued[job.key] = 'done'; continue; }
       const srv = serverUsable();
@@ -4535,7 +4541,7 @@ updateLoginBtn();
         continue;
       }
       let guard = 0;
-      while (preloadFrames.size >= PRELOAD_MAX && guard < PRELOAD_MAX + 2) {
+      while (preloadFrames.size >= maxFrames && guard < maxFrames + 2) {
         guard++;
         if (!evictOldestPreload()) break;
       }
@@ -4637,18 +4643,21 @@ updateLoginBtn();
       queueTilePrefetch(url);
       return true;
     };
-    recentSites().slice(0, 3).forEach((s) => add(s.url));
+    const cb = cbModeOn();
+    recentSites().slice(0, cb ? 2 : 3).forEach((s) => add(s.url));
     let added = 0;
     QUICK_LINKS.forEach((item) => {
-      if (added >= 8 || !item.url || item.action) return;
+      if (added >= (cb ? 4 : 8) || !item.url || item.action) return;
       if (add(item.url)) added++;
     });
     // Warm the YouTube hub list and the TikTok feed too, so they open already fully loaded.
+    // On a Chromebook, only warm YouTube: the TikTok feed is ten creator pages, so it waits
+    // until TikTok opens instead of slowing the home screen and the first app down.
     try {
       if (!ytCache.has('trend:')) ytVideos('').catch(() => {});
     } catch (e) {}
     try {
-      if (typeof tiktokFeedList === 'function' && (!ttFeedCache || Date.now() - ttFeedCache.t > 120000)) {
+      if (!cb && typeof tiktokFeedList === 'function' && (!ttFeedCache || Date.now() - ttFeedCache.t > 120000)) {
         tiktokFeedList('').catch(() => {});
       }
     } catch (e) {}
@@ -4657,7 +4666,7 @@ updateLoginBtn();
   function homePrefetchSoon() {
     if (Date.now() - homePrefetchAt < 12000) return;
     homePrefetchAt = Date.now();
-    setTimeout(startHomePrefetch, 400);
+    setTimeout(startHomePrefetch, cbModeOn() ? 1400 : 400);
   }
   window.addEventListener('online', () => { setTimeout(startHomePrefetch, 600); });
   window.addEventListener('offline', () => {
@@ -9526,24 +9535,34 @@ updateLoginBtn();
   function prefetchQuickLinks() {
     const run = () => {
       if (navigator.connection && navigator.connection.saveData) return;
-      QUICK_LINKS.forEach((item) => {
-        if (!item.url || item.action) return;
-        if (pageCache.has(item.url)) return;
-        if (!/^https:\/\//i.test(item.url)) return;
+      // One at a time, so the links warm in the background without a burst that slows the
+      // first page down; on a Chromebook only the first few are warmed.
+      const all = QUICK_LINKS.filter((item) => item.url && !item.action && /^https:\/\//i.test(item.url) && !pageCache.has(item.url));
+      const list = cbModeOn() ? all.slice(0, 4) : all;
+      let i = 0;
+      const next = () => {
+        if (i >= list.length) return;
+        const item = list[i++];
         fetchViaProxy(item.url).then((html) => {
-          pageCache.set(item.url, html);
-          if (pageCache.size > 30) pageCache.delete(pageCache.keys().next().value);
-        }).catch(() => {});
-      });
+          if (html && html.length > 40) {
+            pageCache.set(item.url, html);
+            if (pageCache.size > 30) pageCache.delete(pageCache.keys().next().value);
+          }
+        }).catch(() => {}).then(() => {
+          if (i < list.length) setTimeout(next, cbModeOn() ? 300 : 60);
+        });
+      };
+      next();
     };
     if (window.requestIdleCallback) {
-      requestIdleCallback(run, { timeout: 2500 });
+      requestIdleCallback(run, { timeout: cbModeOn() ? 3500 : 2500 });
     } else {
-      setTimeout(run, 1500);
+      setTimeout(run, cbModeOn() ? 2200 : 1500);
     }
   }
 
   const UPDATE_LOG = [
+    { v: 'v158', n: 'Xies 158 makes Chromebook mode much smoother: on a Chromebook the home screen preloads fewer apps (4 at most, one at a time, 2 recent sites and 4 quick links), the quick links warm up one by one in the background instead of all at once, and the big TikTok feed warm is skipped until you open TikTok. In TikTok For You the covers now lazy-load, only the next video\'s metadata loads ahead (the full next video waits until you scroll to it), and a video\'s like, comment, bookmark and share counts are read only after you stay on that video, cancelling the last one when you keep scrolling.' },
     { v: 'v157', n: 'Xies 157 adds a real QR code to TikTok\'s Log in screen: the Log in sheet in TikTok now shows a QR code you scan with your phone camera or the TikTok app to open TikTok\'s log in and sign in with your own account, then come back and save your @username so Xies keeps your likes, follows and place in For You. The QR code is drawn right inside Xies (no outside QR website) and stays available offline.' },
     { v: 'v156', n: 'Xies 156 makes TikTok For You popular and different every time, and lets you log in to your own TikTok: For You now mixes the biggest accounts (The Rock, MrBeast, Khaby Lame, Selena Gomez, Taylor Swift and the rest), picks them in a different order and starts each creator\'s videos at a different spot every time you open it (the old small-creator feed is dropped). The Log in screen now has a Log in to TikTok button that opens TikTok\'s real log in inside Xies, so after you sign in TikTok opens your own For You, Profile has Open real TikTok, and any other TikTok page (like tiktok.com/foryou or tiktok.com/login) opens the real TikTok through the Xies Servers.' },
     { v: 'v155', n: 'Xies 155 fixes Watch @user so any creator\'s videos really play right away: the creator\'s videos are put into the feed before the creator view opens, so tapping Watch @user on any @username or tiktok.com/@username link shows their videos (and Follow @user adds them to Following and your feed).' },
