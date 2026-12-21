@@ -9770,6 +9770,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v161', n: 'Xies 161 redoes the access codes: A is everything unlimited (until you stop it), B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day, E is limited for 30 days and F is view only for 1 day with no AI (you can see the site, but Re-cloak, Looper and AI are locked). Developer stays with developer emails only: a non-developer email that enters the A code gets everything unlimited but never Developer tools.' },
     { v: 'v160', n: 'Xies 160 goes back to fast: the v158 Chromebook limits are scrapped, so the home screen preloads up to 8 apps again two at a time (3 recent sites + 8 quick links), the quick links warm in the background again and the YouTube and TikTok feeds warm at home again; TikTok For You loads the next video, its covers and its counts right away again. TikTok For You also never waits for the slowest creator page anymore: it opens with the first 6 creator pages that answer within 3 seconds and only asks the two Xies Servers and the public relay, so opening TikTok is quick again. The study timer and the instant Developer tools messages stay.' },
     { v: 'v159', n: 'Xies 159 adds the Study timer: tap Study in the top bar, pick a focus length and a break length (25 and 5 minutes by default), then Start, Pause or Reset and watch the countdown in big text with a progress bar. When focus ends a gentle chime plays and the timer switches to a break, then back to focus when the break ends; focus sessions finished today are counted on this device, the timer keeps running if you close the panel, and everything stays inside Xies with no account and no sound files. Developer tools now sends messages with no delay: owner messages arrive instantly on a live connection (the 30 second check stays as a backup), and Developer tools also has Test instant message, Copy access report and a recent messages sent list.' },
     { v: 'v158', n: 'Xies 158 makes Chromebook mode much smoother: on a Chromebook the home screen preloads fewer apps (4 at most, one at a time, 2 recent sites and 4 quick links), the quick links warm up one by one in the background instead of all at once, and the big TikTok feed warm is skipped until you open TikTok. In TikTok For You the covers now lazy-load, only the next video\'s metadata loads ahead (the full next video waits until you scroll to it), and a video\'s like, comment, bookmark and share counts are read only after you stay on that video, cancelling the last one when you keep scrolling.' },
@@ -11612,12 +11613,12 @@ updateLoginBtn();
     custom: null
   };
   const RC_TIERS = {
-    A: { label: 'Everything \u00b7 1 day', days: 1, all: true },
-    B: { label: 'Everything \u00b7 7 days', days: 7, all: true },
-    C: { label: 'Everything \u00b7 1 hour', hours: 1, all: true },
-    D: { label: 'AI only \u00b7 1 day', days: 1, all: false },
-    E: { label: 'Everything \u00b7 30 days', days: 30, all: true },
-    F: { label: 'Everything \u00b7 1 year', days: 365, all: true }
+    A: { label: 'Everything \\u00b7 unlimited', days: 0, all: true },
+    B: { label: 'Everything \\u00b7 1 year \\u00b7 a little limited', days: 365, all: true },
+    C: { label: 'Limited \\u00b7 1 week', days: 7, all: true },
+    D: { label: 'Very limited \\u00b7 1 day', days: 1, all: false },
+    E: { label: 'Limited \\u00b7 30 days', days: 30, all: true },
+    F: { label: 'View only \\u00b7 no AI \\u00b7 1 day', days: 1, all: false, ai: false }
   };
   const RC_TIER_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
   const RC_DAY_MS = 86400000;
@@ -12563,8 +12564,9 @@ updateLoginBtn();
     const canDev = !!ownerMail;
     if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !canDev);
     if (!canDev && rcPanelIsOpen(rcDevPanel)) openDevTools(false);
-    const all = !!RC_TIERS[a.tier].all;
-    const note = all ? '' : 'D code gives AI only. Re-cloak and Looper are locked.';
+    const tierInfo = RC_TIERS[a.tier] || RC_TIERS.A;
+    const all = !!tierInfo.all;
+    const note = all ? '' : (a.tier === 'F' ? 'F code is view only: no AI, and Re-cloak and Looper are locked.' : 'D code is very limited: Re-cloak and Looper are locked.');
     rcSetDisabled(rcRecloakBtn, !all, note);
     rcSetDisabled(rcLooperBtn, !all, note);
     rcSetDisabled(rcExploreRecloak, !all, note);
@@ -12573,6 +12575,9 @@ updateLoginBtn();
       if (rcPanelIsOpen(rcRecloakPanel)) openRecloak(false);
       if (rcPanelIsOpen(rcLooperPanel)) openLooperPanel(false);
     }
+    const aiOk = tierInfo.ai !== false;
+    try { rcSetDisabled(aiBtn, !aiOk, 'F code is view only: AI is turned off for F codes.'); } catch (e) {}
+    if (!aiOk) { try { if (aiOpen) aiSetOpen(false); } catch (e) {} }
     rcLoopRefresh();
   }
   function rcCopy(text, noteEl) {

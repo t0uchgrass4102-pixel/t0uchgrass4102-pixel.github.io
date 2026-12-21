@@ -1982,7 +1982,7 @@
           <button class="settings-btn" id="loopStart" type="button">Start looper</button>
           <button class="settings-btn" id="loopClear" type="button">Clear saved clip</button>
         </div>
-        <p class="review-note">The looper plays your clip in a full-screen loop behind the cloaked browser bar. Press Esc or double-tap to come back. A D access code locks Re-cloak and Looper.</p>
+        <p class="review-note">The looper plays your clip in a full-screen loop behind the cloaked browser bar. Press Esc or double-tap to come back. A D or F access code locks Re-cloak and Looper (F also turns AI off).</p>
       </div>
     </div>
   </div>
@@ -2003,7 +2003,7 @@
           <div class="rc-field"><label for="devPersonEmail">Email</label><input id="devPersonEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         </div>
         <div class="rc-row" style="margin-top:8px">
-          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="A">A · Everything · 1 day</option><option value="B">B · Everything · 7 days</option><option value="C">C · Everything · 1 hour</option><option value="D">D · AI only · 1 day</option><option value="E">E · Everything · 30 days</option><option value="F">F · Everything · 1 year</option></select></div>
+          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="A">A · Everything · unlimited</option><option value="B">B · Everything · 1 year · a little limited</option><option value="C">C · Limited · 1 week</option><option value="D">D · Very limited · 1 day</option><option value="E">E · Limited · 30 days</option><option value="F">F · View only · no AI · 1 day</option></select></div>
           <div class="rc-field"><label for="devPersonDays">Extra days (0 = use tier)</label><input id="devPersonDays" type="number" min="0" max="365" value="0"></div>
         </div>
         <div class="rc-row" style="margin-top:10px">
@@ -2035,7 +2035,7 @@
         <p class="review-note" style="margin-top:12px">Blacklist (blocked emails can never join again unless you unblacklist them):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devBlacklistEmail">Email to blacklist (instant)</label><input id="devBlacklistEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-          <div class="rc-field"><label for="devBlacklistTier">After unblacklist, new code gives</label><select id="devBlacklistTier"><option value="A">A · Everything · 1 day</option><option value="B">B · Everything · 7 days</option><option value="C">C · Everything · 1 hour</option><option value="D">D · AI only · 1 day</option><option value="E">E · Everything · 30 days</option><option value="F">F · Everything · 1 year</option></select></div>
+          <div class="rc-field"><label for="devBlacklistTier">After unblacklist, new code gives</label><select id="devBlacklistTier"><option value="A">A · Everything · unlimited</option><option value="B">B · Everything · 1 year · a little limited</option><option value="C">C · Limited · 1 week</option><option value="D">D · Very limited · 1 day</option><option value="E">E · Limited · 30 days</option><option value="F">F · View only · no AI · 1 day</option></select></div>
         </div>
         <div class="rc-row" style="margin-top:8px"><button class="settings-btn" id="devBlacklistAdd" type="button">Blacklist instantly</button></div>
         <div id="devBlacklist"></div>
@@ -2185,6 +2185,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=160&b=1"></script>
+<script src="/ai/app.js?v=161&b=1"></script>
 </body>
 </html>
