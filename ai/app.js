@@ -11,6 +11,14 @@
     return { html: '<!DOCTYPE html>\n' + clone.outerHTML, script: script };
   })();
 
+  // A site script that fails a promise with a plain object is not a Xies error: settle it
+  // quietly instead of letting it surface as an unhandled error in the page.
+  window.addEventListener('unhandledrejection', (e) => {
+    try {
+      if (e && e.reason && !(e.reason instanceof Error)) e.preventDefault();
+    } catch (err) {}
+  });
+
   const PROXIES = [
     (u) => 'https://proxy.cors.dev/' + u,
     (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
@@ -1209,7 +1217,6 @@ body.light .side{flex-basis:196px;width:196px}
 body.light .nv{height:36px;font-size:.86rem}
 body.light .nv svg{width:20px;height:20px}
 body.light .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 12px}
-body.light .card{content-visibility:auto;contain-intrinsic-size:auto 230px}
 body.light .menu{box-shadow:none;border:1px solid #3a3a3a}
 @media (max-width:820px){
 .side{position:fixed;left:0;top:56px;bottom:0;width:260px;max-width:84vw;z-index:30;height:auto;transform:translateX(-100%);background:#0f0f0f}
@@ -10099,6 +10106,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v172', n: 'Xies 172 fixes the errors and the Chromebook glitches. On a Chromebook every animation now plays once and rests instead of a loop restarting thousands of times a second, so the loading bars and the drifting background no longer flicker and the Chromebook stays calm; cards are never skipped while you scroll, so the page no longer jumps. The server now keeps each site\'s own referrer and origin, so sites that check where a request came from (like FNAF\'s game) are answered instead of "not authorized", and sites that ask for a consent banner (like Twitch) get a quiet answer instead of "__tcfapi is not a function". A site script that fails with a plain object no longer shows as an error.' },
     { v: 'v171', n: 'Xies 171 keeps messages working when one way is blocked: a message from Developer tools shows on this device at once, and if the normal send is blocked it is sent again a second way so every other device still gets it instantly. Everything from 170 stays: the Chromebook stays as smooth as a phone and the Dev command box, Flash and Confetti are in Developer tools.' },
     { v: 'v170', n: 'Xies 170 makes a Chromebook as smooth as an iPad or a phone and adds more Developer tools. On a Chromebook the covers around the screen (the Games hub, Movies and every other card) only load when they scroll in and the Games and Movies cards only draw when they scroll into view, on top of the preloaded pages from 169 that stay loaded. Developer tools add a Dev command box that runs at once (help, status, lock, reload, maint on/off, chromebook on/off, msg everyone <text>, msg <email> <text>, flash <text>, confetti, blacklist <email>, clear cache, whoami), a Flash to everyone (a big message across everyone\'s Xies) and Confetti. Messages from Developer tools show instantly on this device and in every Xies tab here, and the live message still reaches other devices right away. The server file (server/worker.js) now keeps each site\'s own address path, so YouTube, Twitch, Poki games and Instagram find their own page \u2014 paste it in Cloudflare once to turn it on.' },
     { v: 'v169', n: 'Xies 169 fixes preloading so a preloaded tile really opens already loaded: the preloaded page now stays in the Xies page from the start (a frame that is moved in the page starts loading all over again), so tapping a preloaded tile shows the page at once instead of loading it again. A preload only counts as ready when the page itself answers, so an error page from a server is thrown away and tapping the tile loads the real page through the next server or the free relays. A page that loads an error page from a server also tries the next server right away instead of stopping on the error.' },
@@ -14114,11 +14122,12 @@ updateLoginBtn();
     });
     css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
     // Chromebook smooth: no heavy blur and no smooth scrolling, so pages, games, YouTube,
-    // TikTok and the AI scroll and draw smoother on a Chromebook.
-    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important}';
-    // Chromebook mode stays as smooth as a phone: the Games and Movies cards only draw when
-    // they scroll into view instead of drawing every card at once.
-    css += '.gh-card,.mh-card{content-visibility:auto;contain-intrinsic-size:auto 170px}';
+    // TikTok and the AI scroll and draw smoother on a Chromebook. Every animation plays once
+    // and rests (no loops that restart thousands of times a second).
+    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}';
+    // Chromebook calm: the moving loading bars stay still instead of looping, and every card is
+    // always drawn where it is, so nothing flickers or jumps while you scroll.
+    css += '.progress.on::before{animation:none!important;transform:none!important}.tile.loading .tile-bar i{animation:none!important;transform:none!important}';
     return css;
   }
   function cbPlayAnim(auto, reason) {

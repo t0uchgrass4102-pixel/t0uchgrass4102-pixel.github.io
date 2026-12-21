@@ -134,6 +134,9 @@ function clientScript(base, origin) {
     'var W=window.WebSocket;if(W){var PW=function(url,protocols){try{var abs=new URL(url,BASE).href;var httpAbs=abs.replace(/^ws/i,"http");var ws=ORIGIN.replace(/^http/i,"ws")+"/p/"+httpAbs;return protocols?new W(ws,protocols):new W(ws)}catch(e){return protocols?new W(url,protocols):new W(url)}};PW.prototype=W.prototype;PW.CONNECTING=W.CONNECTING;PW.OPEN=W.OPEN;PW.CLOSING=W.CLOSING;PW.CLOSED=W.CLOSED;window.WebSocket=PW}' +
     'try{var ow=window.open;window.open=function(u){try{arguments[0]=toProxy(u)}catch(e){}return ow?ow.apply(window,arguments):null}}catch(e){}' +
     'try{var p=history.pushState;if(p)history.pushState=function(s,t,u){try{if(u)arguments[2]=toPath(u)}catch(e){}return p.apply(this,arguments)};var rp=history.replaceState;if(rp)history.replaceState=function(s,t,u){try{if(u)arguments[2]=toPath(u)}catch(e){}return rp.apply(this,arguments)}}catch(e){}' +
+    // A consent shim: sites like Twitch ask for window.__tcfapi and throw when the consent
+    // banner never loaded, so a quiet stub answers instead.
+    'try{if(typeof window.__tcfapi!=="function"){window.__tcfapi=function(c,v,cb){try{if(typeof cb==="function")cb({gvlVersion:2,cmpStatus:1},false)}catch(e){}};window.__tcfapi.a=[];}}catch(e){}' +
     'function report(){try{parent.postMessage({source:"xies",type:"proxy-url",url:BASE,title:document.title},"*")}catch(e){}}' +
     'report();window.addEventListener("load",report);setTimeout(report,1200);setTimeout(report,3000);' +
     'document.addEventListener("click",function(){setTimeout(report,350)},true);' +
@@ -197,6 +200,15 @@ async function handleProxy(request, here) {
     const v = request.headers.get(k);
     if (v) headers.set(k, v);
   });
+  // Keep the site's own page as the referrer and the site's own origin, so a site that checks
+  // where a request came from (like FNAF's game) is answered instead of "not authorized".
+  const refHdr = request.headers.get('Referer');
+  if (refHdr) {
+    let r = refHdr;
+    try { if (r.indexOf(here.origin + '/p/') === 0) r = r.slice((here.origin + '/p/').length); } catch (e) {}
+    if (/^https?:\/\//i.test(r)) headers.set('Referer', r);
+  }
+  if (request.headers.get('Origin')) headers.set('Origin', target.origin);
   const init = { method: request.method, headers: headers, redirect: 'manual' };
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     try { init.body = await request.arrayBuffer(); } catch (e) {}
