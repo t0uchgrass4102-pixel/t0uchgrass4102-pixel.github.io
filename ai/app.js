@@ -114,6 +114,10 @@
     { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
     { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
     { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
+    { name: 'Games', url: '', action: 'games', color: 'linear-gradient(135deg,#7c3aed,#ec4899)', letter: 'G' },
+    { name: 'Movies', url: '', action: 'movies', color: 'linear-gradient(135deg,#db2777,#f59e0b)', letter: 'M' },
+    { name: 'Soundboard', url: '', action: 'sound', color: 'linear-gradient(135deg,#0ea5e9,#22c55e)', letter: 'S' },
+    { name: 'FreeMilk AI', url: '', action: 'ai', color: 'linear-gradient(135deg,#6366f1,#a855f7)', letter: 'AI' },
     { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
     { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
     { name: 'Snapchat', url: 'https://www.snapchat.com/', color: '#facc15', letter: 'S' },
@@ -4736,6 +4740,22 @@ updateLoginBtn();
     b.addEventListener('click', () => {
       if (item.action === 'music') {
         openMusic(true);
+        return;
+      }
+      if (item.action === 'games') {
+        openGames(true);
+        return;
+      }
+      if (item.action === 'movies') {
+        openMovies(true);
+        return;
+      }
+      if (item.action === 'sound') {
+        openSound(true);
+        return;
+      }
+      if (item.action === 'ai') {
+        openFreeMilkAI();
         return;
       }
       const tab = activeTab();
