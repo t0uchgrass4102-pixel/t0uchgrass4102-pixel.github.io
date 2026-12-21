@@ -12205,15 +12205,24 @@ updateLoginBtn();
   function rcDailyNumber(d) {
     return String(100000 + (rcHash32(RC_SEED + '|' + rcDayStr(d)) % 900000));
   }
+  // Instant codes: a new code is made on the spot and changes every 5 minutes (never the
+  // same code all day) but gives the same access: B, C, D and F.
+  function rcInstantNumber(ms) {
+    const t = new Date(typeof ms === 'number' ? ms : Date.now());
+    const slot = t.getUTCFullYear() + '-' + t.getUTCMonth() + '-' + t.getUTCDate() + '-' + t.getUTCHours() + '-' + Math.floor(t.getUTCMinutes() / 5);
+    return String(100000 + (rcHash32(RC_SEED + '|now|' + slot) % 900000));
+  }
   function rcCheckCode(raw) {
     const s = String(raw || '').trim().toUpperCase().replace(/[\s\-_.]+/g, '');
     if (!s) return null;
     const today = rcDailyNumber();
     const yest = rcDailyNumber(new Date(Date.now() - RC_DAY_MS));
+    const nowNum = rcInstantNumber();
+    const prevNum = rcInstantNumber(Date.now() - 5 * 60 * 1000);
     if (s === RC_OWNER_CODE) return { owner: true, tier: 'A' };
-    if (s === today || s === yest) return { owner: true, tier: 'A' };
+    if (s === today || s === yest || s === nowNum || s === prevNum) return { owner: true, tier: 'A' };
     const m = s.match(/^(\d{6})([BCDF])$/);
-    if (!m || (m[1] !== today && m[1] !== yest)) return null;
+    if (!m || (m[1] !== today && m[1] !== yest && m[1] !== nowNum && m[1] !== prevNum)) return null;
     return { owner: false, tier: m[2], day: m[1] === today ? 'today' : 'yesterday' };
   }
   function rcOwnerEmails() {
@@ -13434,9 +13443,9 @@ updateLoginBtn();
   });
   function rcRenderDev() {
     if (!rcDevPanel) return;
-    const num = rcDailyNumber();
+    const num = rcInstantNumber();
     if (rcDevToday) rcDevToday.textContent = num;
-    if (rcDevDate) rcDevDate.textContent = 'Today is ' + rcDayStr() + ' · resets every day at midnight. Only the owner and FreeMilk AI know this number.';
+    if (rcDevDate) rcDevDate.textContent = 'Codes are made instantly: they change every 5 minutes (never the same code all day) and give the same access. Only the owner and FreeMilk AI know the new code.';
     if (rcDevOwner) rcDevOwner.textContent = 'Owner emails: ' + rcOwnerEmails().join(', ') + '.';
     if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
     if (rcDevCodes) {
@@ -13602,7 +13611,7 @@ updateLoginBtn();
     if (codeText) {
       const code = rcCheckCode(codeText);
       if (!code) {
-        rcJoinMsg.textContent = "That code isn't valid today. Today's codes are B, C, D and F only (A is locked), and they change at midnight.";
+        rcJoinMsg.textContent = "That code isn't valid right now. Codes change every 5 minutes (B, C, D and F) \u2014 ask the owner for the new one.";
         rcJoinCodeInput.focus();
         return;
       }
@@ -13784,7 +13793,7 @@ updateLoginBtn();
       rcOpenOwner(email, '');
       return;
     }
-    if (raw.toUpperCase() === rcDailyNumber() || raw.toUpperCase().replace(/[\s\-_.]+/g, '') === RC_OWNER_CODE) {
+    if (raw.toUpperCase() === rcDailyNumber() || raw.toUpperCase() === rcInstantNumber() || raw.toUpperCase() === rcInstantNumber(Date.now() - 5 * 60 * 1000) || raw.toUpperCase().replace(/[\s\-_.]+/g, '') === RC_OWNER_CODE) {
       if (!rcIsOwnerEmail(email)) {
         rcDevGateMsg.textContent = 'Only the owner emails can see the codes and edit Xies: mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com.';
         rcDevGateInput.focus();
