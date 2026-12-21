@@ -1878,6 +1878,8 @@ viewEl.appendChild(body);}
       '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
       '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
       '<span class="cnm">' + escapeHtml(c[1]) + '</span></button>').join('');
+    let hubSrv = '';
+    try { hubSrv = healthyServers()[0] || serverBase() || ''; } catch (e) {}
     const svg = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
     const side = [
       ['search', 'Search', svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>'), ''],
@@ -2014,7 +2016,7 @@ svg{display:block}
 function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),"*");}catch(e){}}
 function go(u){send({type:"navigate",url:u});}
 var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view"),toastEl=document.getElementById("toast");
-var items=[],filterTab="foryou",searchText="",io=null,toastT=null;
+var items=[],filterTab="foryou",searchText="",io=null,toastT=null,xiesSrv=__SRV__;
 var I={
 play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>',
 pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.4" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.8" y="5" width="3.8" height="14" rx="1.2"/></svg>',
@@ -2049,6 +2051,40 @@ function visibleList(){var a=acc();return items.filter(function(it){if(filterTab
 function fmt(s){s=Math.floor(Number(s)||0);var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r;}
 function fallbackCopy(u){try{var ta=document.createElement("textarea");ta.value=u;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);toast("Link copied");}catch(e){toast(u);}}
 function copyText(u){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){toast("Link copied");},function(){fallbackCopy(u);});return;}}catch(e){}fallbackCopy(u);}
+function fmtN(n){n=Number(n)||0;if(n<=0)return "";if(n>=1e9)return (n/1e9).toFixed(1).replace(".0","")+"B";if(n>=1e6)return (n/1e6).toFixed(1).replace(".0","")+"M";if(n>=1e3)return (n/1e3).toFixed(1).replace(".0","")+"K";return String(n);}
+function setCount(card,sel,txt){var e=card.querySelector(sel);if(e)e.textContent=txt||"";}
+function grabStats(it,card){
+if(!xiesSrv||it._sBusy||it._sStat)return;
+it._sBusy=true;
+var url="https://www.tiktok.com/@"+it.author+"/video/"+it.id;
+var ctrl=null,tm=null;
+try{ctrl=new AbortController();tm=setTimeout(function(){try{ctrl.abort();}catch(e){}},9000);}catch(e){}
+fetch(xiesSrv+"/fetch?url="+encodeURIComponent(url),ctrl?{signal:ctrl.signal}:undefined)
+.then(function(r){return r.ok?r.text():Promise.reject(new Error("bad"));})
+.then(function(t){
+if(tm)clearTimeout(tm);
+it._sBusy=false;
+var i=t.indexOf('"statsV2":{');
+if(i<0)i=t.indexOf('"stats":{');
+if(i<0){it._sStat=-1;return;}
+var st=t.indexOf("{",i),en=t.indexOf("}",st);
+if(st<0||en<0){it._sStat=-1;return;}
+var s=null;
+try{s=JSON.parse(t.slice(st,en+1));}catch(e){s=null;}
+if(!s){it._sStat=-1;return;}
+it._sStat=1;
+var like=fmtN(s.diggCount),cmt=fmtN(s.commentCount),sav=fmtN(s.collectCount),shr=fmtN(s.shareCount);
+if(like)it.likes=like;
+if(cmt)it.comments=cmt;
+if(sav)it.saves=sav;
+if(shr)it.shares=shr;
+setCount(card,".rbtn.like .cnt",it.likes);
+setCount(card,".rbtn.cmt .cnt",it.comments);
+setCount(card,".rbtn.saved .cnt",it.saves);
+setCount(card,".rbtn.share .cnt",it.shares);
+})
+.catch(function(){if(tm)clearTimeout(tm);it._sBusy=false;});
+}
 function makeCard(it){
 var a=acc();
 var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
@@ -2117,7 +2153,8 @@ if(card._played)return;card._played=true;
 try{v.muted=false;}catch(e){}
 var pr=v.play();
 if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});
-var id=card.getAttribute("data-id");for(var k=0;k<items.length;k++)if(items[k].id===id){addHistory(items[k]);break;}
+var id=card.getAttribute("data-id");var act=null;for(var k=0;k<items.length;k++)if(items[k].id===id){act=items[k];break;}
+if(act){addHistory(act);if(!card._statsOn){card._statsOn=1;grabStats(act,card);}}
 }else if(!en.isIntersecting&&card._played){card._played=false;try{v.pause();}catch(e){}}
 });
 },{threshold:[0,0.55]});
@@ -2261,7 +2298,7 @@ viewEl.appendChild(body);
 }
 updateLoginBtn();
 })();
-`.replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
+`.replace('__SRV__', JSON.stringify(hubSrv)).replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' + css + '</style></head><body>' +
       '<div class="app">' +
@@ -9315,7 +9352,8 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
-    { v: 'v149', n: 'Xies 149 gives TikTok its real For You look: TikTok\'s own dark desktop layout with the sidebar (Search, For You, Shop, Explore, Following, Short dramas, LIVE, Upload, Profile, More) and a full-height For You video feed that shows the creator, Follow button, caption and sound, the like, comment, save and share buttons with their counts, up and down arrows to jump between videos, and a play bar with play/pause, time, a seek bar, mute, CC and full screen. On smaller screens the For You/Following top bar and the Home/Search/Profile bar stay.' },
+    { v: 'v150', n: 'Xies 150 fills in the real TikTok counts on the For You feed: as each video comes into view, Xies reads that video\'s TikTok page through the Xies Servers, so the like, comment, bookmark and share buttons show the same numbers as TikTok.' },
+    { v: 'v149', n: 'Xies 149 gives TikTok its real For You look: TikTok\'s own dark desktop layout with the sidebar (Search, For You, Shop, Explore, Following, Short dramas, LIVE, Upload, Profile, More) and a full-height For You video feed that shows the creator, Follow button, caption and sound, the like, comment, save and share buttons, up and down arrows to jump between videos, and a play bar with play/pause, time, a seek bar, mute, CC and full screen. On smaller screens the For You/Following top bar and the Home/Search/Profile bar stay.' },
     { v: 'v148', n: 'Xies 148 gets around Google\'s "unusual traffic" robot check: Google treats the Xies Servers as a robot, so Google searches and Google pages now load straight from your own device like a normal Chromebook request (a Google search uses Google\'s igu=1 page, which is made for frames), so you get real Google results and the reCAPTCHA is on google.com where it works.' },
     { v: 'v147', n: 'Xies 147 keeps preloaded pages in the same sandbox as normal pages: a page that was preloaded before you tapped it (like Roblox) can no longer send the whole Xies window away, so Roblox stays inside its tab.' },
     { v: 'v146', n: 'Xies 146 sends Roblox back to roblox.com: the Roblox tile, typing roblox and the Games hub Roblox card now open roblox.com again through the Xies Servers, so you can log in and play the games on Roblox instead of being sent to now.gg, which does not work. Pages still stay in their sandbox, so Roblox cannot send the whole Xies window away.' },
