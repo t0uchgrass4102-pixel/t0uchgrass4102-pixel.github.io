@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>Why Xies</title>
+<meta name="description" content="Why Xies should stay: a free, fast, private browser hub that works on school Chromebooks, with unlimited AI, real sites, games and no account.">
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(900px 520px at 50% -8%, #1b2a45 0%, #0d1118 62%);
+    color: #e6eaf2;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 0 18px 54px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; }
+  header.nav {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 18px 0 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .01em; font-size: 1.05rem; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #a78bfa); box-shadow: 0 0 14px rgba(96, 165, 250, .65); }
+  .open-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 16px; border-radius: 999px;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    color: #fff; font-weight: 700; font-size: .86rem; text-decoration: none;
+    box-shadow: 0 8px 24px rgba(59, 130, 246, .32);
+    transition: transform .12s ease, box-shadow .16s ease, filter .16s ease;
+  }
+  .open-btn:hover { filter: brightness(1.08); box-shadow: 0 12px 28px rgba(59, 130, 246, .42); }
+  .open-btn:active { transform: scale(.97); }
+  .hero { padding: 46px 0 10px; }
+  .kicker {
+    display: inline-block; padding: 5px 11px; border-radius: 999px;
+    background: rgba(96, 165, 250, .12); border: 1px solid rgba(96, 165, 250, .35);
+    color: #93c5fd; font-size: .7rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  }
+  h1 { margin: 14px 0 10px; font-size: clamp(1.9rem, 5.2vw, 3rem); line-height: 1.08; letter-spacing: -.02em; }
+  h1 em { font-style: normal; background: linear-gradient(120deg, #60a5fa, #a78bfa 55%, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { margin: 0; max-width: 640px; color: #9fb0c8; font-size: clamp(.95rem, 2.4vw, 1.06rem); }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 26px 0 8px; }
+  .stat {
+    flex: 1 1 150px; padding: 14px 16px; border-radius: 16px;
+    background: rgba(18, 24, 38, .78); border: 1px solid #1f2a3d;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .035) inset;
+  }
+  .stat b { display: block; font-size: 1.25rem; letter-spacing: -.01em; color: #f8fafc; }
+  .stat span { font-size: .76rem; color: #8a99b3; }
+  h2 { margin: 42px 0 14px; font-size: 1.28rem; letter-spacing: -.01em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .card {
+    padding: 18px 18px 16px; border-radius: 18px;
+    background: linear-gradient(180deg, #141c2b, #111827);
+    border: 1px solid #22304a;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 10px 26px rgba(0, 0, 0, .24);
+    transition: border-color .16s ease, transform .12s ease, box-shadow .16s ease;
+  }
+  .card:hover { border-color: #344766; transform: translateY(-2px); box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 16px 32px rgba(0, 0, 0, .3); }
+  .ico {
+    display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 12px;
+    background: rgba(96, 165, 250, .12); border: 1px solid rgba(96, 165, 250, .28);
+    color: #93c5fd; font-size: 1.05rem; margin-bottom: 10px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, .26);
+  }
+  .card h3 { margin: 0 0 5px; font-size: .98rem; color: #f1f5f9; letter-spacing: -.005em; }
+  .card p { margin: 0; font-size: .84rem; color: #93a3bb; line-height: 1.55; }
+  .card b { color: #cfe0ff; font-weight: 700; }
+  .compare { margin-top: 12px; border-radius: 18px; overflow: hidden; border: 1px solid #22304a; background: #111827; }
+  table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid #1c2739; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: #7f8fa8; background: rgba(11, 14, 20, .55); }
+  td:first-child { color: #dbe6ff; font-weight: 650; }
+  td.x { color: #86efac; }
+  td.y { color: #94a3b8; }
+  .quote {
+    margin: 30px 0 0; padding: 20px 22px; border-radius: 18px;
+    background: rgba(37, 99, 235, .1); border: 1px solid rgba(96, 165, 250, .28);
+    color: #cfe0ff; font-size: .95rem;
+  }
+  .quote b { color: #fff; }
+  .cta { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .cta small { color: #7f8fa8; font-size: .78rem; }
+  footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid #1c2739; color: #6b7a93; font-size: .76rem; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+  button:focus-visible, a:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { .card, .open-btn { transition-duration: .01ms; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <div class="brand"><span class="dot"></span>Xies</div>
+    <a class="open-btn" href="/ai/">Open Xies</a>
+  </header>
+
+  <section class="hero">
+    <span class="kicker">Why we keep Xies</span>
+    <h1>Don't scrap it. <em>Xies is already built, free, and works at school.</em></h1>
+    <p class="lead">A new app starts from zero — Xies already has the tabs, the sites, the games, the movies, the AI and the servers. It costs $0, needs no account, runs on a Chromebook, and keeps everything inside one place. Here is what it does today.</p>
+    <div class="stats">
+      <div class="stat"><b>$0 forever</b><span>No payments, no account, no password</span></div>
+      <div class="stat"><b>Unlimited AI</b><span>No daily cap, no key needed</span></div>
+      <div class="stat"><b>2 servers</b><span>Own free servers with instant failover</span></div>
+      <div class="stat"><b>Chromebook-ready</b><span>Light, calm and fast on low-end laptops</span></div>
+    </div>
+  </section>
+
+  <h2>What Xies already does</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="ico">AI</div>
+      <h3>Unlimited AI helper</h3>
+      <p>Homework, writing, coding and study help in one panel. Fast, Balanced, Deep and Super thinking levels, screen share and screenshot help, <b>no message cap</b> and no account.</p>
+    </div>
+    <div class="card">
+      <div class="ico">Y</div>
+      <h3>Real sites inside Xies</h3>
+      <p>YouTube with its own dark home hub, TikTok, Twitch, Instagram, games and movies open in Xies tabs — and <b>nothing opens outside Xies</b>.</p>
+    </div>
+    <div class="card">
+      <div class="ico">2</div>
+      <h3>Our own fast servers</h3>
+      <p>Two free Xies Servers load pages and games first, switch automatically if one is busy, and now <b>only answer Xies</b> — nobody can steal them or use up their requests.</p>
+    </div>
+    <div class="card">
+      <div class="ico">T</div>
+      <h3>Clean tabs and app drawer</h3>
+      <p>Quick-launch tiles, organised tabs, preloaded pages that open at once, and home-screen apps with real icons — all in a tidy dark glass look.</p>
+    </div>
+    <div class="card">
+      <div class="ico">S</div>
+      <h3>Built for school</h3>
+      <p>Ad and tracker blocking by default, blocker overlays hidden, Chromebook mode, fast failover around blocked sites, and a quick Hide button when a teacher walks by.</p>
+    </div>
+    <div class="card">
+      <div class="ico">L</div>
+      <h3>Local and private</h3>
+      <p>Tabs, saves, study timer, notes and preferences stay on your device. No sign-up, no password, no payments — and it never asks for your email password.</p>
+    </div>
+  </div>
+
+  <h2>Why not start over</h2>
+  <div class="compare">
+    <table>
+      <thead><tr><th>What matters</th><th>Xies today</th><th>A brand-new app</th></tr></thead>
+      <tbody>
+        <tr><td>Works right now</td><td class="x">Yes — live at xies.org</td><td class="y">Needs building, testing and fixing</td></tr>
+        <tr><td>Free forever</td><td class="x">$0, no account, no card</td><td class="y">Usually ends at a paywall or a key</td></tr>
+        <tr><td>AI limits</td><td class="x">Unlimited, no daily cap</td><td class="y">Often a message cap or paid tier</td></tr>
+        <tr><td>School Chromebooks</td><td class="x">Built for them — fast, calm, light</td><td class="y">Unknown until it is tested at school</td></tr>
+        <tr><td>Games and sites</td><td class="x">Real sites through our own servers</td><td class="y">Starts with whatever is easy to add</td></tr>
+        <tr><td>Your stuff</td><td class="x">Tabs, saves and prefs stay on device</td><td class="y">Starts empty</td></tr>
+        <tr><td>Servers</td><td class="x">Locked to Xies so nobody steals them</td><td class="y">Open or not there yet</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="quote"><b>Xies only gets better when we build on it.</b> Every update adds to a working app that people already use at school — while a new app has to catch up to all of this first. Keep Xies, and keep making it cooler.</p>
+
+  <div class="cta">
+    <a class="open-btn" href="/ai/">Open Xies at xies.org</a>
+    <small>Free forever · $0 · no account · works on school Chromebooks</small>
+  </div>
+
+  <footer>
+    <span>Xies — your place to search, play, watch and learn in one tab.</span>
+    <span>xies.org</span>
+  </footer>
+</div>
+</body>
+</html>

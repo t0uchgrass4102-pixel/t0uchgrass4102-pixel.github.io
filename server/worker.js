@@ -23,12 +23,26 @@ const GAME_HOSTS = ['poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com
   'silvergames.com', 'blooket.com', 'gimkit.com', 'kahoot.it', 'chess.com', 'krunker.io', '1v1.lol',
   'shellshock.io', 'slither.io', 'agar.io', 'diep.io', 'skribbl.io', 'newgrounds.com'];
 
+// Protection: the server only answers Xies itself. A request must carry the Xies key
+// (header X-Xies-Key, ?k=, or the /p/x.<key>/ path), or come from the Xies app
+// (xies.org or its GitHub Pages copy), or from a page this server already served.
+// Everyone else gets a private-server message, so nobody can use this free server as
+// their own proxy or spend its daily requests on their own stuff.
+const XIES_KEY = 'xies-7c4e91a2';
+const XIES_PATH = 'x.' + XIES_KEY + '/';
+const XIES_ORIGINS = ['https://xies.org', 'https://www.xies.org', 'https://t0uchgrass4102-pixel.github.io'];
+const XIES_SELF = ['xies.t0uchgrass-4102.workers.dev', 'xies-backup.t0uchgrass-4102.workers.dev'];
+const RATE_WINDOW_MS = 60000;
+const RATE_MAX = 1200;
+const rateHits = new Map();
+
 function cors(extra) {
   return Object.assign({
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': ALLOW_METHODS,
-    'Access-Control-Allow-Headers': 'Content-Type, Range, Accept, If-None-Match',
-    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Content-Type, Accept-Ranges'
+    'Access-Control-Allow-Headers': 'Content-Type, Range, Accept, If-None-Match, X-Xies-Key',
+    'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Content-Type, Accept-Ranges, X-Xies-Cache, X-Xies-Locked',
+    'Access-Control-Max-Age': '600'
   }, extra || {});
 }
 
@@ -64,6 +78,77 @@ function targetFrom(request) {
   } catch (e) {
     return null;
   }
+}
+
+function xiesOriginOk(value, here) {
+  if (!value) return false;
+  try {
+    const u = new URL(value);
+    if (XIES_ORIGINS.indexOf(u.origin) >= 0) return true;
+    if (u.origin === here.origin) return true;
+    if (XIES_SELF.indexOf(u.hostname) >= 0) return true;
+    if (u.hostname === here.hostname) return true;
+  } catch (e) {}
+  return false;
+}
+
+function xiesAllowed(request, here) {
+  if (request.headers.get('X-Xies-Key') === XIES_KEY) return true;
+  if (here.searchParams.get('k') === XIES_KEY) return true;
+  if (here.pathname.indexOf('/p/' + XIES_PATH) === 0) return true;
+  if (xiesOriginOk(request.headers.get('Origin'), here)) return true;
+  if (xiesOriginOk(request.headers.get('Referer'), here)) return true;
+  // Assets of a page this server already served ask from the same origin.
+  if (request.headers.get('Sec-Fetch-Site') === 'same-origin' && request.headers.get('Sec-Fetch-Dest') !== 'document') return true;
+  return false;
+}
+
+function xiesRateLimited(request) {
+  const ip = (request.headers.get('CF-Connecting-IP') || String(request.headers.get('X-Forwarded-For') || '').split(',')[0] || 'unknown').trim();
+  const now = Date.now();
+  let rec = rateHits.get(ip);
+  if (!rec || now - rec.t0 > RATE_WINDOW_MS) {
+    if (rateHits.size > 4000) {
+      for (const entry of rateHits) { if (now - entry[1].t0 > RATE_WINDOW_MS) rateHits.delete(entry[0]); }
+    }
+    rec = { t0: now, n: 0 };
+    rateHits.set(ip, rec);
+  }
+  rec.n++;
+  return rec.n > RATE_MAX;
+}
+
+function lockedJson() {
+  return new Response(JSON.stringify({
+    error: 'This Xies Server is private and works only inside Xies. Open Xies to use it.',
+    code: 'xies-only'
+  }), {
+    status: 403,
+    headers: cors({
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Xies-Locked': 'yes'
+    })
+  });
+}
+
+function lockedPage() {
+  const html = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xies Server</title><style>' +
+    '*{box-sizing:border-box}html,body{height:100%;margin:0}' +
+    'body{display:flex;align-items:center;justify-content:center;padding:24px;background:#0d1118;color:#e6eaf2;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
+    '.box{width:100%;max-width:420px;text-align:center;padding:28px 24px;border-radius:20px;background:#121826;border:1px solid #1e293b;box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
+    '.dot{width:46px;height:46px;margin:0 auto 14px;border-radius:15px;background:linear-gradient(135deg,#60a5fa,#a78bfa);box-shadow:0 0 26px rgba(124,108,255,.55)}' +
+    'h1{margin:0 0 8px;font-size:1.22rem;letter-spacing:-.01em}' +
+    'p{margin:0;font-size:.88rem;line-height:1.55;color:#9fb0c8}' +
+    'b{color:#dbe6ff}.u{margin-top:14px;font-size:.78rem;color:#7c8ba3}' +
+    '</style></head><body><div class="box"><div class="dot"></div><h1>Xies Server</h1>' +
+    '<p>This server is <b>private</b> and works only inside <b>Xies</b>. It is not an open proxy \u2014 open Xies to browse with it.</p>' +
+    '<div class="u">xies.org</div></div></body></html>';
+  return new Response(html, {
+    status: 403,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Xies-Locked': 'yes' }
+  });
 }
 
 function bridgeScript() {
@@ -114,7 +199,7 @@ function proxyUrl(raw, base, origin) {
   try { abs = new URL(s, base).href; } catch (e) { return raw; }
   if (!/^https?:/i.test(abs)) return raw;
   if (abs.indexOf(origin + '/p/') === 0) return abs.slice(origin.length);
-  return '/p/' + abs;
+  return '/p/' + XIES_PATH + abs;
 }
 
 function rewriteCss(css, base, origin) {
@@ -126,19 +211,20 @@ function rewriteCss(css, base, origin) {
 function clientScript(base, origin) {
   const b = JSON.stringify(base).replace(/</g, '\\u003c');
   const o = JSON.stringify(origin).replace(/</g, '\\u003c');
+  const k = JSON.stringify(XIES_PATH).replace(/</g, '\\u003c');
   return '<script>(function(){' +
-    'var BASE=' + b + ',ORIGIN=' + o + ';' +
-    'function toProxy(u){try{if(!u)return u;var s=String(u);if(s.charAt(0)==="#")return s;if(s.indexOf(ORIGIN+"/p/")===0)return s;if(/^\\/p\\/https?:/i.test(s))return s;if(/^(data|blob|javascript|about|mailto|tel):/i.test(s))return s;var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/")===0)return abs.slice(ORIGIN.length);return "/p/"+abs}catch(e){return u}}' +
+    'var BASE=' + b + ',ORIGIN=' + o + ',KP=' + k + ';' +
+    'function toProxy(u){try{if(!u)return u;var s=String(u);if(s.charAt(0)==="#")return s;if(/^(data|blob|javascript|about|mailto|tel):/i.test(s))return s;if(s.indexOf(ORIGIN+"/p/"+KP)===0)return s;if(s.indexOf(ORIGIN+"/p/")===0)s=s.slice(ORIGIN.length+3);else if(/^\\/p\\//i.test(s))s=s.slice(3);var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/")===0)return abs.slice(ORIGIN.length);return "/p/"+KP+abs}catch(e){return u}}' +
     // Keep the site's own address path in the bar (no /p/ in front), so sites that read
     // their path (YouTube, Twitch, Poki games, Instagram) find their own page.
-    'function toPath(u){try{if(!u)return u;var s=String(u);if(s.charAt(0)==="#")return s;var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/")===0)abs=abs.slice(ORIGIN.length+3);var t=new URL(abs);return t.pathname+t.search+t.hash}catch(e){return u}}' +
+    'function toPath(u){try{if(!u)return u;var s=String(u);if(s.charAt(0)==="#")return s;var abs=new URL(s,BASE).href;if(!/^https?:/i.test(abs))return s;if(abs.indexOf(ORIGIN+"/p/"+KP)===0)abs=abs.slice(ORIGIN.length+3+KP.length);else if(abs.indexOf(ORIGIN+"/p/")===0)abs=abs.slice(ORIGIN.length+3);var t=new URL(abs);return t.pathname+t.search+t.hash}catch(e){return u}}' +
     'try{history.replaceState(history.state,"",toPath(BASE))}catch(e){}' +
     'function patchProp(proto,name){try{var d=Object.getOwnPropertyDescriptor(proto,name);if(!d||!d.set||!d.configurable)return;Object.defineProperty(proto,name,{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){try{v=toProxy(v)}catch(e){}return d.set.call(this,v)}})}catch(e){}}' +
     'try{patchProp(HTMLImageElement.prototype,"src");patchProp(HTMLScriptElement.prototype,"src");patchProp(HTMLLinkElement.prototype,"href");patchProp(HTMLIFrameElement.prototype,"src");patchProp(HTMLMediaElement.prototype,"src");patchProp(HTMLSourceElement.prototype,"src");patchProp(HTMLAnchorElement.prototype,"href");patchProp(HTMLFormElement.prototype,"action")}catch(e){}' +
     'try{var sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){try{if(/^(src|href|action|poster|data-src)$/i.test(String(n)))v=toProxy(v)}catch(e){}return sa.call(this,n,v)}}catch(e){}' +
     'var of=window.fetch;if(of){window.fetch=function(input,init){try{if(typeof input==="string")input=toProxy(input);else if(input&&input.url){var nu=toProxy(input.url);if(nu!==input.url)input=new Request(new URL(nu,location.href).href,input)}}catch(e){}return of.call(this,input,init)}}' +
     'try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{arguments[1]=toProxy(u)}catch(e){}return xo.apply(this,arguments)}}catch(e){}' +
-    'var W=window.WebSocket;if(W){var PW=function(url,protocols){try{var abs=new URL(url,BASE).href;var httpAbs=abs.replace(/^ws/i,"http");var ws=ORIGIN.replace(/^http/i,"ws")+"/p/"+httpAbs;return protocols?new W(ws,protocols):new W(ws)}catch(e){return protocols?new W(url,protocols):new W(url)}};PW.prototype=W.prototype;PW.CONNECTING=W.CONNECTING;PW.OPEN=W.OPEN;PW.CLOSING=W.CLOSING;PW.CLOSED=W.CLOSED;window.WebSocket=PW}' +
+    'var W=window.WebSocket;if(W){var PW=function(url,protocols){try{var abs=new URL(url,BASE).href;var httpAbs=abs.replace(/^ws/i,"http");var ws=ORIGIN.replace(/^http/i,"ws")+"/p/"+KP+httpAbs;return protocols?new W(ws,protocols):new W(ws)}catch(e){return protocols?new W(url,protocols):new W(url)}};PW.prototype=W.prototype;PW.CONNECTING=W.CONNECTING;PW.OPEN=W.OPEN;PW.CLOSING=W.CLOSING;PW.CLOSED=W.CLOSED;window.WebSocket=PW}' +
     'try{var ow=window.open;window.open=function(u){try{arguments[0]=toProxy(u)}catch(e){}return ow?ow.apply(window,arguments):null}}catch(e){}' +
     'try{var p=history.pushState;if(p)history.pushState=function(s,t,u){try{if(u)arguments[2]=toPath(u)}catch(e){}return p.apply(this,arguments)};var rp=history.replaceState;if(rp)history.replaceState=function(s,t,u){try{if(u)arguments[2]=toPath(u)}catch(e){}return rp.apply(this,arguments)}}catch(e){}' +
     // A consent shim: sites like Twitch ask for window.__tcfapi and throw when the consent
@@ -185,7 +271,8 @@ function rewriteHtml(html, target, origin) {
 }
 
 async function handleProxy(request, here) {
-  const raw = here.pathname.slice(3) + here.search;
+  let raw = here.pathname.slice(3) + here.search;
+  if (raw.indexOf(XIES_PATH) === 0) raw = raw.slice(XIES_PATH.length);
   let target;
   try { target = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw); } catch (e) { return new Response('Bad proxy URL', { status: 400 }); }
   if (target.protocol !== 'http:' && target.protocol !== 'https:') return new Response('Bad proxy URL', { status: 400 });
@@ -255,7 +342,7 @@ async function handleProxy(request, here) {
   });
   const loc = upstream.headers.get('Location');
   if (loc) {
-    try { out.set('Location', '/p/' + new URL(loc, target.href).href); } catch (e) {}
+    try { out.set('Location', '/p/' + XIES_PATH + new URL(loc, target.href).href); } catch (e) {}
   }
   let cookies = [];
   try {
@@ -305,16 +392,26 @@ export default {
       return new Response(null, { status: 204, headers: cors() });
     }
 
-    if (here.pathname.indexOf('/p/') === 0) {
-      return handleProxy(request, here);
+    if (here.pathname === '/' || here.pathname === '/health') {
+      return json({ ok: true, name: 'Xies Server', private: true, locked: true });
     }
 
-    if (here.pathname === '/' || here.pathname === '/health') {
-      return json({
-        ok: true,
-        name: 'Xies Server',
-        endpoints: ['/p/<url>', '/fetch?url=', '/api?url=', '/page?url=', '/game?url=', '/people', '/accounts', '/blacklist', '/rejoin']
-      });
+    // Private server: only Xies itself may use it — a request with the Xies key, from
+    // the Xies app (xies.org or its GitHub Pages copy), or from a page this server
+    // already served. Everyone else gets a private-server message, so nobody can use
+    // this free server as their own proxy or spend its daily requests.
+    if (!xiesAllowed(request, here)) {
+      const accept = request.headers.get('Accept') || '';
+      return (here.pathname.indexOf('/p/') === 0 && accept.indexOf('text/html') >= 0) ? lockedPage() : lockedJson();
+    }
+    if (xiesRateLimited(request)) {
+      const busy = json({ error: 'Slow down a little \u2014 this Xies Server is busy. Try again in a minute.', code: 'xies-busy' }, 429);
+      busy.headers.set('Retry-After', '30');
+      return busy;
+    }
+
+    if (here.pathname.indexOf('/p/') === 0) {
+      return handleProxy(request, here);
     }
 
     // Email access list shared by Developer tools (stored in Cloudflare's cache).

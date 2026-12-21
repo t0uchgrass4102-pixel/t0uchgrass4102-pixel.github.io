@@ -11,7 +11,7 @@
 <link rel="icon" id="favicon" href="data:,">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/ai/xies-icon.png">
-<link rel="preload" as="font" href="https://t0uchgrass4102-pixel.github.io/ai/fonts/greatvibes.ttf" type="font/ttf" crossorigin>
+<link rel="preload" as="font" href="/ai/fonts/greatvibes.ttf" type="font/ttf" crossorigin>
 <style>
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -1431,6 +1431,39 @@
   @keyframes cbOpen{0%{transform:translate(-50%,-50%) scale(.2) rotateX(70deg);opacity:0}35%{transform:translate(-50%,-50%) scale(1) rotateX(0);opacity:1}80%{transform:translate(-50%,-50%) scale(1.03) rotateX(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1) rotateX(0);opacity:0}}
   @keyframes cbScan{0%{transform:translateY(-100%)}100%{transform:translateY(100%)}}
   @keyframes cbLabel{0%{opacity:0;transform:translateY(14px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0}}
+  /* Xies 174 — neat finish: glassy bars, calm transitions, tidy tiles and clean focus rings */
+  .topbar { background: rgba(11, 14, 20, .82); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset; }
+  .navbar { background: rgba(15, 20, 31, .86); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
+  .tabstrip { background: rgba(11, 14, 20, .82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .btn, .navbtn, .tab, .tile, .explore-btn, .go, .ai-chip, .ai-send { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .1s ease; }
+  .btn:hover { background: #1c2536; border-color: #34435e; }
+  .navbtn:hover:not(:disabled) { background: #212b3d; }
+  .go:hover { background: #3b82f6; }
+  .explore-btn:hover { background: rgba(30, 41, 61, .9); border-color: #3a4a68; color: #e2e8f0; }
+  .tab:hover { background: #18202f; color: #dbe6ff; }
+  .tab.active { background: linear-gradient(180deg, #243149, #1e293b); color: #f8fafc; border-color: #3a4a66; box-shadow: 0 2px 12px rgba(0, 0, 0, .32); }
+  .tiles { gap: 11px; }
+  .tile { background: linear-gradient(180deg, #161e2e, #121927); border-color: #243149; box-shadow: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 6px 18px rgba(0, 0, 0, .22); }
+  .tile:hover { border-color: #33425e; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 12px 26px rgba(0, 0, 0, .3); }
+  .tile:active { transform: scale(.97); }
+  .tile-icon { box-shadow: 0 6px 16px rgba(0, 0, 0, .28), 0 0 0 1px rgba(255, 255, 255, .08) inset; }
+  .start { background: radial-gradient(760px 440px at 50% -12%, #1b2a45 0%, #0d1118 62%); }
+  .start-logo { letter-spacing: .01em; text-shadow: 0 0 22px rgba(96, 165, 250, .35); }
+  .start-sub { color: #9aa8bf; }
+  #urlInput { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+  #urlInput:hover { border-color: #33415a; }
+  .srv-pill { transition: border-color .16s ease, background-color .16s ease; }
+  .srv-pill:hover { border-color: #3a4a66; background: #131b2b; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .tab:focus-visible { outline-offset: 3px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #263349; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #36486a; border: 2px solid transparent; background-clip: content-box; }
+  .cookie { background: rgba(22, 29, 43, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .ai-form { box-shadow: 0 -1px 0 rgba(255, 255, 255, .03) inset; }
+  .ai-send:hover { filter: brightness(1.08); }
+  @media (prefers-reduced-motion: reduce) { .btn, .navbtn, .tab, .tile, .explore-btn, .go, .ai-chip, .ai-send { transition-duration: .01ms; } }
 </style>
 </head>
 <body>
@@ -2199,6 +2232,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=173&b=1"></script>
+<script src="/ai/app.js?v=174&b=1"></script>
 </body>
 </html>

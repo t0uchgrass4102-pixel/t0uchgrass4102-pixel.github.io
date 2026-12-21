@@ -48,10 +48,11 @@
     try { if (e.source === f.contentWindow || (e.origin && String(e.origin).indexOf('youtube') >= 0)) alive = true; } catch (err) {}
   });
   var srvList = (q.get('srv') || '').split('|').filter(function (s) { return /^https:\/\//i.test(s); });
+  var keyPath = 'x.xies-7c4e91a2/';
   srvList.forEach(function (srv, i) {
     setTimeout(function () {
       if (alive) return;
-      f.src = srv + '/p/' + src;
+      f.src = srv + '/p/' + keyPath + src;
     }, 6000 + i * 6000);
   });
   var w = document.getElementById('ytw');

@@ -72,6 +72,35 @@
     'https://xies.t0uchgrass-4102.workers.dev',
     'https://xies-backup.t0uchgrass-4102.workers.dev'
   ];
+  // Every Xies Server request carries the Xies key, so a Xies Server only answers Xies:
+  // nobody else can use the free servers as their own proxy or spend their daily requests.
+  const XIES_SERVER_KEY = 'xies-7c4e91a2';
+  const XIES_PAGE_PATH = 'x.' + XIES_SERVER_KEY + '/';
+  function xiesPageUrl(srv, url) { return srv + '/p/' + XIES_PAGE_PATH + url; }
+  function xiesFetchUrl(srv, url) { return srv + '/fetch?url=' + encodeURIComponent(url) + '&k=' + XIES_SERVER_KEY; }
+  function xiesIsServerUrl(u) {
+    try {
+      const s = typeof u === 'string' ? u : (u && u.url ? u.url : String(u && u.href ? u.href : u));
+      const h = new URL(s, location.href).hostname.toLowerCase();
+      return /(^|\.)t0uchgrass-4102\.workers\.dev$/.test(h);
+    } catch (e) { return false; }
+  }
+  function xiesKeyInit(input, init) {
+    if (!xiesIsServerUrl(input)) return init;
+    try {
+      const h = new Headers(input && input.url ? input.headers : undefined);
+      if (init && init.headers) new Headers(init.headers).forEach((v, k) => h.set(k, v));
+      h.set('X-Xies-Key', XIES_SERVER_KEY);
+      return Object.assign({}, init || {}, { headers: h });
+    } catch (e) { return init; }
+  }
+  function xiesOriginBase() {
+    try {
+      const o = String(location.origin || '');
+      if (/^https?:\/\//i.test(o)) return o;
+    } catch (e) {}
+    return 'https://xies.org';
+  }
 
   const GAME_HOSTS = ['fortnite.com', 'roblox.com', 'scottgames.com', 'fnaffree.io', 'fivenightsatfreddysgame.io', 'minecraft.net', 'newgrounds.com',
     'poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com', 'y8.com', 'miniclip.com', 'silvergames.com',
@@ -97,7 +126,8 @@
     { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
-    { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
+    { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' },
+    { name: 'ElWeb', url: 'https://elweb-upfql7.freebuff.site/app#/ai', color: '#38bdf8', letter: 'E' }
   ];
 
   const AD_HOSTS = [
@@ -863,10 +893,10 @@
     const cands = [];
     try {
       healthyServers().slice(0, 2).forEach((s) => {
-        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
-        cands.push(s + '/fetch?url=' + encodeURIComponent(target));
+        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target) + '&k=' + XIES_SERVER_KEY);
+        cands.push(xiesFetchUrl(s, target));
       });
-      healthyServers().slice(0, 1).forEach((s) => cands.push(s + '/p/' + target));
+      healthyServers().slice(0, 1).forEach((s) => cands.push(xiesPageUrl(s, target)));
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
     cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
@@ -956,7 +986,7 @@
       INVIDIOUS_APIS.forEach((b) => urls.push(b + '/api/v1/trending?region=US'));
     }
     if (srv) {
-      const proxied = urls.slice(0, 4).map((u) => srv + '/fetch?url=' + encodeURIComponent(u));
+      const proxied = urls.slice(0, 4).map((u) => xiesFetchUrl(srv, u));
       proxied.forEach((u) => urls.push(u));
     }
     const norm = (data) => {
@@ -976,7 +1006,7 @@
     const out = (await firstVideos(tasks)).slice(0, 24);
     if (srv) {
       out.forEach((v) => {
-        if (v.thumb && /^https?:\/\//i.test(v.thumb) && v.thumb.indexOf(srv + '/p/') !== 0) v.thumb = srv + '/p/' + v.thumb;
+        if (v.thumb && /^https?:\/\//i.test(v.thumb) && v.thumb.indexOf(srv + '/p/') !== 0) v.thumb = xiesPageUrl(srv, v.thumb);
       });
     }
     ytCache.set(key, out);
@@ -1905,6 +1935,7 @@ if(r){r.addEventListener("click",function(){send({type:"reload"});});}
     return xiesRawReady;
   }
   function xiesRawFetch(url, opts) {
+    opts = xiesKeyInit(url, opts);
     if (!xiesFetchPatched) return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
     return xiesRawFrame().then((w) => {
       if (w && w.fetch) return w.fetch(url, opts);
@@ -1914,11 +1945,12 @@ if(r){r.addEventListener("click",function(){send({type:"reload"});});}
   }
   (function xiesRouteWorkersFetch() {
     try {
-      if (!xiesFetchPatched || !xiesOldFetch) return;
+      if (!xiesOldFetch) return;
       window.fetch = function (input, init) {
         try {
           const u = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-          if (/^https?:\/\/[^/]+\.workers\.dev\//i.test(u)) return xiesRawFetch(u, init);
+          if (xiesFetchPatched && /^https?:\/\/[^/]+\.workers\.dev\//i.test(u)) return xiesRawFetch(u, init);
+          if (xiesIsServerUrl(u)) return xiesOldFetch(input, xiesKeyInit(input, init));
         } catch (e) {}
         return xiesOldFetch(input, init);
       };
@@ -1971,10 +2003,10 @@ if(r){r.addEventListener("click",function(){send({type:"reload"});});}
     const cands = [];
     try {
       healthyServers().slice(0, 2).forEach((s) => {
-        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
-        cands.push(s + '/fetch?url=' + encodeURIComponent(target));
+        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target) + '&k=' + XIES_SERVER_KEY);
+        cands.push(xiesFetchUrl(s, target));
       });
-      healthyServers().slice(0, 1).forEach((s) => cands.push(s + '/p/' + target));
+      healthyServers().slice(0, 1).forEach((s) => cands.push(xiesPageUrl(s, target)));
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
     return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, 7000)
@@ -3001,7 +3033,7 @@ updateLoginBtn();
     const srv = serverUsable();
     if (!srv || !/^https?:\/\//i.test(url)) return url;
     if (url.indexOf(srv + '/p/') === 0) return url;
-    return srv + '/p/' + url;
+    return xiesPageUrl(srv, url);
   }
   function loadEmbed(tab, url, keepSandbox) {
     const frame = tab.frame;
@@ -3032,8 +3064,8 @@ updateLoginBtn();
     try {
       // Match the page address the browser actually sends to YouTube as its referrer,
       // so YouTube never shows Error 153 on the main link or the backup link.
-      return String(window.location.origin || '') + '/';
-    } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/'; }
+      return xiesOriginBase() + '/';
+    } catch (e) { return 'https://xies.org/'; }
   }
   function youtubeEmbedUrl(yt) {
     const params = new URLSearchParams();
@@ -3062,7 +3094,7 @@ updateLoginBtn();
       healthyServers().concat(DEFAULT_SERVERS).forEach((s) => { if (s && list.indexOf(s) < 0) list.push(s); });
       if (list.length) q.set('srv', list.slice(0, 2).join('|'));
     } catch (e) {}
-    return 'https://t0uchgrass4102-pixel.github.io/ai/yt.html?' + q.toString();
+    return xiesOriginBase() + '/ai/yt.html?' + q.toString();
   }
   function ytPlayerPage(yt) {
     return ytWrapUrl(yt);
@@ -3253,7 +3285,7 @@ updateLoginBtn();
     const list = bases.slice(skip || 0, (skip || 0) + 3);
     for (const b of list) {
       try {
-        const r = await xiesRawFetch(b + '/p/' + target, { cache: 'no-store' });
+        const r = await xiesRawFetch(xiesPageUrl(b, target), { cache: 'no-store' });
         if (!r.ok) continue;
         const html = await r.text();
         if (html.length > 5000) return html;
@@ -3394,7 +3426,7 @@ updateLoginBtn();
         '})();<\/script>';
     }
     if (cbOn) {
-      const srvPrefixes = healthyServers().map((srv) => srv + '/fetch?url=');
+      const srvPrefixes = healthyServers().map((srv) => srv + '/fetch?k=' + XIES_SERVER_KEY + '&url=');
       const rawPrefixes = ['https://proxy.cors.dev/', 'https://cors.eu.org/', 'https://test.cors.workers.dev/?', 'https://cors-anywhere.herokuapp.com/'];
       out += '<style>' + cbDefenseCss() + '</style>';
       out += '<script>(function(){' +
@@ -3944,7 +3976,7 @@ updateLoginBtn();
       return winner.text;
     }
     const srvBuilders = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999))
-      .map((srv) => (u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
+      .map((srv) => (u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)) + '&k=' + XIES_SERVER_KEY);
     let html = '';
     // Race the Xies Servers and the free relays together, so a page loads from whichever answers first.
     html = await raceBuilders(srvBuilders.concat(PROXIES.slice()));
@@ -4369,7 +4401,7 @@ updateLoginBtn();
     }
     tried.push(next);
     tab.proxyGotReport = false;
-    const target = next + '/p/' + url;
+    const target = xiesPageUrl(next, url);
     loadEmbed(tab, target, true);
     let loaded = false;
     const tryNext = () => {
@@ -4462,7 +4494,7 @@ updateLoginBtn();
         } else if (srvPage) {
           tab.loading = false;
           renderTabs();
-          loadEmbed(tab, srvPage + '/p/' + url, true);
+          loadEmbed(tab, xiesPageUrl(srvPage, url), true);
           if (tab.id === activeId) activateTab(tab.id);
           else syncChrome();
         } else {
@@ -4518,7 +4550,7 @@ updateLoginBtn();
       '.start{background:radial-gradient(760px 480px at 50% -12%, #2b1443 0%, #130a21 48%, #07060d 100%);padding:44px 16px 40px}' +
       'body.has-bg .start{background:linear-gradient(180deg,rgba(27,13,48,.93),rgba(8,5,16,.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}' +
       '.start-inner{max-width:820px}' +
-      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("https://t0uchgrass4102-pixel.github.io/ai/fonts/greatvibes.ttf") format("truetype")}' +
+      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("/ai/fonts/greatvibes.ttf") format("truetype")}' +
       '.start-logo{margin-top:7vh;font-family:"Xies Script","Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:normal;font-weight:700;font-size:clamp(3.8rem,12.5vw,7.2rem);line-height:1.12;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.14em}' +
       '.start-sub,.guest-chip{display:none!important}' +
       '.xies-start-search{display:flex;align-items:center;gap:12px;width:100%;max-width:620px;height:62px;margin:14px auto 36px;padding:0 22px;border-radius:22px;background:linear-gradient(180deg,rgba(56,34,92,.9),rgba(24,15,44,.92));border:1px solid rgba(192,132,252,.4);box-shadow:0 16px 44px rgba(76,29,149,.4),inset 0 1px 0 rgba(255,255,255,.09)}' +
@@ -4602,7 +4634,7 @@ updateLoginBtn();
     ];
     const out = base.slice();
     const srv = serverUsable();
-    if (srv) base.forEach((u) => out.push(srv + '/fetch?url=' + encodeURIComponent(u)));
+    if (srv) base.forEach((u) => out.push(xiesFetchUrl(srv, u)));
     return out;
   }
   function addAppCover(el, rawUrl, placeholder) {
@@ -4898,7 +4930,7 @@ updateLoginBtn();
       };
       frame.addEventListener('load', () => finish(true));
       const timer = setTimeout(() => finish(false), cbModeOn() ? 9000 : 11000);
-      frame.src = srv + '/p/' + job.url;
+      frame.src = xiesPageUrl(srv, job.url);
       // The frame lives in the page from the start, so opening it never moves it in the page
       // (a moved iframe starts loading again) and the page that was preloaded stays loaded.
       viewportEl.appendChild(frame);
@@ -5390,7 +5422,7 @@ updateLoginBtn();
         tab.loading = false;
         tab.rawHtml = null;
         const srvG = serverUsable();
-        loadEmbed(tab, srvG ? srvG + '/p/' + u : 'https://proxy.cors.dev/' + u, true);
+        loadEmbed(tab, srvG ? xiesPageUrl(srvG, u) : 'https://proxy.cors.dev/' + u, true);
         renderTabs();
         syncChrome();
       }
@@ -5647,14 +5679,14 @@ updateLoginBtn();
 
   function aiStatusText() {
     const p = aiPlan();
-    if (aiMaintOn()) return 'AI \u00b7 maintenance (unavailable)';
-    if (fmMode && fmOnMaintenance()) return 'FreeMilk AI \u00b7 maintenance (owners only)';
+    if (aiMaintOn() && !aiOwnerNow()) return 'AI \u00b7 maintenance (unavailable)';
+    if (fmMode && fmOnMaintenance() && !aiOwnerNow()) return 'FreeMilk AI \u00b7 maintenance (owners only)';
     if (!fmMode) {
       const k = typeof akActive === 'function' ? akActive() : null;
       if (k) return 'Your key \u00b7 ' + (k.name || k.provider) + ' \u00b7 ' + String(k.model).slice(0, 30);
     }
     if (p.dev) return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Developer \u00b7 unlimited, runs until you stop it';
-    return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+    return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Unlimited \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
   }
 
   function syncAiTuning() {
@@ -5756,6 +5788,7 @@ updateLoginBtn();
     return storageGet('xies_ai_maintenance') === '1';
   }
   function aiMaintBlocked() {
+    if (aiOwnerNow()) return false;
     return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
   }
   function aiMaintMessage() {
@@ -6500,7 +6533,7 @@ updateLoginBtn();
     const has = dailyHasKey();
     if (aiOwnerNow()) return 'Developer email: unlimited AI \u2014 it runs for as long as you want until you stop it. ' + used + ' AI request' + (used === 1 ? '' : 's') + ' today.';
     const head = has ? 'Personal API key is saved on this device. ' : 'Super AI is completely free \u2014 no key and no account needed. ';
-    if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 no daily limit, free forever.';
+    if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 unlimited AI, free forever \u2014 no limit, no key and no account.';
     const left = Math.max(0, max - used);
     let s = head + left + ' of ' + max + ' AI requests left today. Resets at midnight.';
     if (left <= 0) s += ' Daily limit reached \u2014 AI requests are stopped until midnight.';
@@ -6586,7 +6619,7 @@ updateLoginBtn();
     textAttempts.push({ url: pollGet, model: 'openai-fast', kind: 'text' });
     try {
       healthyServers().slice(0, 2).forEach((srv) => {
-        textAttempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ + '?model=openai-fast', model: 'openai-fast', kind: 'text' });
+        textAttempts.push({ url: xiesPageUrl(srv, 'https://text.pollinations.ai/' + flatQ + '?model=openai-fast'), model: 'openai-fast', kind: 'text' });
       });
     } catch (e) {}
     ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
@@ -6758,7 +6791,7 @@ updateLoginBtn();
   function aiImageServe(url) {
     try {
       const srv = serverUsable();
-      if (srv) return srv + '/fetch?url=' + encodeURIComponent(url);
+      if (srv) return xiesFetchUrl(srv, url);
     } catch (e) {}
     return url;
   }
@@ -6793,7 +6826,7 @@ updateLoginBtn();
     try {
       const srv = serverUsable();
       const tries = [];
-      if (srv) tries.push(srv + '/fetch?url=' + encodeURIComponent(direct));
+      if (srv) tries.push(xiesFetchUrl(srv, direct));
       tries.push(direct);
       // The free picture service makes one free image every 45 seconds. When it says how long
       // to wait, wait and try again by itself so Make image really makes the picture.
@@ -9647,7 +9680,7 @@ updateLoginBtn();
     if (!srv) return Promise.reject(new Error('no server'));
     const dz = 'https://api.deezer.com/search?q=' + encodeURIComponent(q) + '&limit=30';
     const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(q);
-    const get = (u) => fetch(srv + '/fetch?url=' + encodeURIComponent(u), { cache: 'no-store' }).then((r) => {
+    const get = (u) => fetch(xiesFetchUrl(srv, u), { cache: 'no-store' }).then((r) => {
       if (!r.ok) throw new Error('bad');
       return r.json();
     });
@@ -10106,6 +10139,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v174', n: 'Xies 174 locks every Xies Server so only Xies can use it \u2014 each request carries the Xies key or comes from Xies itself, so nobody else can use the free servers as their own proxy or spend their daily requests, and anyone else gets a tidy "private server" page. Xies now lives at xies.org (no username in the link), the AI is unlimited with no daily cap (any old 40-a-day limit saved on your device is cleared, and developer emails always keep unlimited AI), and the top bar, tabs, tiles and buttons get a clean glassy finish with calm micro-animations and clear focus rings.' },
     { v: 'v173', n: 'Xies 173 makes pages open faster: the server now keeps each rewritten page for a minute in Cloudflare\'s cache (a game page for a day), so the second time you open YouTube History, Twitch, Instagram or a game it comes straight from the cache instead of fetching the whole site again. A page can be up to a minute old \u2014 tap reload for a fresh one. The server file (server/worker.js) carries the change \u2014 paste it in Cloudflare once to turn it on.' },
     { v: 'v172', n: 'Xies 172 fixes the errors and the Chromebook glitches. On a Chromebook every animation now plays once and rests instead of a loop restarting thousands of times a second, so the loading bars and the drifting background no longer flicker and the Chromebook stays calm; cards are never skipped while you scroll, so the page no longer jumps. The server now keeps each site\'s own referrer and origin, so sites that check where a request came from (like FNAF\'s game) are answered instead of "not authorized", and sites that ask for a consent banner (like Twitch) get a quiet answer instead of "__tcfapi is not a function". A site script that fails with a plain object no longer shows as an error.' },
     { v: 'v171', n: 'Xies 171 keeps messages working when one way is blocked: a message from Developer tools shows on this device at once, and if the normal send is blocked it is sent again a second way so every other device still gets it instantly. Everything from 170 stays: the Chromebook stays as smooth as a phone and the Dev command box, Flash and Confetti are in Developer tools.' },
@@ -10471,7 +10505,7 @@ updateLoginBtn();
     try { return new URL(s).hostname; } catch (e) { return s; }
   }
   function gameQuery(u) {
-    return cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u);
+    return (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)) + '&k=' + XIES_SERVER_KEY;
   }
   function gameLoadList(g) {
     const list = [];
@@ -10489,10 +10523,10 @@ updateLoginBtn();
     const ordered = [srv].concat(srvs.filter((s) => s !== srv));
     if (fast) {
       // Through the Xies Servers first so every asset loads through the servers; cached /game is the backup.
-      urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+      urls.forEach((u) => ordered.forEach((s) => add(xiesPageUrl(s, u))));
       urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
     } else {
-      urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+      urls.forEach((u) => ordered.forEach((s) => add(xiesPageUrl(s, u))));
       urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
     }
     urls.forEach((u) => add('https://proxy.cors.dev/' + u));
@@ -11227,7 +11261,7 @@ updateLoginBtn();
   function serverUrlFor(url) {
     if (xiesFetchPatched) return url || '';
     const srv = serverUsable() || serverBase();
-    return srv ? srv + '/fetch?url=' + encodeURIComponent(url) : '';
+    return srv ? xiesFetchUrl(srv, url) : '';
   }
   // Every video and cover picture tries each Xies Server, then the free relays and the site itself,
   // so it still plays when the fastest server is blocked, slow or the school Wi-Fi blocks the site.
@@ -11236,8 +11270,8 @@ updateLoginBtn();
     const out = [];
     const add = (u) => { if (u && out.indexOf(u) < 0) out.push(u); };
     try {
-      healthyServers().forEach((s) => add(s + '/fetch?url=' + encodeURIComponent(url)));
-      DEFAULT_SERVERS.forEach((s) => add(s + '/fetch?url=' + encodeURIComponent(url)));
+      healthyServers().forEach((s) => add(xiesFetchUrl(s, url)));
+      DEFAULT_SERVERS.forEach((s) => add(xiesFetchUrl(s, url)));
     } catch (e) {}
     try {
       add('https://proxy.cors.dev/' + url);
@@ -11971,6 +12005,8 @@ updateLoginBtn();
 
   // ===== ReCloak, looper, daily access and Developer tools =====
   const RC_SEED = 'XIES-FREEMILK-RECLOAK-2026';
+  // One permanent owner code (enter it with your email to unlock everything, any day).
+  const RC_OWNER_CODE = 'ELWLD5HLMY5QTPE';
   const RC_OWNER_EMAILS = [
     'mymythosss@gmail.com',
     'rb386401@princetonisd.net',
@@ -12142,6 +12178,7 @@ updateLoginBtn();
     if (!s) return null;
     const today = rcDailyNumber();
     const yest = rcDailyNumber(new Date(Date.now() - RC_DAY_MS));
+    if (s === RC_OWNER_CODE) return { owner: true, tier: 'A' };
     if (s === today || s === yest) return { owner: true, tier: 'A' };
     const m = s.match(/^(\d{6})([BCDF])$/);
     if (!m || (m[1] !== today && m[1] !== yest)) return null;
@@ -12584,11 +12621,18 @@ updateLoginBtn();
         if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? ('Message sent to ' + p.email + ' \u2014 it shows on their Xies right away.') : ('Could not send to ' + p.email + ' right now. Try again.');
         if (ok) msg.value = '';
       });
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.className = 'rc-tiny';
+      blockBtn.textContent = 'Block';
+      blockBtn.title = 'Block ' + p.email + ' from Xies';
+      blockBtn.addEventListener('click', () => rcBlacklistNow(p.email));
       row.appendChild(email);
       row.appendChild(dot);
       row.appendChild(info);
       row.appendChild(msg);
       row.appendChild(send);
+      row.appendChild(blockBtn);
       rcDevJoined.appendChild(row);
     });
   }
@@ -12859,9 +12903,16 @@ updateLoginBtn();
       tag.style.cssText = 'flex:0 0 auto;min-width:0;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (p.dev ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
       const info = document.createElement('span');
       info.textContent = (p.tier ? p.tier + ' · ' : '') + (p.acceptedAt ? new Date(p.acceptedAt).toLocaleString() : '');
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.className = 'rc-tiny';
+      blockBtn.textContent = 'Block';
+      blockBtn.title = 'Block ' + p.email + ' from Xies';
+      blockBtn.addEventListener('click', () => rcBlacklistNow(p.email));
       row.appendChild(email);
       row.appendChild(tag);
       row.appendChild(info);
+      row.appendChild(blockBtn);
       rcDevAccounts.appendChild(row);
     });
   }
@@ -13664,7 +13715,7 @@ updateLoginBtn();
       rcOpenOwner(email, '');
       return;
     }
-    if (raw.toUpperCase() === rcDailyNumber()) {
+    if (raw.toUpperCase() === rcDailyNumber() || raw.toUpperCase().replace(/[\s\-_.]+/g, '') === RC_OWNER_CODE) {
       if (!rcIsOwnerEmail(email)) {
         rcDevGateMsg.textContent = 'Only the owner emails can see the codes and edit Xies: mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com.';
         rcDevGateInput.focus();
@@ -14264,6 +14315,15 @@ updateLoginBtn();
       storageSet('xies_ai_maint_ver', '94');
       if (typeof aiRender === 'function') aiRender();
       if (typeof setAiMode === 'function') setAiMode(fmMode);
+    }
+  } catch (e) {}
+  // Xies 174: unlimited AI. Clear the old 40-a-day free limit saved by older versions, so
+  // everyone gets unlimited AI (a limit typed in Settings from now on still applies).
+  try {
+    if (storageGet('xies_daily_ver') !== '174') {
+      if (String(storageGet('xies_daily_limit') || '').trim() === '40') storageSet('xies_daily_limit', '');
+      storageSet('xies_daily_ver', '174');
+      paintDailyNote();
     }
   } catch (e) {}
   if (setCbMode) setCbMode.addEventListener('click', () => cbSetMode(!cbModeOn()));
@@ -15053,8 +15113,8 @@ updateLoginBtn();
     document.head.appendChild(st);
   })();
   // ===== Move my Xies between the main link and the backup link =====
-  const XIES_MAIN_URL = 'https://t0uchgrass4102-pixel.github.io/ai/';
-  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/t0uchgrass4102-pixel.github.io/ai/';
+  const XIES_MAIN_URL = 'https://xies.org/ai/';
+  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/' + XIES_PAGE_PATH + 'https://xies.org/ai/';
   function xiesOtherLink() {
     const h = String(location.hostname || '').toLowerCase();
     return h.indexOf('workers.dev') >= 0 ? XIES_MAIN_URL : XIES_BACKUP_URL;
@@ -15143,7 +15203,7 @@ updateLoginBtn();
   async function xiesDownloadBackup() {
     const note = document.getElementById('xiesDownloadNote');
     const btn = document.getElementById('xiesDownloadBtn');
-    const base = 'https://t0uchgrass4102-pixel.github.io/ai/';
+    const base = XIES_MAIN_URL;
     if (btn) { btn.disabled = true; btn.textContent = 'Packing Xies\u2026'; }
     if (note) note.textContent = 'Packing the Xies app and its font into one file\u2026';
     try {

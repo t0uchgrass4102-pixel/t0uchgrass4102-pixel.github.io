@@ -1,1 +1,1 @@
-{"version":"2026-12-20.173","notes":"Xies 173 makes pages open faster: the server keeps each rewritten page for a minute in Cloudflare's cache (games a day), so the second time you open YouTube History, Twitch, Instagram or a game it comes straight from the cache; a page can be a minute old, tap reload for a fresh one"}
+{"version":"2026-12-21.174","notes":"Xies 174 locks the Xies Servers so only Xies can use them, moves Xies to xies.org, makes the AI unlimited with no daily cap, and gives Xies a neat glassy finish with calm animations"}
