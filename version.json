@@ -1,1 +1,1 @@
-{"version":"2026-12-20.147","notes":"Xies 147 update: preloaded pages stay sandboxed like normal pages, so Roblox (and any preloaded site) can't take over the whole Xies window"}
+{"version":"2026-12-20.148","notes":"Xies 148 update: Google searches and Google pages load straight from your device like a normal Chromebook (not through the servers), so Google's robot check is gone"}

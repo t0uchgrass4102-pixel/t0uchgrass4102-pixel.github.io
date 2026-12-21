@@ -1238,7 +1238,41 @@
     if (info.name !== 'Bing') list.push({ name: 'Bing', url: 'https://www.bing.com/search?q=' + q });
     return list;
   }
+  // Google treats the Xies Servers as a robot (its "unusual traffic" check) and its reCAPTCHA
+  // will not work inside Xies, so Google pages open straight from your device like a normal
+  // Chromebook request. A Google search uses the igu=1 page, which Google makes for frames.
+  function loadGoogleDirect(tab, url) {
+    let gurl = url;
+    try {
+      const u = new URL(url);
+      const h = u.hostname.toLowerCase().replace(/^www\./, '');
+      if (h === 'google.com' && u.pathname === '/search' && u.searchParams.get('q') && !u.searchParams.get('igu')) {
+        u.searchParams.set('igu', '1');
+        gurl = u.toString();
+      }
+    } catch (e) {}
+    tab.loading = false;
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    ensureSandboxFrame(tab);
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation allow-storage-access-by-user-activation');
+    frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    frame.setAttribute('allowfullscreen', '');
+    frame.allowFullscreen = true;
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.src = gurl;
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+  }
   function loadSearchPage(tab, url, info) {
+    if (info.name === 'Google') {
+      tab.title = (info.query || '').slice(0, 40) + ' - Google';
+      loadGoogleDirect(tab, 'https://www.google.com/search?q=' + encodeURIComponent(String(info.query || '')));
+      return;
+    }
     const seq = ++tab.loadSeq;
     tab.loading = true;
     tab.rawHtml = null;
@@ -3277,6 +3311,17 @@ viewEl.appendChild(body);}
       loadSearchPage(tab, url, sinfo);
       return;
     }
+
+    // Any other Google page (the Google home page, Maps, Drive and so on) opens straight
+    // from your device too, so Google never stops it on its robot check.
+    try {
+      const ghh = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      if (ghh === 'google.com' || ghh.endsWith('.google.com')) {
+        tab.title = 'Google';
+        loadGoogleDirect(tab, url);
+        return;
+      }
+    } catch (e) {}
 
     if (adoptPreloadedFrame(tab, url, seq)) return;
 
@@ -8836,6 +8881,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v148', n: 'Xies 148 gets around Google\'s "unusual traffic" robot check: Google treats the Xies Servers as a robot, so Google searches and Google pages now load straight from your own device like a normal Chromebook request (a Google search uses Google\'s igu=1 page, which is made for frames), so you get real Google results and the reCAPTCHA is on google.com where it works.' },
     { v: 'v147', n: 'Xies 147 keeps preloaded pages in the same sandbox as normal pages: a page that was preloaded before you tapped it (like Roblox) can no longer send the whole Xies window away, so Roblox stays inside its tab.' },
     { v: 'v146', n: 'Xies 146 sends Roblox back to roblox.com: the Roblox tile, typing roblox and the Games hub Roblox card now open roblox.com again through the Xies Servers, so you can log in and play the games on Roblox instead of being sent to now.gg, which does not work. Pages still stay in their sandbox, so Roblox cannot send the whole Xies window away.' },
     { v: 'v145', n: 'Xies 145 turns off everything that can cause YouTube errors while you are on YouTube, and turns it all back on when you leave. Going on YouTube now also turns off Chromebook mode (its request and header rewriting can trip YouTube\'s embed security check), on top of ad blocking, popup blocking, Cloak and ReCloak, and Chromebook mode no longer switches itself back on while you are on YouTube; the moment you leave YouTube (another page, another tab, closing the tab or Home) they all come back exactly as they were.' },
