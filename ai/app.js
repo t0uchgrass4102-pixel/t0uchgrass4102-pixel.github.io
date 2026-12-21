@@ -1348,9 +1348,9 @@
   }
 
   const TIKTOK_CREATORS = [
-    ['tiktok', 'TikTok'], ['charlidamelio', 'Charli D\u2019Amelio'], ['khaby.lame', 'Khaby Lame'], ['zachking', 'Zach King'],
-    ['addisonre', 'Addison Rae'], ['bellapoarch', 'Bella Poarch'], ['spencerx', 'Spencer X'], ['daviddobrik', 'David Dobrik'],
-    ['lorengray', 'Loren Gray'], ['its_me_peachy', 'Peachy'], ['therock', 'The Rock']
+    ['therock', 'The Rock'], ['mrbeast', 'MrBeast'], ['tiktok', 'TikTok'], ['khaby.lame', 'Khaby Lame'], ['charlidamelio', 'Charli D\u2019Amelio'],
+    ['selenagomez', 'Selena Gomez'], ['billieeilish', 'Billie Eilish'], ['taylorswift', 'Taylor Swift'], ['drake', 'Drake'], ['zendaya', 'Zendaya'],
+    ['arianagrande', 'Ariana Grande'], ['kimkardashian', 'Kim Kardashian']
   ];
   function isTikTokUrl(rawUrl) {
     try {
@@ -2344,6 +2344,9 @@ var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x
 var st=document.createElement("strong");st.textContent="TikTok username";
 h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
 var body=document.createElement("div");body.className="vbody";
+var rl=document.createElement("button");rl.type="button";rl.className="pbtn";rl.style.width="100%";rl.style.margin="0 0 6px";rl.textContent="Log in to TikTok";rl.addEventListener("click",function(){go("https://www.tiktok.com/login");});body.appendChild(rl);
+var rn=document.createElement("p");rn.className="note";rn.style.textAlign="center";rn.textContent="Opens the real TikTok log in inside Xies. After you log in, TikTok opens your own For You with popular videos picked for you.";body.appendChild(rn);
+var sh1=document.createElement("div");sh1.className="shead";sh1.textContent="Or just save your username on this device";body.appendChild(sh1);
 var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Type your TikTok username to like, follow and keep your place in For You.";body.appendChild(note);
 var un=document.createElement("input");un.className="field";un.placeholder="@username";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="off";un.autocapitalize="off";body.appendChild(un);
 var lg=document.createElement("button");lg.type="button";lg.className="pbtn";lg.style.width="100%";lg.style.margin="4px 0 10px";lg.textContent="Save username";body.appendChild(lg);
@@ -2418,6 +2421,7 @@ var nm=document.createElement("input");nm.className="field";nm.placeholder="Your
 var un=document.createElement("input");un.className="field";un.placeholder="Your username (@you)";un.value=a.user||"";body.appendChild(un);
 var sv=document.createElement("button");sv.type="button";sv.className="pbtn";sv.textContent="Save account";sv.addEventListener("click",function(){var n=acc();n.name=nm.value.trim().slice(0,30)||"You";n.user=un.value.trim().replace(/^@/,"").slice(0,30)||"you";saveAcc(n);showProfile();});body.appendChild(sv);
 var lgin=document.createElement("button");lgin.type="button";lgin.className="pbtn ghost";lgin.textContent=a.logged?"Log out":"Log in";lgin.addEventListener("click",function(){var n=acc();if(n.logged){n.logged=0;saveAcc(n);updateLoginBtn();showProfile();}else showLogin();});body.appendChild(lgin);
+var real=document.createElement("button");real.type="button";real.className="pbtn ghost";real.textContent="Open real TikTok";real.addEventListener("click",function(){go("https://www.tiktok.com/foryou");});body.appendChild(real);
 gridSection(body,"Liked videos ("+a.likes.length+")",a.likes,"No liked videos yet. Tap the heart on a video.","\\u2665");
 gridSection(body,"Saved videos ("+a.saved.length+")",a.saved,"No saved videos yet. Tap the bookmark on a video.","\\u2605");
 var sh=document.createElement("div");sh.className="shead";sh.textContent="Following ("+a.following.length+")";body.appendChild(sh);
@@ -2462,7 +2466,7 @@ updateLoginBtn();
       '</div>' +
       '<script>' + js + '<\/script></body></html>';
   }
-  const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik', '@lorengray', '@its_me_peachy', '@therock', '@mrbeast', '@selenagomez', '@billieeilish', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull', '@kyliejenner', '@kimkardashian', '@arianagrande', '@rihanna', '@drake', '@taylorswift', '@zendaya'];
+  const TT_FEED_HANDLES = ['@therock', '@mrbeast', '@tiktok', '@khaby.lame', '@charlidamelio', '@selenagomez', '@billieeilish', '@taylorswift', '@drake', '@zendaya', '@arianagrande', '@kimkardashian', '@kyliejenner', '@rihanna', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull'];
   let ttFeedCache = null;
   let ttFeedLoaded = {};
   function tiktokEmbedUrl(handle) {
@@ -2488,13 +2492,16 @@ updateLoginBtn();
     };
   }
   async function tiktokFeedList(primary, wantMore) {
-    if (!wantMore && ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
+    if (!wantMore && ttFeedCache && Date.now() - ttFeedCache.t < 30000) return ttFeedCache.data;
     const base = (wantMore && ttFeedCache) ? ttFeedCache.data.slice() : [];
     const seen = {};
     base.forEach((v) => { seen[v.id] = 1; });
+    // Mix the popular creators in a different order every time, so For You is not the same videos again.
+    const shuffled = TT_FEED_HANDLES.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
     const targets = [];
     if (primary) targets.push({ url: tiktokEmbedUrl(primary), handle: String(primary).replace(/^@/, '') });
-    TT_FEED_HANDLES.forEach((h) => {
+    shuffled.forEach((h) => {
       const key = h.replace(/^@/, '');
       if (!primary && ttFeedLoaded[key]) return;
       const u = tiktokEmbedUrl(h);
@@ -2503,7 +2510,7 @@ updateLoginBtn();
     const maxTargets = primary ? 2 : (wantMore ? 8 : 10);
     if (!targets.length) {
       ttFeedLoaded = {};
-      TT_FEED_HANDLES.slice(0, maxTargets).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
+      shuffled.slice(0, maxTargets).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
     }
     // Read several creators' pages at the same time, then take one video from each creator
     // in turn, so For You mixes many accounts instead of showing one account's videos.
@@ -2518,6 +2525,8 @@ updateLoginBtn();
       } catch (e) { return []; }
     }));
     const fresh = [];
+    // Start each creator's videos at a different spot too, so the same clip does not come back first.
+    const offsets = got.map((arr) => (arr && arr.length ? Math.floor(Math.random() * arr.length) : 0));
     let more = true;
     for (let r = 0; more && r < 80; r++) {
       more = false;
@@ -2525,7 +2534,7 @@ updateLoginBtn();
         const arr = got[i];
         if (!arr || r >= arr.length) continue;
         more = true;
-        const it = arr[r];
+        const it = arr[(r + offsets[i]) % arr.length];
         if (!it || !it.id || seen[it.id]) continue;
         seen[it.id] = 1;
         fresh.push(it);
@@ -2548,12 +2557,12 @@ updateLoginBtn();
   function tiktokSavedList() {
     try {
       const o = JSON.parse(storageGet('xies_tt_feed_saved') || 'null');
-      if (o && o.v === 2 && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
+      if (o && o.v === 3 && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
     } catch (e) {}
     return [];
   }
   function tiktokSaveList(list) {
-    try { storageSet('xies_tt_feed_saved', JSON.stringify({ v: 2, t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
+    try { storageSet('xies_tt_feed_saved', JSON.stringify({ v: 3, t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
   }
   let ttMoreBusy = false;
   async function tiktokFeedMore(tab) {
@@ -3890,6 +3899,23 @@ updateLoginBtn();
       tab.ttOn = true;
       ttEnterTikTok();
       const prof = tiktokProfileOf(url);
+      let tpath = '/';
+      try { tpath = new URL(url).pathname || '/'; } catch (e) {}
+      if (!prof && tpath !== '/' && tpath !== '' && tpath !== '/index.html' && tpath.indexOf('/@') !== 0 && serverUsable()) {
+        // Login, For You, explore and the other real TikTok pages open the real TikTok inside Xies,
+        // so you can log in to your own account and watch your own popular For You.
+        tab.loading = false;
+        tab.title = 'TikTok';
+        tab.rawHtml = null;
+        tab.pageUrl = url;
+        tab.proxyTried = [];
+        tab.proxyGotReport = false;
+        loadProxiedPage(tab, url, seq);
+        renderTabs();
+        if (tab.id === activeId) activateTab(tab.id);
+        else syncChrome();
+        return;
+      }
       if (prof) {
         loadTikTokProfile(tab, prof, url, seq);
       } else {
@@ -9510,6 +9536,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v156', n: 'Xies 156 makes TikTok For You popular and different every time, and lets you log in to your own TikTok: For You now mixes the biggest accounts (The Rock, MrBeast, Khaby Lame, Selena Gomez, Taylor Swift and the rest), picks them in a different order and starts each creator\'s videos at a different spot every time you open it (the old small-creator feed is dropped). The Log in screen now has a Log in to TikTok button that opens TikTok\'s real log in inside Xies, so after you sign in TikTok opens your own For You, Profile has Open real TikTok, and any other TikTok page (like tiktok.com/foryou or tiktok.com/login) opens the real TikTok through the Xies Servers.' },
     { v: 'v155', n: 'Xies 155 fixes Watch @user so any creator\'s videos really play right away: the creator\'s videos are put into the feed before the creator view opens, so tapping Watch @user on any @username or tiktok.com/@username link shows their videos (and Follow @user adds them to Following and your feed).' },
     { v: 'v154', n: 'Xies 154 lets you go on any creator in TikTok For You: type any @username or paste a tiktok.com/@username link in Search and tap Watch @user to play that creator\'s videos right in the hub, Follow @user follows any creator and their videos join your feed, and Following now loads videos from every creator you follow instead of only the built-in list.' },
     { v: 'v153', n: 'Xies 153 makes the TikTok For You videos start playing right away: a video that is just starting to load now waits for its load to begin before it plays, so it plays instead of staying paused on the first frame.' },
