@@ -3787,6 +3787,13 @@ updateLoginBtn();
     const prevTab = tabs.find((t) => t.id === activeId);
     if (prevTab && prevTab.id !== id && prevTab.ytOn) { prevTab.ytOn = false; ytLeaveYouTube(); }
     if (prevTab && prevTab.id !== id && prevTab.ttOn) { prevTab.ttOn = false; ttLeaveTikTok(); }
+    if (prevTab && prevTab.id !== id) {
+      // Pause videos in the tab you left so a Chromebook stays smooth and the old sound stops.
+      try {
+        const pd = prevTab.frame.contentDocument;
+        if (pd) pd.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch (e) {} });
+      } catch (e) {}
+    }
     activeId = id;
     tabs.forEach((t) => {
       const isActive = t.id === id;
@@ -4062,6 +4069,7 @@ updateLoginBtn();
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
+      watchBlankPage(tab, seq, url);
       return;
     }
 
@@ -4150,6 +4158,7 @@ updateLoginBtn();
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
+    watchBlankPage(tab, seq, url);
   }
   function showLoadError(tab, url, seq, err) {
     if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
@@ -4175,7 +4184,10 @@ updateLoginBtn();
         if (tab.blankRetriedFor === url) return;
         tab.blankRetriedFor = url;
         const srvPage = serverUsable();
-        if (srvPage) {
+        if (srvPage && (tab.frame.getAttribute('src') || '').indexOf(srvPage + '/p/') === 0) {
+          // The Xies Server page came up blank: try the free relays' copy of the page.
+          proxiedFallback(tab, url, seq);
+        } else if (srvPage) {
           tab.loading = false;
           renderTabs();
           loadEmbed(tab, srvPage + '/p/' + url, true);
@@ -4185,7 +4197,7 @@ updateLoginBtn();
           loadUrl(tab, url);
         }
       } catch (e) {}
-    }, 5500);
+    }, 4200);
   }
 
   function shouldOpenDirect(url) {
@@ -5285,6 +5297,13 @@ updateLoginBtn();
       maxTokens: 1200,
       temperature: 0.35,
       waitFactor: 1.6
+    },
+    super: {
+      label: 'Super',
+      models: AI_MODELS,
+      maxTokens: 2200,
+      temperature: 0.3,
+      waitFactor: 2.2
     }
   };
   const AI_TIMES = {
@@ -5294,8 +5313,8 @@ updateLoginBtn();
   };
 
   function aiStrengthKey() {
-    const v = storageGet('xies_ai_strength') || 'balanced';
-    return AI_STRENGTHS[v] ? v : 'balanced';
+    const v = storageGet('xies_ai_strength') || 'super';
+    return AI_STRENGTHS[v] ? v : 'super';
   }
 
   function aiTimeKey() {
@@ -5336,8 +5355,8 @@ updateLoginBtn();
       const k = typeof akActive === 'function' ? akActive() : null;
       if (k) return 'Your key \u00b7 ' + (k.name || k.provider) + ' \u00b7 ' + String(k.model).slice(0, 30);
     }
-    if (p.dev) return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Developer \u00b7 unlimited, runs until you stop it';
-    return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+    if (p.dev) return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Developer \u00b7 unlimited, runs until you stop it';
+    return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
   }
 
   function syncAiTuning() {
@@ -5356,8 +5375,8 @@ updateLoginBtn();
   }
 
   function aiScreenStrengthKey() {
-    const v = storageGet('xies_ai_screen_strength') || 'balanced';
-    return AI_STRENGTHS[v] ? v : 'balanced';
+    const v = storageGet('xies_ai_screen_strength') || 'super';
+    return AI_STRENGTHS[v] ? v : 'super';
   }
 
   function aiScreenTimeKey() {
@@ -5442,8 +5461,8 @@ updateLoginBtn();
     return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
   }
   function aiMaintMessage() {
-    if (aiMaintOn()) return 'Xies AI is on maintenance right now. The AI is unavailable for now, so please try again later.';
-    return 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Xies AI instead, or add your own API key in Settings \u2192 AI API keys.';
+    if (aiMaintOn()) return 'Super AI is on maintenance right now. The AI is unavailable for now, so please try again later.';
+    return 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Super AI instead, or add your own API key in Settings \u2192 AI API keys.';
   }
 
   function setAiMode(fm) {
@@ -5451,8 +5470,8 @@ updateLoginBtn();
     aiPanel.classList.toggle('fm', fmMode);
     aiPanel.classList.toggle('maint', aiMaintOn());
     aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
-    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
-    if (aiInput) aiInput.placeholder = aiMaintOn() ? 'AI is on maintenance right now' : (fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask about homework or this page\u2026');
+    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Super AI';
+    if (aiInput) aiInput.placeholder = aiMaintOn() ? 'AI is on maintenance right now' : (fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask Super AI about homework or this page\u2026');
     if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
     updateAiContext();
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
@@ -5496,7 +5515,7 @@ updateLoginBtn();
     aiPanel.classList.toggle('fm', fmMode);
     aiPanel.classList.toggle('maint', aiMaintOn());
     aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
-    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
+    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Super AI';
     if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
     if (!open) aiScreenMode = false;
     if (open) {
@@ -5520,13 +5539,13 @@ updateLoginBtn();
       if (aiMaintOn()) {
         strong.textContent = 'AI is on maintenance';
         welcome.appendChild(strong);
-        welcome.appendChild(document.createTextNode('Xies AI and FreeMilk AI are on maintenance right now, so the AI is unavailable. Please try again later.'));
+        welcome.appendChild(document.createTextNode('Super AI and FreeMilk AI are on maintenance right now, so the AI is unavailable. Please try again later.'));
       } else if (fmMode && fmOnMaintenance()) {
         strong.textContent = 'FreeMilk AI is on maintenance';
         welcome.appendChild(strong);
-        welcome.appendChild(document.createTextNode('FreeMilk AI is on maintenance right now and is only open to the owner emails. You can still use Xies AI, or add your own API key in Settings \u2192 AI API keys to use your own model.'));
+        welcome.appendChild(document.createTextNode('FreeMilk AI is on maintenance right now and is only open to the owner emails. You can still use Super AI, or add your own API key in Settings \u2192 AI API keys to use your own model.'));
       } else {
-        strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Xies AI.';
+        strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Super AI.';
         welcome.appendChild(strong);
         welcome.appendChild(document.createTextNode(
           fmMode
@@ -5542,7 +5561,7 @@ updateLoginBtn();
         div.textContent = m.role === 'assistant' ? safeWords(m.content) : m.content;
         if (m.image) {
           const img = document.createElement('img');
-          img.alt = m.imageAlt || 'Xies AI image';
+          img.alt = m.imageAlt || 'Super AI image';
           img.loading = 'lazy';
           img.style.cssText = 'display:block;max-width:100%;border-radius:12px;margin-top:8px;background:rgba(255,255,255,.06)';
           img.src = m.image;
@@ -6131,7 +6150,7 @@ updateLoginBtn();
       aiSend.disabled = aiBusy;
       return;
     }
-    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + aiPlan().strengthLabel + ' \u00b7 retry in ' + left + 's';
+    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 ' + aiPlan().strengthLabel + ' \u00b7 retry in ' + left + 's';
     aiSend.disabled = true;
   }
 
@@ -6182,7 +6201,7 @@ updateLoginBtn();
     const used = dailyUsed();
     const has = dailyHasKey();
     if (aiOwnerNow()) return 'Developer email: unlimited AI \u2014 it runs for as long as you want until you stop it. ' + used + ' AI request' + (used === 1 ? '' : 's') + ' today.';
-    const head = has ? 'Personal API key is saved on this device. ' : 'Xies AI is completely free \u2014 no key and no account needed. ';
+    const head = has ? 'Personal API key is saved on this device. ' : 'Super AI is completely free \u2014 no key and no account needed. ';
     if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 no daily limit, free forever.';
     const left = Math.max(0, max - used);
     let s = head + left + ' of ' + max + ' AI requests left today. Resets at midnight.';
@@ -6509,7 +6528,7 @@ updateLoginBtn();
               content: 'Here is your picture of \u201c' + typed + '\u201d.',
               image: url,
               imageDirect: direct,
-              imageAlt: 'Xies AI image of ' + typed
+              imageAlt: 'Super AI image of ' + typed
             });
             aiRender();
             shown = true;
@@ -6585,9 +6604,9 @@ updateLoginBtn();
         'Give short numbered steps that a learner can try. Mention the Fix Xies panel, Reload Xies, Clear page cache, Turn server off, or Settings when they fit. ' +
         'Never claim you changed the website yourself; only explain how to fix it.\n\nXies status: ' + xiesSelfCheck() +
         (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '\nCurrent tab: start page') + xiesFixContext()
-      : 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
-        'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
-        'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
+      : 'You are Super AI, a powerful study helper for a learner. ' +
+        'Think the whole question through first, then answer it: explain ideas step by step, check your work, show every step clearly, give simple examples and short practice questions, and finish every part of the question. ' +
+        'Keep replies clear, correct and school-safe. Do not pretend to have browsed the live web. ' +
         'If page text is provided, use it when useful and say when you are unsure. ' +
         'Do not ask for personal details.' +
         (ctx.text
@@ -6601,7 +6620,7 @@ updateLoginBtn();
       .forEach((m) => apiMessages.push({ role: m.role, content: m.content.slice(0, 1100) }));
 
     const plan = aiPlan();
-    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 thinking\u2026 up to ' + plan.waitSec + 's';
+    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 thinking\u2026 up to ' + plan.waitSec + 's';
     dailyUse();
     try {
       const result = await aiRequest(apiMessages, plan.models, {
@@ -6731,7 +6750,7 @@ updateLoginBtn();
     const head = document.createElement('div');
     head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#111c33;border-bottom:1px solid #22304a;font-size:.74rem;font-weight:800';
     const ttl = document.createElement('span');
-    ttl.textContent = 'Xies AI \u00b7 seeing your screen';
+    ttl.textContent = 'Super AI \u00b7 seeing your screen';
     const stop = document.createElement('button');
     stop.type = 'button';
     stop.textContent = 'Stop';
@@ -6769,7 +6788,7 @@ updateLoginBtn();
       const image = await xiesMiniFrame();
       const sPlan = aiScreenPlan();
       dailyUse();
-      const sys = 'You are Xies AI, a calm study helper, looking at the user\u2019s screen while they share it. ' +
+      const sys = 'You are Super AI, a powerful study helper, looking at the user\u2019s screen while they share it. ' +
         'Read the screen and answer the question about it with one short, clear, school-safe answer first, then at most two short steps if needed. ' +
         'Never write links or ask for personal details.' +
         (sPlan.strength === 'deep' ? ' Read every detail on the screen carefully before answering.' : '');
@@ -6863,7 +6882,7 @@ updateLoginBtn();
 
       const ctx = aiTabContext();
       const sPlan = aiScreenPlan();
-      const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Xies AI, a calm study helper. ') +
+      const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Super AI, a powerful study helper. ') +
         'The user shared a screenshot of their screen. ' +
         'Read what is on screen and help with schoolwork, homework, or the app they are using. ' +
         'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
@@ -6880,7 +6899,7 @@ updateLoginBtn();
         }
       ];
       dailyUse();
-      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
+      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
       const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], {
         forceFree: true,
         timeoutMs: sPlan.timeoutMs,
@@ -6959,7 +6978,7 @@ updateLoginBtn();
     aiRender();
     const ctx = aiTabContext();
     const sPlan = aiScreenPlan();
-    const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Xies AI, a calm study helper. ') +
+    const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Super AI, a powerful study helper. ') +
       'The user shared a screenshot. ' +
       'Read what is on it and help with schoolwork, homework, or the app they are using. ' +
       'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
@@ -6977,7 +6996,7 @@ updateLoginBtn();
     ];
     try {
       dailyUse();
-      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
+      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
       const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], {
         forceFree: true,
         timeoutMs: sPlan.timeoutMs,
@@ -9789,6 +9808,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v165', n: 'Xies 165 is the big Chromebook update. Every fetched page now watches itself for a blank page (all sites, not just YouTube) and retries through the Xies Server and then the free relays before it can stay blank. On a Chromebook, switching tabs pauses the old tab\u2019s videos so the sound stops and the Chromebook keeps up, and Chromebook mode turns off heavy animations, transitions and fixed backgrounds so Xies runs as smooth as on a phone. Super AI: Xies AI is now Super AI with a new Super thinking level (the biggest answer budget and the longest, most careful thinking, now the default) and rebuilt prompts that think the whole question through, check the work and show every step. The Games hub adds 11 real popular games \u2014 Subway Surfers, Temple Run 2, Crossy Road, Stickman Hook, Moto X3M, Basketball Stars, Drift Hunters, 8 Ball Pool, Retro Bowl, Snow Rider 3D and Gartic Phone \u2014 all real games that open through the Xies Servers.' },
     { v: 'v164', n: 'Xies 164 makes videos play and every site load on a Chromebook: every video and cover now tries each Xies Server in turn, then the free relays and the site itself, so when the fastest server or the school Wi-Fi blocks a site (YouTube, TikTok, Roblox and every game) the next one plays it. YouTube\'s player in Xies now falls back to the YouTube player through the Xies Server when YouTube itself is blocked and never answers in 6 seconds, trying both servers. The dead test.cors.workers.dev relay (which answered every request with a CORS error) is gone, so a Chromebook no longer turns Chromebook mode on after two failed requests.' },
     { v: 'v163', n: 'Xies 163 fixes blank pages on newer Chrome and Chromebooks: Chrome 146 and later can leave a sandboxed iframe blank when srcdoc is set again (a Chrome bug, Chromium 584841604), which made the YouTube hub (and search results, the TikTok hub, loading and error pages) come up as just the background on a real Chromebook. Those srcdoc pages now show in the tab frame without the sandbox attribute, so YouTube opens with its trending list and search right away, while pages loaded from a real address (Xies Server /p/ pages, embeds, videos) keep their sandbox. The coding workspace preview also shows without the sandbox so Run never comes up blank.' },
     { v: 'v162', n: 'Xies 162 locks the A code and makes the codes clear: the daily codes are now only B, C, D and F — B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day (no Re-cloak or Looper) and F is view only for 1 day (no AI, no Re-cloak or Looper). A is locked: typing an A code is no longer valid, and only developer emails get everything unlimited. Developer tools now open only for the developer email — the daily secret number still gives everything unlimited to any email, but never Developer tools. The join screen lists what each code gives in plain words and Developer tools shows only the B, C, D, F codes today.' },
@@ -10006,7 +10026,18 @@ updateLoginBtn();
     { id: 'pacman', name: 'Pac-Man', tag: 'Arcade classic · HTML5', art: 'PAC', c1: '#1e1b4b', c2: '#facc15', kind: 'url', url: 'https://pacman.platzh1rsch.ch/' },
     { id: 'wordle', name: 'Wordle', tag: 'Guess the word · New York Times', art: 'WD', c1: '#14532d', c2: '#22c55e', kind: 'url', url: 'https://www.nytimes.com/games/wordle/index.html' },
     { id: 'chesscom', name: 'Chess.com', tag: 'Play chess vs the computer · free', art: 'CC', c1: '#14532d', c2: '#84cc16', kind: 'url', url: 'https://www.chess.com/play/computer' },
-    { id: 'lichess', name: 'Chess', tag: 'Lichess · free online chess', art: 'CHS', c1: '#1f2937', c2: '#e5e7eb', kind: 'url', url: 'https://lichess.org/' }
+    { id: 'lichess', name: 'Chess', tag: 'Lichess · free online chess', art: 'CHS', c1: '#1f2937', c2: '#e5e7eb', kind: 'url', url: 'https://lichess.org/' },
+    { id: 'subway-surfers', name: 'Subway Surfers', tag: 'Endless runner · official Poki game', art: 'SUB', c1: '#0c4a6e', c2: '#f59e0b', kind: 'url', url: 'https://poki.com/en/g/subway-surfers' },
+    { id: 'temple-run-2', name: 'Temple Run 2', tag: 'Endless runner · official Poki game', art: 'TR2', c1: '#14532d', c2: '#f59e0b', kind: 'url', url: 'https://poki.com/en/g/temple-run-2' },
+    { id: 'crossy-road', name: 'Crossy Road', tag: 'Arcade hopper · official Poki game', art: 'XRD', c1: '#3b0764', c2: '#84cc16', kind: 'url', url: 'https://poki.com/en/g/crossy-road' },
+    { id: 'stickman-hook', name: 'Stickman Hook', tag: 'Swing runner · official Poki game', art: 'STK', c1: '#1e3a8a', c2: '#f472b6', kind: 'url', url: 'https://poki.com/en/g/stickman-hook' },
+    { id: 'moto-x3m', name: 'Moto X3M', tag: 'Bike racing · official Poki game', art: 'MX3', c1: '#7c2d12', c2: '#facc15', kind: 'url', url: 'https://poki.com/en/g/moto-x3m' },
+    { id: 'basketball-stars', name: 'Basketball Stars', tag: 'Basketball · official Poki game', art: 'BKS', c1: '#78350f', c2: '#f97316', kind: 'url', url: 'https://poki.com/en/g/basketball-stars' },
+    { id: 'drift-hunters', name: 'Drift Hunters', tag: 'Car drifting · official Poki game', art: 'DH', c1: '#1e1b4b', c2: '#f43f5e', kind: 'url', url: 'https://poki.com/en/g/drift-hunters' },
+    { id: '8-ball-pool', name: '8 Ball Pool', tag: 'Pool · official Poki game', art: '8BP', c1: '#14532d', c2: '#facc15', kind: 'url', url: 'https://poki.com/en/g/8-ball-pool' },
+    { id: 'retro-bowl', name: 'Retro Bowl', tag: 'Football · official Poki game', art: 'RBL', c1: '#1e293b', c2: '#ef4444', kind: 'url', url: 'https://poki.com/en/g/retro-bowl' },
+    { id: 'snow-rider-3d', name: 'Snow Rider 3D', tag: 'Sledding · official Poki game', art: 'SR3', c1: '#0c4a6e', c2: '#e0f2fe', kind: 'url', url: 'https://poki.com/en/g/snow-rider-3d' },
+    { id: 'gartic-phone', name: 'Gartic Phone', tag: 'Drawing telephone game · multiplayer', art: 'GP', c1: '#312e81', c2: '#f472b6', kind: 'url', url: 'https://garticphone.com/' }
   ];
   let gamesHubOn = false;
   function gamesHubStyle() {
@@ -13367,7 +13398,7 @@ updateLoginBtn();
     if (akNote) {
       const activeCfg = akActive();
       if (!list.length) akNote.textContent = 'No API keys saved yet. Free AI is used.';
-      else if (activeCfg) akNote.textContent = 'Xies AI is using ' + (activeCfg.name || 'your key') + ' with ' + activeCfg.model + '. FreeMilk AI still uses the free AI (owner emails only).';
+      else if (activeCfg) akNote.textContent = 'Super AI is using ' + (activeCfg.name || 'your key') + ' with ' + activeCfg.model + '. FreeMilk AI still uses the free AI (owner emails only).';
       else akNote.textContent = 'Saved keys: ' + list.length + '. No key is active, so Free AI is used.';
     }
   }
@@ -13559,7 +13590,7 @@ updateLoginBtn();
     css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
     // Chromebook smooth: no heavy blur and no smooth scrolling, so pages, games, YouTube,
     // TikTok and the AI scroll and draw smoother on a Chromebook.
-    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';
+    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important}';
     return css;
   }
   function cbPlayAnim(auto, reason) {
@@ -13583,7 +13614,7 @@ updateLoginBtn();
     let st = document.getElementById('cb-defense');
     if (cbModeOn()) {
       if (!st) { st = document.createElement('style'); st.id = 'cb-defense'; document.head.appendChild(st); }
-      st.textContent = cbDefenseCss() + 'body.has-bg{animation:none!important}';
+      st.textContent = cbDefenseCss() + 'body.has-bg{animation:none!important;background-attachment:scroll!important}';
       document.documentElement.classList.add('cb-on');
     } else if (st) {
       st.remove();
@@ -14153,7 +14184,7 @@ updateLoginBtn();
     const plan = aiPlan();
     if (!cheatRun) cheatRun = { lines: [], timer: null };
     if (btn) { btn.disabled = true; btn.textContent = 'Thinking\u2026'; }
-    cheatLog('Asking the real Xies AI (' + plan.strengthLabel + ')\u2026');
+    cheatLog('Asking the real Super AI (' + plan.strengthLabel + ')\u2026');
     dailyUse();
     const sys = 'You are Xies Cheats, a fast answer helper for school quiz games like Kahoot, Gimkit and Blooket. ' +
       'Give ONE short school-safe answer to the quiz question, at most 6 words, with no explanation. ' +

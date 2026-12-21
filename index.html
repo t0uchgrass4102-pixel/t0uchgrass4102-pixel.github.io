@@ -1460,7 +1460,7 @@
   <header class="topbar">
     <div class="brand"><span class="dot"></span>Xies<button class="srv-pill" id="srvPill" type="button" title="Server status"><span class="srv-dot" id="srvDot"></span><span id="srvPillText">Servers…</span></button></div>
     <div class="top-actions">
-      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
+      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Super AI">AI</button>
       <button class="btn" id="quizBtn" type="button" title="Quiz helper for Blooket, Gimkit and Kahoot">Quiz</button>
       <button class="btn" id="studyBtn" type="button" title="Study timer with break reminders">Study</button>
       <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads</button>
@@ -1521,10 +1521,10 @@
     </div>
   </div>
 
-  <section class="ai" id="aiPanel" aria-label="Xies AI study helper" aria-hidden="true">
+  <section class="ai" id="aiPanel" aria-label="Super AI study helper" aria-hidden="true">
     <header class="ai-head">
       <div>
-        <h2 class="ai-title" id="aiTitle">Xies AI</h2>
+        <h2 class="ai-title" id="aiTitle">Super AI</h2>
         <span class="ai-context" id="aiContext">Study helper</span>
       </div>
       <div class="ai-head-actions">
@@ -1538,6 +1538,7 @@
           <option value="fast">Fast</option>
           <option value="balanced">Balanced</option>
           <option value="deep">Deep</option>
+          <option value="super">Super</option>
         </select>
       </label>
       <label>Time
@@ -1556,6 +1557,7 @@
           <option value="fast">Fast</option>
           <option value="balanced">Balanced</option>
           <option value="deep">Deep</option>
+          <option value="super">Super</option>
         </select>
       </label>
       <label>Time
@@ -1587,10 +1589,10 @@
     </div>
     <div class="ai-log" id="aiLog" aria-live="polite"></div>
     <form class="ai-form" id="aiForm">
-      <textarea id="aiInput" rows="1" placeholder="Ask about homework or this page…" aria-label="Message Xies AI"></textarea>
+      <textarea id="aiInput" rows="1" placeholder="Ask Super AI about homework or this page…" aria-label="Message Super AI"></textarea>
       <button class="ai-send" id="aiSend" type="submit">Ask</button>
     </form>
-    <div class="ai-foot" id="aiFoot">Free AI · Balanced · up to 25s</div>
+    <div class="ai-foot" id="aiFoot">Super AI · Balanced · up to 25s</div>
     <input type="file" id="screenFile" accept="image/*" hidden>
   </section>
 
@@ -1768,12 +1770,13 @@
         <div class="setting-row">
           <div>
             <strong>AI thinking strength</strong>
-            <span class="setting-desc">Fast answers quickly. Deep uses the reasoning model, a bigger answer budget and a longer wait.</span>
+            <span class="setting-desc">Fast answers quickly. Balanced is the everyday helper. Deep uses the reasoning model, a bigger answer budget and a longer wait. Super thinks the longest and gives the biggest, most careful answer.</span>
           </div>
           <select id="aiStrength" aria-label="AI thinking strength">
             <option value="fast">Fast</option>
             <option value="balanced">Balanced</option>
             <option value="deep">Deep</option>
+            <option value="super">Super</option>
           </select>
         </div>
         <div class="setting-row">
@@ -1809,13 +1812,13 @@
           <span class="settings-badge">On</span>
         </div>
         <div class="setting-row">
-          <div><strong>AI API keys</strong><span class="setting-desc">Optional: use your own API key and pick any AI model; keys stay on this device. Xies AI is completely free without one.</span></div>
+          <div><strong>AI API keys</strong><span class="setting-desc">Optional: use your own API key and pick any AI model; keys stay on this device. Super AI is completely free without one.</span></div>
           <button class="settings-btn" id="apiKeyBtn" type="button">Open</button>
         </div>
         <div class="setting-row" style="display:block">
           <div>
             <strong>Personal AI key &amp; daily limit (optional)</strong>
-            <span class="setting-desc">Optional: paste your own AI API key (saved only on this device) or set a daily request limit. Xies AI is completely free — no key needed and no daily limit by default.</span>
+            <span class="setting-desc">Optional: paste your own AI API key (saved only on this device) or set a daily request limit. Super AI is completely free — no key needed and no daily limit by default.</span>
           </div>
           <div class="bg-url-row" style="margin-top:8px">
             <input id="dailyKey" class="access-input" type="text" placeholder="Paste your own AI API key (optional)" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -2103,7 +2106,7 @@
   <div class="settings" id="apiKeyPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="AI API keys">
       <header class="settings-head">
-        <div><h2>AI API keys</h2><span class="settings-sub">Optional · Xies AI is completely free without a key</span></div>
+        <div><h2>AI API keys</h2><span class="settings-sub">Optional · Super AI is completely free without a key</span></div>
         <button class="ai-icon" id="apiKeyClose" type="button" aria-label="Close AI API keys">×</button>
       </header>
       <div class="settings-body">
@@ -2186,6 +2189,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=164&b=1"></script>
+<script src="/ai/app.js?v=165&b=1"></script>
 </body>
 </html>
