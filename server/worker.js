@@ -16,6 +16,13 @@ const ALLOW_METHODS = 'GET, HEAD, POST, OPTIONS';
 const FETCH_TIMEOUT_MS = 15000;
 const PAGE_CACHE_SECONDS = 86400;
 
+// Game pages stay in the cache for a day (like /page and /game); every other page stays for a
+// minute, so opening it again is instant instead of fetching the whole site again.
+const HTML_CACHE_SECONDS = 60;
+const GAME_HOSTS = ['poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com', 'y8.com', 'miniclip.com',
+  'silvergames.com', 'blooket.com', 'gimkit.com', 'kahoot.it', 'chess.com', 'krunker.io', '1v1.lol',
+  'shellshock.io', 'slither.io', 'agar.io', 'diep.io', 'skribbl.io', 'newgrounds.com'];
+
 function cors(extra) {
   return Object.assign({
     'Access-Control-Allow-Origin': '*',
@@ -192,6 +199,25 @@ async function handleProxy(request, here) {
       return new Response('WebSocket failed', { status: 502 });
     }
   }
+  // Page cache: the rewritten page stays in Cloudflare's cache for a minute (a game page for a
+  // day), so opening it again comes straight from the cache instead of fetching the site again.
+  const cache = caches.default;
+  const pageHost = target.hostname.toLowerCase().replace(/^www\./, '');
+  const htmlTtl = GAME_HOSTS.some((d) => pageHost === d || pageHost.endsWith('.' + d)) ? PAGE_CACHE_SECONDS : HTML_CACHE_SECONDS;
+  const pageKey = (request.method === 'GET' && !request.headers.get('Range'))
+    ? new Request(here.origin + '/__page?url=' + encodeURIComponent(target.href))
+    : null;
+  if (pageKey) {
+    try {
+      const hit = await cache.match(pageKey);
+      if (hit) {
+        const hh = new Headers(hit.headers);
+        hh.set('Access-Control-Allow-Origin', '*');
+        hh.set('X-Xies-Cache', 'hit');
+        return new Response(request.method === 'HEAD' ? null : hit.body, { status: hit.status, headers: hh });
+      }
+    } catch (e) {}
+  }
   const headers = new Headers();
   headers.set('User-Agent', request.headers.get('User-Agent') || 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36');
   headers.set('Accept', request.headers.get('Accept') || 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8');
@@ -252,6 +278,16 @@ async function handleProxy(request, here) {
     const html = rewriteHtml(await upstream.text(), target, here.origin);
     out.delete('Cache-Control');
     out.set('Cache-Control', 'no-store');
+    if (pageKey && upstream.ok) {
+      try {
+        const stored = new Response(html, {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=' + htmlTtl }
+        });
+        await cache.put(pageKey, stored);
+        out.set('X-Xies-Cache', 'stored');
+      } catch (e) {}
+    }
     return new Response(request.method === 'HEAD' ? null : html, { status: upstream.status, headers: out });
   }
   if (/text\/css/i.test(ct)) {
