@@ -2135,6 +2135,7 @@ Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x.getA
 closeView();renderFeed();feedEl.scrollTop=0;
 loadCreator(handle,function(list){
 if(filterTab==="creator"&&String(creatorHandle).toLowerCase()===handle.toLowerCase()){
+if(list.length)addExtra(list);
 renderFeed();
 if(list.length)toast("Videos from @"+handle+" - tap For You to go back");
 else toast("Could not load @"+handle+" right now. Open profile opens their TikTok page.");
@@ -9509,6 +9510,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v155', n: 'Xies 155 fixes Watch @user so any creator\'s videos really play right away: the creator\'s videos are put into the feed before the creator view opens, so tapping Watch @user on any @username or tiktok.com/@username link shows their videos (and Follow @user adds them to Following and your feed).' },
     { v: 'v154', n: 'Xies 154 lets you go on any creator in TikTok For You: type any @username or paste a tiktok.com/@username link in Search and tap Watch @user to play that creator\'s videos right in the hub, Follow @user follows any creator and their videos join your feed, and Following now loads videos from every creator you follow instead of only the built-in list.' },
     { v: 'v153', n: 'Xies 153 makes the TikTok For You videos start playing right away: a video that is just starting to load now waits for its load to begin before it plays, so it plays instead of staying paused on the first frame.' },
     { v: 'v152', n: 'Xies 152 makes TikTok For You a real mix of creators: Xies reads ten creator pages at once and takes one video from each creator in turn (loading more creators as you scroll), so For You is not one account\'s videos, and each video only loads when it comes into view so it plays smoothly. The Xies Server section is gone from Settings and server addresses no longer show anywhere (the server list now says Xies Server 1, 2\u2026), so nobody can just copy the servers.' },
