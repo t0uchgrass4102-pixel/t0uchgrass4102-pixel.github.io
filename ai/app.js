@@ -7223,6 +7223,8 @@ updateLoginBtn();
     if (open) {
       if (aiOpen) aiSetOpen(false);
       if (settingsOpen) openSettings(false);
+      const sp = quizEl('studyPanel');
+      if (sp && sp.classList.contains('show')) { sp.classList.remove('show'); sp.setAttribute('aria-hidden', 'true'); }
     }
     panel.classList.toggle('show', !!open);
     panel.setAttribute('aria-hidden', open ? 'false' : 'true');
@@ -7326,6 +7328,229 @@ updateLoginBtn();
     quizSetGame(quizGame);
     quizRenderHistory();
     quizPaintFoot();
+  })();
+
+  // ===== Study timer with break reminders =====
+  const STUDY_CFG_KEY = 'xies_study_cfg';
+  const STUDY_DAY_KEY = 'xies_study_day';
+  let stuMode = 'focus';
+  let stuRunning = false;
+  let stuLeft = 25 * 60000;
+  let stuEndsAt = 0;
+  let stuTick = null;
+  let stuAudio = null;
+  let stuCfg = { focus: 25, brk: 5 };
+  function stuEl(id) { return document.getElementById(id); }
+  function stuReadCfg() {
+    try {
+      const o = JSON.parse(storageGet(STUDY_CFG_KEY) || 'null');
+      if (o && typeof o === 'object') {
+        const f = Number(o.focus) || 0;
+        const b = Number(o.brk) || 0;
+        stuCfg = { focus: f >= 1 && f <= 180 ? f : 25, brk: b >= 1 && b <= 60 ? b : 5 };
+      }
+    } catch (e) {}
+  }
+  function stuSaveCfg() {
+    try { storageSet(STUDY_CFG_KEY, JSON.stringify(stuCfg)); } catch (e) {}
+  }
+  function stuDayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function stuTodayRead() {
+    try {
+      const o = JSON.parse(storageGet(STUDY_DAY_KEY) || 'null');
+      if (o && o.d === stuDayKey()) return Math.max(0, Number(o.n) || 0);
+    } catch (e) {}
+    return 0;
+  }
+  function stuTodaySave(n) {
+    try { storageSet(STUDY_DAY_KEY, JSON.stringify({ d: stuDayKey(), n: Math.max(0, Number(n) || 0) })); } catch (e) {}
+  }
+  function stuFmt(ms) {
+    const s = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function stuChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!stuAudio) stuAudio = new Ctx();
+      const ctx = stuAudio;
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      const now = ctx.currentTime;
+      // A gentle three-note chime made right inside Xies (no sound files, nothing outside).
+      [[523.25, 0], [659.25, 0.18], [783.99, 0.36]].forEach((pair) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = pair[0];
+        const at = now + pair[1];
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.8);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + 0.85);
+      });
+    } catch (e) {}
+  }
+  function stuPhaseMs(mode) { return (mode === 'break' ? stuCfg.brk : stuCfg.focus) * 60000; }
+  function stuPaint() {
+    const modeEl = stuEl('studyMode');
+    const timeEl = stuEl('studyTime');
+    const barEl = stuEl('studyBar');
+    const fill = stuEl('studyBarFill');
+    const startBtn = stuEl('studyStart');
+    const pauseBtn = stuEl('studyPause');
+    const todayEl = stuEl('studyToday');
+    const total = Math.max(1, stuPhaseMs(stuMode));
+    const left = stuRunning ? Math.max(0, stuEndsAt - Date.now()) : Math.max(0, stuLeft);
+    if (modeEl) {
+      modeEl.textContent = stuMode === 'break' ? ('Break' + (stuRunning ? '' : ' \u00b7 paused')) : (stuRunning ? 'Focus' : (stuLeft < total - 500 ? 'Focus \u00b7 paused' : 'Focus \u00b7 ready'));
+      modeEl.classList.toggle('break', stuMode === 'break');
+    }
+    if (timeEl) timeEl.textContent = stuFmt(left);
+    if (fill) fill.style.width = Math.max(0, Math.min(100, 100 - (left / total) * 100)) + '%';
+    if (barEl) barEl.classList.toggle('break', stuMode === 'break');
+    if (startBtn) {
+      startBtn.textContent = stuRunning ? 'Running\u2026' : (stuLeft < total - 500 ? 'Resume' : 'Start');
+      startBtn.disabled = stuRunning;
+    }
+    if (pauseBtn) pauseBtn.disabled = !stuRunning;
+    if (todayEl) todayEl.textContent = 'Focus sessions finished today: ' + stuTodayRead();
+  }
+  function stuStopTick() {
+    if (stuTick) { clearInterval(stuTick); stuTick = null; }
+  }
+  function stuStep() {
+    if (!stuRunning) return;
+    const left = stuEndsAt - Date.now();
+    if (left > 0) { stuLeft = left; stuPaint(); return; }
+    stuNextPhase();
+  }
+  function stuNextPhase() {
+    const noteEl = stuEl('studyNote');
+    if (stuMode === 'focus') {
+      stuTodaySave(stuTodayRead() + 1);
+      stuChime();
+      stuMode = 'break';
+      stuLeft = stuPhaseMs('break');
+      stuEndsAt = Date.now() + stuLeft;
+      stuRunning = true;
+      if (noteEl) noteEl.textContent = 'Focus finished \u2014 take a break. Xies will chime again when the break ends.';
+      stuPaint();
+      return;
+    }
+    stuChime();
+    stuMode = 'focus';
+    stuLeft = stuPhaseMs('focus');
+    stuEndsAt = Date.now() + stuLeft;
+    stuRunning = true;
+    if (noteEl) noteEl.textContent = 'Break over \u2014 back to focus. Keep going, you have got this.';
+    stuPaint();
+  }
+  function stuStart() {
+    if (stuRunning) return;
+    if (stuLeft <= 500) stuLeft = stuPhaseMs(stuMode);
+    stuEndsAt = Date.now() + stuLeft;
+    stuRunning = true;
+    const noteEl = stuEl('studyNote');
+    if (noteEl) noteEl.textContent = stuMode === 'break' ? 'Break time \u2014 stand up and stretch.' : 'Focus time \u2014 the timer keeps going even if you close this panel.';
+    stuStopTick();
+    stuTick = setInterval(stuStep, 250);
+    stuPaint();
+  }
+  function stuPause() {
+    if (!stuRunning) return;
+    stuLeft = Math.max(0, stuEndsAt - Date.now());
+    stuRunning = false;
+    stuStopTick();
+    const noteEl = stuEl('studyNote');
+    if (noteEl) noteEl.textContent = 'Paused. Tap Resume to keep going.';
+    stuPaint();
+  }
+  function stuReset() {
+    stuRunning = false;
+    stuStopTick();
+    stuMode = 'focus';
+    stuLeft = stuPhaseMs('focus');
+    const noteEl = stuEl('studyNote');
+    if (noteEl) noteEl.textContent = 'Reset. Pick your focus and break time, then tap Start.';
+    stuPaint();
+  }
+  function stuSetLengths() {
+    const fSel = stuEl('studyFocus');
+    const bSel = stuEl('studyBreak');
+    const f = Number(fSel && fSel.value) || 25;
+    const b = Number(bSel && bSel.value) || 5;
+    stuCfg = { focus: f >= 1 && f <= 180 ? f : 25, brk: b >= 1 && b <= 60 ? b : 5 };
+    stuSaveCfg();
+    if (!stuRunning) {
+      stuLeft = stuPhaseMs(stuMode);
+      stuPaint();
+    }
+  }
+  function stuOpen(open) {
+    const panel = stuEl('studyPanel');
+    if (!panel) return;
+    if (open) {
+      if (aiOpen) aiSetOpen(false);
+      if (settingsOpen) openSettings(false);
+      const qp = quizEl('quizPanel');
+      if (qp && qp.classList.contains('show')) openQuizPanel(false);
+    }
+    panel.classList.toggle('show', !!open);
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) stuPaint();
+  }
+  (function stuInit() {
+    stuReadCfg();
+    stuMode = 'focus';
+    stuLeft = stuPhaseMs('focus');
+    const fSel = stuEl('studyFocus');
+    const bSel = stuEl('studyBreak');
+    const ensureOpt = (sel, val) => {
+      if (!sel) return;
+      if (!Array.from(sel.options).some((o) => Number(o.value) === val)) {
+        const o = document.createElement('option');
+        o.value = String(val);
+        o.textContent = val + ' minutes';
+        sel.appendChild(o);
+      }
+      sel.value = String(val);
+    };
+    ensureOpt(fSel, stuCfg.focus);
+    ensureOpt(bSel, stuCfg.brk);
+    if (fSel) fSel.addEventListener('change', stuSetLengths);
+    if (bSel) bSel.addEventListener('change', stuSetLengths);
+    const btn = stuEl('studyBtn');
+    if (btn) btn.addEventListener('click', () => stuOpen(true));
+    const closeBtn = stuEl('studyClose');
+    if (closeBtn) closeBtn.addEventListener('click', () => stuOpen(false));
+    const panel = stuEl('studyPanel');
+    if (panel) panel.addEventListener('click', (e) => { if (e.target === panel) stuOpen(false); });
+    const startBtn = stuEl('studyStart');
+    if (startBtn) startBtn.addEventListener('click', () => stuStart());
+    const pauseBtn = stuEl('studyPause');
+    if (pauseBtn) pauseBtn.addEventListener('click', () => stuPause());
+    const resetBtn = stuEl('studyReset');
+    if (resetBtn) resetBtn.addEventListener('click', () => stuReset());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panel && panel.classList.contains('show')) {
+        e.preventDefault();
+        stuOpen(false);
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (stuRunning) stuStep(); else stuPaint();
+    });
+    // Refresh the sessions count when a new day starts while Xies is still open.
+    setInterval(() => { try { if (document.visibilityState !== 'hidden') stuPaint(); } catch (e) {} }, 60000);
+    stuPaint();
   })();
 
   function syncSettings() {
@@ -9562,6 +9787,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v159', n: 'Xies 159 adds the Study timer: tap Study in the top bar, pick a focus length and a break length (25 and 5 minutes by default), then Start, Pause or Reset and watch the countdown in big text with a progress bar. When focus ends a gentle chime plays and the timer switches to a break, then back to focus when the break ends; focus sessions finished today are counted on this device, the timer keeps running if you close the panel, and everything stays inside Xies with no account and no sound files. Developer tools now sends messages with no delay: owner messages arrive instantly on a live connection (the 30 second check stays as a backup), and Developer tools also has Test instant message, Copy access report and a recent messages sent list.' },
     { v: 'v158', n: 'Xies 158 makes Chromebook mode much smoother: on a Chromebook the home screen preloads fewer apps (4 at most, one at a time, 2 recent sites and 4 quick links), the quick links warm up one by one in the background instead of all at once, and the big TikTok feed warm is skipped until you open TikTok. In TikTok For You the covers now lazy-load, only the next video\'s metadata loads ahead (the full next video waits until you scroll to it), and a video\'s like, comment, bookmark and share counts are read only after you stay on that video, cancelling the last one when you keep scrolling.' },
     { v: 'v157', n: 'Xies 157 adds a real QR code to TikTok\'s Log in screen: the Log in sheet in TikTok now shows a QR code you scan with your phone camera or the TikTok app to open TikTok\'s log in and sign in with your own account, then come back and save your @username so Xies keeps your likes, follows and place in For You. The QR code is drawn right inside Xies (no outside QR website) and stays available offline.' },
     { v: 'v156', n: 'Xies 156 makes TikTok For You popular and different every time, and lets you log in to your own TikTok: For You now mixes the biggest accounts (The Rock, MrBeast, Khaby Lame, Selena Gomez, Taylor Swift and the rest), picks them in a different order and starts each creator\'s videos at a different spot every time you open it (the old small-creator feed is dropped). The Log in screen now has a Log in to TikTok button that opens TikTok\'s real log in inside Xies, so after you sign in TikTok opens your own For You, Profile has Open real TikTok, and any other TikTok page (like tiktok.com/foryou or tiktok.com/login) opens the real TikTok through the Xies Servers.' },
@@ -11516,6 +11742,8 @@ updateLoginBtn();
   const rcDevMsgAll = rcEl('devMsgAll');
   const rcDevMsgAllSend = rcEl('devMsgAllSend');
   const rcDevMsgNote = rcEl('devMsgNote');
+  const rcDevMsgTest = rcEl('devMsgTest');
+  const rcDevCopyReport = rcEl('devCopyReport');
   const rcDevBlacklistEmail = rcEl('devBlacklistEmail');
   const rcDevBlacklistTier = rcEl('devBlacklistTier');
   const rcDevBlacklistAdd = rcEl('devBlacklistAdd');
@@ -11825,6 +12053,42 @@ updateLoginBtn();
     } catch (e) {}
     xiesMsgChecking = false;
   }
+  function xiesMsgFromEvent(ev) {
+    const me = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(me)) return;
+    const t = Number(ev && ev.time ? ev.time : 0) * 1000;
+    const raw = String((ev && ev.message) || '');
+    const cut = raw.indexOf('|');
+    const to = cut > 0 ? raw.slice(0, cut).trim().toLowerCase() : 'all';
+    const text = cut > 0 ? raw.slice(cut + 1).trim() : raw.trim();
+    if (!text) return;
+    if (to !== 'all' && to !== me) return;
+    const since = xiesMsgSeenGet();
+    if (t && t <= since) return;
+    if (t) xiesMsgSeenSet(t);
+    xiesShowMessage(text);
+  }
+  let xiesMsgES = null;
+  function xiesMsgLiveNote(on) {
+    const el = rcEl('devLiveNote');
+    if (el) el.textContent = on ? 'Live messages: on \u2014 messages from the owner show right away, with no delay.' : 'Live messages: reconnecting\u2026 messages still arrive within 30 seconds.';
+  }
+  function xiesMsgStreamStart() {
+    if (!('EventSource' in window)) return;
+    try {
+      if (xiesMsgES && xiesMsgES.readyState !== 2) return;
+      if (xiesMsgES) { try { xiesMsgES.close(); } catch (e) {} }
+      xiesMsgES = new EventSource('https://ntfy.sh/' + XIES_MSG_TOPIC + '/sse');
+      xiesMsgES.onopen = () => xiesMsgLiveNote(true);
+      xiesMsgES.onerror = () => xiesMsgLiveNote(xiesMsgES && xiesMsgES.readyState === 1);
+      xiesMsgES.onmessage = (e) => {
+        try {
+          const ev = JSON.parse(e.data || '{}');
+          if (ev && ev.event === 'message') xiesMsgFromEvent(ev);
+        } catch (err) {}
+      };
+    } catch (e) { xiesMsgES = null; }
+  }
   function rcRenderJoined() {
     if (!rcDevJoined) return;
     rcDevJoined.textContent = '';
@@ -11872,7 +12136,7 @@ updateLoginBtn();
         send.disabled = true;
         const ok = await xiesSendMessage(p.email, text);
         send.disabled = false;
-        if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? ('Message sent to ' + p.email + ' \u2014 it shows on their next Xies check.') : ('Could not send to ' + p.email + ' right now. Try again.');
+        if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? ('Message sent to ' + p.email + ' \u2014 it shows on their Xies right away.') : ('Could not send to ' + p.email + ' right now. Try again.');
         if (ok) msg.value = '';
       });
       row.appendChild(email);
@@ -11899,14 +12163,91 @@ updateLoginBtn();
     rcDevMsgAllSend.disabled = true;
     const ok = await xiesSendMessage('all', text);
     rcDevMsgAllSend.disabled = false;
-    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it shows on their next Xies check.' : 'Could not send right now. Try again.';
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it shows on everyone\'s Xies right away.' : 'Could not send right now. Try again.';
     if (ok && rcDevMsgAll) rcDevMsgAll.value = '';
+    rcRenderSent();
   });
+  if (rcDevMsgTest) rcDevMsgTest.addEventListener('click', async () => {
+    const me = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(me)) {
+      if (rcDevMsgNote) rcDevMsgNote.textContent = 'Join with your email first, then test a message to yourself.';
+      return;
+    }
+    rcDevMsgTest.disabled = true;
+    const ok = await xiesSendMessage(me, 'Test message from Developer tools \u2014 it should show right away.');
+    rcDevMsgTest.disabled = false;
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Test message sent \u2014 it should pop up on this device within a second.' : 'Could not send the test message right now. Try again.';
+    rcRenderSent();
+  });
+  if (rcDevCopyReport) rcDevCopyReport.addEventListener('click', async () => {
+    const lines = [];
+    lines.push('Xies Developer tools report');
+    lines.push('When: ' + new Date().toLocaleString());
+    const accs = rcReadAccounts();
+    const people = rcReadPeople();
+    let bl = [];
+    try { bl = rcReadBlacklist() || []; } catch (e) { bl = []; }
+    lines.push('People who joined: ' + accs.length);
+    lines.push('Assigned emails: ' + people.length);
+    lines.push('Blacklisted emails: ' + (Array.isArray(bl) ? bl.length : 0));
+    lines.push('AI maintenance: ' + (aiMaintOn() ? 'on' : 'off'));
+    lines.push('Email access:');
+    if (!people.length) lines.push('  (none)');
+    people.slice(0, 60).forEach((x) => lines.push('  ' + x.email + ' \u00b7 ' + (x.tier || 'A') + (Number(x.days) ? ' \u00b7 extra ' + x.days + ' day' + (Number(x.days) === 1 ? '' : 's') : '') + (x.stopped ? ' \u00b7 stopped' : '')));
+    const report = lines.join('\n');
+    let done = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(report); done = true; }
+    } catch (e) { done = false; }
+    if (!done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = report;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, report.length);
+        done = document.execCommand('copy');
+        ta.remove();
+      } catch (e) { done = false; }
+    }
+    if (rcDevMsgNote) rcDevMsgNote.textContent = done ? 'Access report copied to your clipboard.' : 'Could not copy the report right now.';
+  });
+  function rcRenderSent() {
+    const box = rcEl('devSent');
+    if (!box) return;
+    box.textContent = '';
+    let list = [];
+    try { list = JSON.parse(storageGet('xies_msg_sent') || '[]'); } catch (e) {}
+    if (!Array.isArray(list) || !list.length) return;
+    const head = document.createElement('p');
+    head.className = 'review-note';
+    head.style.marginTop = '8px';
+    head.textContent = 'Recent messages sent from this device:';
+    box.appendChild(head);
+    list.slice(0, 5).forEach((m) => {
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      const to = document.createElement('span');
+      to.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere';
+      to.textContent = (m.to === 'all' ? 'Everyone' : m.to) + ': ' + String(m.text || '');
+      const st = document.createElement('span');
+      st.className = 'review-note';
+      st.style.margin = '0';
+      st.textContent = (m.ok ? 'sent' : 'failed') + ' \u00b7 ' + xiesAgo(m.at);
+      row.appendChild(to);
+      row.appendChild(st);
+      box.appendChild(row);
+    });
+  }
   setInterval(xiesPresenceTick, 45000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') xiesPresenceTick(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { xiesPresenceTick(); xiesMsgStreamStart(); try { xiesCheckMessages(); } catch (e) {} } });
   setTimeout(xiesPresenceTick, 4000);
   setInterval(() => { try { if (document.visibilityState !== 'hidden') xiesCheckMessages(); } catch (e) {} }, 30000);
   setTimeout(xiesCheckMessages, 3000);
+  xiesMsgStreamStart();
+  try { rcRenderSent(); } catch (e) {}
   function rcRenderAccounts() {
     if (!rcDevAccounts) return;
     rcDevAccounts.textContent = '';

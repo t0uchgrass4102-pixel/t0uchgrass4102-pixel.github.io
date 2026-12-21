@@ -1018,6 +1018,15 @@
   .quiz-choice b { display: inline-block; margin-right: 6px; color: #93c5fd; }
   .quiz-game.on { border-color: #60a5fa; background: #1d2a44; color: #fff; }
   #quizQ { width: 100%; min-height: 76px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3650; background: #0d1422; color: #e8eefc; font: 500 .92rem/1.4 inherit; resize: vertical; }
+  /* Study timer */
+  .study-mode { text-align: center; font-weight: 800; font-size: .82rem; letter-spacing: .06em; text-transform: uppercase; color: #93c5fd; margin: 6px 0 2px; }
+  .study-mode.break { color: #86efac; }
+  .study-time { text-align: center; font-size: 3.4rem; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; margin: 4px 0 10px; }
+  .study-bar { height: 6px; border-radius: 999px; background: #1c2438; overflow: hidden; margin: 0 0 12px; }
+  .study-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #a78bfa); transition: width .25s linear; }
+  .study-bar.break i { background: linear-gradient(90deg, #22c55e, #86efac); }
+  .study-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .study-row .settings-btn, .study-row .ai-send { flex: 1 1 7em; }
   body.has-bg { animation: bgDrift 18s ease-in-out infinite alternate; }
   @keyframes bgDrift { from { background-position: 45% 45%; } to { background-position: 55% 55%; } }
   body.has-bg .start { background: rgba(8, 12, 20, .52); }
@@ -1452,6 +1461,7 @@
     <div class="top-actions">
       <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
       <button class="btn" id="quizBtn" type="button" title="Quiz helper for Blooket, Gimkit and Kahoot">Quiz</button>
+      <button class="btn" id="studyBtn" type="button" title="Study timer with break reminders">Study</button>
       <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads</button>
       <button class="btn" id="settingsBtn" type="button" aria-pressed="false" aria-label="Settings" title="Settings">⚙</button>
       <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
@@ -2015,7 +2025,13 @@
           <div class="rc-field"><label for="devMsgAll">Message everyone</label><input id="devMsgAll" type="text" maxlength="140" placeholder="Type a short message for everyone" autocomplete="off"></div>
           <button class="settings-btn" id="devMsgAllSend" type="button">Send</button>
         </div>
+        <div class="rc-row" style="margin-top:8px">
+          <button class="settings-btn" id="devMsgTest" type="button">Test instant message</button>
+          <button class="settings-btn" id="devCopyReport" type="button">Copy access report</button>
+        </div>
+        <p class="review-note" id="devLiveNote">Live messages: connecting…</p>
         <p class="review-note" id="devMsgNote"></p>
+        <div id="devSent"></div>
         <p class="review-note" style="margin-top:12px">Blacklist (blocked emails can never join again unless you unblacklist them):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devBlacklistEmail">Email to blacklist (instant)</label><input id="devBlacklistEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
@@ -2054,6 +2070,31 @@
         <p class="review-note" id="quizFoot"></p>
         <p class="review-note" style="margin-top:12px">Recent answers (kept on this device only):</p>
         <div class="review-list" id="quizHistory"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="settings" id="studyPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Study timer">
+      <header class="settings-head">
+        <div><h2>Study timer</h2><span class="settings-sub">Focus, take a break, repeat · stays inside Xies</span></div>
+        <button class="ai-icon" id="studyClose" type="button" aria-label="Close study timer">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="rc-row">
+          <div class="rc-field"><label for="studyFocus">Focus length</label><select id="studyFocus"><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="25">25 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="50">50 minutes</option><option value="60">60 minutes</option></select></div>
+          <div class="rc-field"><label for="studyBreak">Break length</label><select id="studyBreak"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select></div>
+        </div>
+        <div class="study-mode" id="studyMode">Focus · ready</div>
+        <div class="study-time" id="studyTime">25:00</div>
+        <div class="study-bar" id="studyBar"><i id="studyBarFill"></i></div>
+        <div class="study-row">
+          <button class="ai-send" id="studyStart" type="button">Start</button>
+          <button class="settings-btn" id="studyPause" type="button">Pause</button>
+          <button class="settings-btn" id="studyReset" type="button">Reset</button>
+        </div>
+        <p class="review-note" id="studyNote">Pick your focus and break time, then tap Start. A gentle chime plays when it is time to switch. Your timer keeps going even if you close this panel.</p>
+        <p class="review-note" id="studyToday">Focus sessions finished today: 0</p>
       </div>
     </div>
   </div>
@@ -2144,6 +2185,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=158&b=1"></script>
+<script src="/ai/app.js?v=159&b=1"></script>
 </body>
 </html>
