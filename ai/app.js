@@ -974,76 +974,331 @@
     return out;
   }
 
+  function ytHubAgo(s) {
+    let t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    t = t.replace(/\bseconds?\b/gi, 's').replace(/\bminutes?\b/gi, 'min').replace(/\bhours?\b/gi, 'h')
+      .replace(/\bdays?\b/gi, 'd').replace(/\bweeks?\b/gi, 'wk').replace(/\bmonths?\b/gi, 'mo').replace(/\byears?\b/gi, 'yr');
+    return t.replace(/(\d)\s+(s|min|h|d|wk|mo|yr)\b/g, '$1$2');
+  }
+  function ytHubHue(s) {
+    let h = 0;
+    const t = String(s || 'YouTube');
+    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 360;
+    return h;
+  }
+
+  // The YouTube hub looks and works like YouTube's own home page inside Xies: the dark
+  // YouTube look (guide button, logo, search bar with the mic, Create, Notifications and
+  // the avatar), the left guide (Home, Shorts, Subscriptions, You, Explore, More from
+  // YouTube, Report history, Settings and Help), the topic chips and the video grid.
+  // Every guide button opens that page on YouTube inside Xies, every chip searches YouTube
+  // right in the hub and every video plays inside Xies. On a Chromebook it stays light:
+  // fewer cards, pictures only load as you scroll, and no animations or shadows.
   function ytHubDoc(opts) {
     const optsSafe = opts || {};
     const qText = String(optsSafe.query || '').trim().slice(0, 100);
     const q = escapeHtml(qText);
     const videos = Array.isArray(optsSafe.videos) ? optsSafe.videos : null;
     const failed = !!optsSafe.failed;
-    let cards = '';
-    if (videos) {
-      cards = videos.map((v) => {
-        const thumb = v.thumb ? ' style="background-image:url(&quot;' + escapeHtml(v.thumb) + '&quot;)"' : '';
-        const meta = [];
-        if (v.author) meta.push(escapeHtml(v.author));
-        const views = fmtViews(v.views);
-        if (views) meta.push(escapeHtml(views));
-        if (v.published) meta.push(escapeHtml(v.published));
-        return '<button class="card" type="button" data-id="' + escapeHtml(v.id) + '">' +
-          '<span class="thumb"' + thumb + '>' + (v.duration ? '<span class="dur">' + fmtDur(v.duration) + '</span>' : '') + '</span>' +
-          '<span class="meta"><strong>' + escapeHtml(v.title) + '</strong><span>' + meta.join(' \u00b7 ') + '</span></span></button>';
-      }).join('');
+    let light = false;
+    try { light = cbModeOn() || cbIsChromebook(); } catch (e) { light = false; }
+    const list = videos ? videos.slice(0, light ? 12 : 24) : null;
+    const svg = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+    const ico = {
+      menu: svg('<path d="M4 6.5h16M4 12h16M4 18.5h16"/>'),
+      search: svg('<circle cx="11" cy="11" r="6.4"/><path d="m15.8 15.8 4.2 4.2"/>'),
+      mic: svg('<rect x="9" y="3.6" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0 0 12.8 0"/><path d="M12 17.8v2.8"/>'),
+      clear: svg('<path d="M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"/>'),
+      create: svg('<rect x="2.8" y="6.4" width="12.6" height="11.2" rx="2.6"/><path d="m15.4 10.4 5.4-2.9v9l-5.4-2.9z"/><path d="M9.1 9.4v5.2M6.5 12h5.2"/>'),
+      bell: svg('<path d="M6.4 16.6V11a5.6 5.6 0 0 1 11.2 0v5.6l1.7 2.1H4.7z"/><path d="M10 19.6a2 2 0 0 0 4 0"/>'),
+      home: svg('<path d="M4 10.8 12 4.4l8 6.4V19a1.6 1.6 0 0 1-1.6 1.6h-3.6v-5.6H9.2v5.6H5.6A1.6 1.6 0 0 1 4 19z"/>'),
+      shorts: svg('<rect x="6.4" y="3.6" width="11.2" height="16.8" rx="3.4"/><path d="m10.4 9.2 4.4 2.8-4.4 2.8z" fill="currentColor" stroke="none"/>'),
+      subs: svg('<rect x="3.5" y="8" width="17" height="12" rx="2.4"/><path d="M7.4 4.8h9.2M9.8 3.2h4.4"/><path d="m10.6 11.2 4 2.4-4 2.4z" fill="currentColor" stroke="none"/>'),
+      history: svg('<path d="M4.4 12a7.6 7.6 0 1 0 2.5-5.6"/><path d="M4.4 4.8v3.7h3.7"/><path d="M12 8.2v4.1l2.8 1.7"/>'),
+      playlist: svg('<path d="M4 6.4h11M4 10.9h11M4 15.4h7"/><path d="m15.4 13.4 4.4 2.9-4.4 2.9z" fill="currentColor" stroke="none"/>'),
+      clock: svg('<circle cx="12" cy="12" r="8"/><path d="M12 7.6V12l3 1.8"/>'),
+      like: svg('<path d="M7 10.4v9.2H4.4v-9.2z"/><path d="M7 10.4 10.4 4a2 2 0 0 1 3.7 1v4h4.6a1.8 1.8 0 0 1 1.8 2.2l-1.3 6.3a2 2 0 0 1-2 1.6H7"/>'),
+      down: svg('<path d="M12 4.2v10"/><path d="m7.9 10.1 4.1 4.1 4.1-4.1"/><path d="M5 19.2h14"/>'),
+      live: svg('<circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><path d="M8.2 8a5.6 5.6 0 0 0 0 8"/><path d="M15.8 8a5.6 5.6 0 0 1 0 8"/><path d="M5.4 5.2a9.4 9.4 0 0 0 0 13.6"/><path d="M18.6 5.2a9.4 9.4 0 0 1 0 13.6"/>'),
+      gaming: svg('<path d="M7.4 8h9.2a4 4 0 0 1 3.8 5.2l-.7 2.4a2.4 2.4 0 0 1-4.3.7L14 15H10l-1.4 1.3a2.4 2.4 0 0 1-4.3-.7l-.7-2.4A4 4 0 0 1 7.4 8z"/><path d="M8 10.8v3M6.5 12.3h3"/><circle cx="15.7" cy="11.5" r=".8" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13.3" r=".8" fill="currentColor" stroke="none"/>'),
+      podcasts: svg('<circle cx="12" cy="8.6" r="3"/><path d="M9.4 13.2c0 2.4-1.3 4.6-1.3 4.6h7.8s-1.3-2.2-1.3-4.6"/><path d="M6.5 16.4h11"/>'),
+      premium: svg('<circle cx="12" cy="12" r="8.4"/><path d="m10.4 8.8 5 3.2-5 3.2z" fill="currentColor" stroke="none"/>'),
+      studio: svg('<rect x="3.2" y="5" width="17.6" height="13" rx="2.4"/><path d="m10.4 9.2 4.4 2.8-4.4 2.8z" fill="currentColor" stroke="none"/>'),
+      music: svg('<circle cx="8" cy="16.8" r="2.4"/><circle cx="17.4" cy="15" r="2.4"/><path d="M10.4 16.8V6.2l9.4-2v10.8"/>'),
+      kids: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/>'),
+      report: svg('<path d="M6 4.6v15.8"/><path d="M6 5.6h11l-2.2 3.6L17 12.8H6"/>'),
+      gear: svg('<circle cx="12" cy="12" r="2.9"/><path d="M12 3.8v2.1M12 18.1v2.1M4.9 7.9l1.8 1.1M17.3 15l1.8 1.1M4.9 16.1l1.8-1.1M17.3 9l1.8-1.1"/>'),
+      help: svg('<circle cx="12" cy="12" r="8.2"/><path d="M9.7 9.6a2.5 2.5 0 1 1 3.8 2.1c-.9.6-1.5 1.1-1.5 2.2"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/>'),
+      chev: svg('<path d="m9.5 6.5 5.5 5.5-5.5 5.5"/>')
+    };
+    const navItem = (it, on) => '<button type="button" class="nv' + (on ? ' on' : '') + '" data-u="' + escapeHtml(it.u) + '"' + (on ? ' aria-current="page"' : '') + '>' + it.ic + '<span class="lb">' + it.lb + '</span></button>';
+    const navGrp = (g) => '<button type="button" class="hd" data-tg="' + g.id + '" aria-expanded="' + (g.open ? 'true' : 'false') + '"><span class="lb">' + g.lb + '</span><span class="chev">' + ico.chev + '</span></button>' +
+      '<div class="grp" id="' + g.id + '"' + (g.open ? '' : ' hidden') + '>' + g.items.map((it) => navItem(it, false)).join('') + '</div>';
+    const topNav = [
+      { ic: ico.home, lb: 'Home', u: 'https://www.youtube.com/' },
+      { ic: ico.shorts, lb: 'Shorts', u: 'https://www.youtube.com/shorts' },
+      { ic: ico.subs, lb: 'Subscriptions', u: 'https://www.youtube.com/feed/subscriptions' }
+    ];
+    const groups = [
+      { id: 'gYou', lb: 'You', open: true, items: [
+        { ic: ico.history, lb: 'History', u: 'https://www.youtube.com/feed/history' },
+        { ic: ico.playlist, lb: 'Playlists', u: 'https://www.youtube.com/feed/playlists' },
+        { ic: ico.clock, lb: 'Watch later', u: 'https://www.youtube.com/playlist?list=WL' },
+        { ic: ico.like, lb: 'Liked videos', u: 'https://www.youtube.com/playlist?list=LL' },
+        { ic: ico.down, lb: 'Downloads', u: 'https://www.youtube.com/feed/downloads' }
+      ] },
+      { id: 'gExplore', lb: 'Explore', open: true, items: [
+        { ic: ico.live, lb: 'Live', u: 'https://www.youtube.com/live' },
+        { ic: ico.gaming, lb: 'Gaming', u: 'https://www.youtube.com/gaming' },
+        { ic: ico.podcasts, lb: 'Podcasts', u: 'https://www.youtube.com/podcasts' }
+      ] },
+      { id: 'gMore', lb: 'More from YouTube', open: false, items: [
+        { ic: ico.premium, lb: 'YouTube Premium', u: 'https://www.youtube.com/premium' },
+        { ic: ico.studio, lb: 'YouTube Studio', u: 'https://studio.youtube.com/' },
+        { ic: ico.music, lb: 'YouTube Music', u: 'https://music.youtube.com/' },
+        { ic: ico.kids, lb: 'YouTube Kids', u: 'https://www.youtubekids.com/' }
+      ] }
+    ];
+    const bottomNav = [
+      { ic: ico.report, lb: 'Report history', u: 'https://www.youtube.com/reporthistory' },
+      { ic: ico.gear, lb: 'Settings', u: 'https://www.youtube.com/account' },
+      { ic: ico.help, lb: 'Help', u: 'https://support.google.com/youtube' }
+    ];
+    const sideHtml = '<nav class="side" id="side" aria-label="YouTube guide">' +
+      topNav.map((it, i) => navItem(it, i === 0 && !qText)).join('') +
+      '<hr>' + navGrp(groups[0]) + navGrp(groups[1]) +
+      '<hr>' + navGrp(groups[2]) +
+      '<hr>' + bottomNav.map((it) => navItem(it, false)).join('') +
+      '</nav>';
+    const chipsList = ['', 'Gaming', 'Music', 'Dhar Mann', 'Storytelling', 'Mixes', 'Shelters', 'Secondary schools', 'Field goals', 'Indie pop music', 'Seasons', 'Live', 'Podcasts', 'News', 'Comedy'];
+    const chipsHtml = chipsList.map((c) => {
+      const on = c ? qText.toLowerCase() === c.toLowerCase() : !qText;
+      return '<button type="button" class="cp' + (on ? ' on' : '') + '" data-q="' + escapeHtml(c) + '"' + (on ? ' aria-pressed="true"' : '') + '>' + escapeHtml(c || 'All') + '</button>';
+    }).join('');
+    let gridHtml = '';
+    if (list === null) {
+      let sk = '';
+      const n = light ? 4 : 8;
+      for (let i = 0; i < n; i++) sk += '<div class="sk" aria-hidden="true"><div class="skth"></div><div class="skl"></div><div class="skl s2"></div></div>';
+      gridHtml = '<div class="grid">' + sk + '</div>';
+    } else if (!list.length) {
+      gridHtml = '<div class="empty"><strong>' + (qText ? 'No videos for \u201c' + q + '\u201d' : 'No videos came back') + '</strong>' +
+        '<p>' + (failed || !videos.length ? 'No videos came back from the free video servers. Try again in a moment.' : 'Nothing to show yet. Try again in a moment.') + '</p>' +
+        '<button class="retry" id="retry" type="button">Try again</button></div>';
+    } else {
+      gridHtml = '<div class="grid">' + list.map((v) => {
+        const ch = String(v.author || '');
+        const views = String(fmtViews(v.views) || '').replace(/ views$/, '');
+        const ago = ytHubAgo(v.published || '');
+        const meta = [views, ago].filter(Boolean).join(' \u00b7 ');
+        const img = v.thumb ? '<img loading="lazy" decoding="async" src="' + escapeHtml(v.thumb) + '" alt="">' : '';
+        const dur = v.duration ? '<span class="dur">' + fmtDur(v.duration) + '</span>' : '';
+        return '<button class="card" type="button" data-u="https://www.youtube.com/watch?v=' + encodeURIComponent(v.id) + '">' +
+          '<span class="thumb">' + img + dur + '</span>' +
+          '<span class="vm"><span class="vav" style="background:hsl(' + ytHubHue(ch) + ',46%,40%)">' + escapeHtml(ch.charAt(0).toUpperCase() || '?') + '</span>' +
+          '<span class="vt"><strong>' + escapeHtml(v.title) + '</strong>' + (ch ? '<span>' + escapeHtml(ch) + '</span>' : '') + (meta ? '<span>' + escapeHtml(meta) + '</span>' : '') + '</span></span></button>';
+      }).join('') + '</div>';
     }
-    let status = '';
-    if (videos === null) {
-      status = '<p class="note">Loading ' + (qText ? 'results for \u201c' + q + '\u201d' : 'trending videos') + '\u2026</p>';
-    } else if (failed || !videos.length) {
-      status = '<p class="note">No videos came back from the free video servers. Try again in a moment.</p>' +
-        '<button class="retry" id="retry" type="button">Try again</button>';
-    }
-    const heading = qText ? 'Results for \u201c' + q + '\u201d' : 'Trending on YouTube';
+    let avLetter = '';
+    try { const em = storageGet('xies_rc_email') || ''; avLetter = String(em).charAt(0).toUpperCase(); } catch (e) {}
+    const avatar = /[A-Z0-9]/.test(avLetter) ? escapeHtml(avLetter) : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.4" r="4.1"/><path d="M4.4 20.6a7.6 7.6 0 0 1 15.2 0z"/></svg>';
+    const playLogo = '<svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4.4" fill="#f00"/><path d="M9.6 4.7v7.6l6.3-3.8z" fill="#fff"/></svg>';
+    const menus = '<div class="menu" id="mCreate" hidden>' +
+      '<div class="mhd">Create</div>' +
+      '<button type="button" data-u="https://www.youtube.com/upload">Upload video</button>' +
+      '<button type="button" data-u="https://studio.youtube.com/">Go live</button>' +
+      '</div>' +
+      '<div class="menu" id="mBell" hidden>' +
+      '<div class="mhd">Notifications</div>' +
+      '<p class="mnote">Sign in to YouTube to see your notifications and updates.</p>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/notifications">Open notifications</button>' +
+      '</div>' +
+      '<div class="menu" id="mAcc" hidden>' +
+      '<div class="mhd">Account</div>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/you">Your channel</button>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/history">History</button>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/playlists">Playlists</button>' +
+      '<button type="button" data-u="https://www.youtube.com/account">Settings</button>' +
+      '</div>';
+    const css = `
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:#0f0f0f;color:#f1f1f1;font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;overflow-x:hidden}
+button{font:inherit;cursor:pointer;color:inherit}
+svg{display:block}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;height:56px;padding:0 12px 0 4px;background:#0f0f0f}
+.ib{appearance:none;border:0;background:transparent;color:#f1f1f1;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;padding:0}
+.ib:hover{background:rgba(255,255,255,.1)}
+.ib svg{width:24px;height:24px}
+.logo{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:4px 8px 4px 2px;flex:0 0 auto}
+.logo .pl svg{width:28px;height:20px}
+.logo .wd{font-size:1.2rem;font-weight:800;letter-spacing:-.055em;line-height:1;color:#fff}
+.search{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;max-width:640px;margin:0 auto}
+.sfw{display:flex;flex:1 1 auto;min-width:0;height:40px}
+.sbox{display:flex;align-items:center;flex:1 1 auto;min-width:0;height:40px;border:1px solid #303030;border-right:0;border-radius:20px 0 0 20px;background:#121212;padding:0 2px 0 14px}
+.sbox:focus-within{border-color:#1c62b9}
+#q{flex:1 1 auto;min-width:0;height:100%;border:0;background:transparent;color:#f1f1f1;font:500 .96rem/1 inherit;outline:none;-webkit-appearance:none;appearance:none}
+#q::placeholder{color:#888}
+#q::-webkit-search-cancel-button{display:none}
+.clr{width:32px;height:32px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;padding:0}
+.clr:hover{background:rgba(255,255,255,.1)}
+.clr svg{width:18px;height:18px}
+.sgo{flex:0 0 auto;width:64px;height:40px;border:1px solid #303030;border-radius:0 20px 20px 0;background:#222;color:#f1f1f1;display:grid;place-items:center;padding:0}
+.sgo:hover{background:#303030}
+.sgo svg{width:22px;height:22px}
+.mic{background:#181818}
+.mic:hover{background:#272727}
+.mic.on{background:#1c62b9}
+.tr{display:flex;align-items:center;gap:2px;flex:0 0 auto;margin-left:auto}
+.av{width:32px;height:32px;border-radius:50%;border:0;background:#6b4fa8;color:#fff;font-weight:700;font-size:.82rem;display:grid;place-items:center;margin-left:6px;padding:0;flex:0 0 auto}
+.av svg{width:19px;height:19px}
+.sfbtn{display:none}
+.shell{display:flex;align-items:flex-start;min-height:calc(100vh - 56px)}
+.side{position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto;flex:0 0 216px;width:216px;padding:0 8px 28px;scrollbar-width:thin}
+body.noside .side{display:none}
+.nv{display:flex;align-items:center;gap:14px;width:100%;height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#f1f1f1;font-size:.9rem;font-weight:500;text-align:left;white-space:nowrap}
+.nv:hover{background:rgba(255,255,255,.1)}
+.nv.on{background:#272727}
+.nv svg{width:22px;height:22px;flex:0 0 auto}
+.nv .lb{overflow:hidden;text-overflow:ellipsis}
+.hd{display:flex;align-items:center;gap:4px;width:100%;border:0;background:transparent;color:#f1f1f1;padding:8px 12px 4px;font-size:.92rem;font-weight:600;text-align:left}
+.hd .chev{display:grid;place-items:center;margin-left:2px}
+.hd .chev svg{width:16px;height:16px}
+.hd[aria-expanded="true"] .chev{transform:rotate(90deg)}
+hr{border:0;border-top:1px solid #272727;margin:8px 0}
+.main{flex:1 1 auto;min-width:0;padding:0 20px 48px 16px}
+.chips{position:sticky;top:56px;z-index:10;display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;background:#0f0f0f;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.cp{flex:0 0 auto;height:32px;padding:0 12px;border:0;border-radius:8px;background:#272727;color:#f1f1f1;font-size:.8rem;font-weight:500;white-space:nowrap}
+.cp:hover{background:#3a3a3a}
+.cp.on{background:#f1f1f1;color:#0f0f0f}
+.rhead{margin:0 0 14px;font-size:.92rem;color:#aaa}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:26px 16px}
+.card{display:block;width:100%;border:0;border-radius:12px;background:transparent;padding:0;text-align:left;color:#f1f1f1}
+.thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#222}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.card:hover .thumb img{opacity:.92}
+.dur{position:absolute;right:6px;bottom:6px;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.82);color:#fff;font-size:.72rem;font-weight:600}
+.vm{display:flex;gap:10px;padding:10px 2px 0}
+.vav{width:36px;height:36px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;color:#fff;font-size:.86rem;font-weight:700}
+.vt{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:3px}
+.vt strong{font-size:.94rem;font-weight:600;line-height:1.32;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vt span{font-size:.8rem;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sk{display:block;width:100%}
+.skth{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#222}
+.skl{display:block;height:14px;margin-top:10px;border-radius:6px;background:#222}
+.skl.s2{width:56%;margin-top:8px;height:12px}
+.empty{padding:38px 8px;text-align:center;color:#aaa}
+.empty strong{display:block;color:#f1f1f1;font-size:1rem;margin-bottom:6px}
+.empty p{margin:0 auto;max-width:420px;font-size:.86rem;line-height:1.5}
+.retry{margin-top:14px;height:36px;padding:0 16px;border:0;border-radius:18px;background:#f1f1f1;color:#0f0f0f;font-size:.84rem;font-weight:700}
+.menu{position:fixed;right:12px;top:54px;z-index:40;min-width:216px;max-width:calc(100vw - 24px);padding:8px;border-radius:12px;background:#282828;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.menu .mhd{padding:6px 10px 4px;font-size:.78rem;font-weight:700;color:#aaa}
+.menu .mnote{margin:0;padding:0 10px 8px;font-size:.8rem;line-height:1.4;color:#aaa}
+.menu button{display:block;width:100%;margin:0;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#f1f1f1;font-size:.88rem;text-align:left;white-space:nowrap}
+.menu button:hover{background:rgba(255,255,255,.1)}
+.toast{position:fixed;left:50%;bottom:26px;z-index:60;transform:translateX(-50%);max-width:86vw;padding:10px 14px;border-radius:8px;background:#323232;color:#fff;font-size:.82rem;line-height:1.35;text-align:center}
+.scrim{display:none;position:fixed;left:0;right:0;top:56px;bottom:0;z-index:24;background:rgba(0,0,0,.55)}
+body.navopen .scrim{display:block}
+body.light *{transition:none!important;animation:none!important;box-shadow:none!important}
+body.light .side{flex-basis:196px;width:196px}
+body.light .nv{height:36px;font-size:.86rem}
+body.light .nv svg{width:20px;height:20px}
+body.light .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 12px}
+body.light .card{content-visibility:auto;contain-intrinsic-size:auto 230px}
+body.light .menu{box-shadow:none;border:1px solid #3a3a3a}
+@media (max-width:820px){
+.side{position:fixed;left:0;top:56px;bottom:0;width:260px;max-width:84vw;z-index:30;height:auto;transform:translateX(-100%);background:#0f0f0f}
+body.navopen .side{transform:none}
+body.noside .side{display:block}
+.main{padding:0 12px 40px}
+.search{display:none;position:fixed;left:0;right:0;top:56px;z-index:22;max-width:none;margin:0;padding:6px 12px 10px;background:#0f0f0f}
+body.sfind .search{display:flex}
+body.sfind .chips{top:112px}
+.sfbtn{display:grid}
+.create,.bell{display:none}
+.grid,body.light .grid{grid-template-columns:1fr;gap:20px 0}
+}
+`;
+    const js = `
+(function(){
+function $(id){return document.getElementById(id);}
+function send(o){try{parent.postMessage(Object.assign({source:"xies"},o),"*");}catch(e){}}
+function closeMenus(){Array.prototype.forEach.call(document.querySelectorAll(".menu"),function(m){m.hidden=true;});}
+function closeAll(){closeMenus();document.body.classList.remove("navopen");document.body.classList.remove("sfind");}
+function go(u){closeAll();if(u)send({type:"navigate",url:u});}
+function toast(m){var t=$("toast");if(!t)return;t.textContent=m;t.hidden=false;if(window.__ytToast)clearTimeout(window.__ytToast);window.__ytToast=setTimeout(function(){t.hidden=true;},2800);}
+var f=$("sf"),q=$("q");
+if(f){f.addEventListener("submit",function(e){e.preventDefault();var v=q?String(q.value||"").trim():"";if(!v){if(q)q.focus();return;}go("https://www.youtube.com/results?search_query="+encodeURIComponent(v));});}
+var clr=$("clr");
+if(clr&&q){clr.addEventListener("click",function(){q.value="";q.focus();clr.hidden=true;});}
+var sfbtn=$("sfbtn");
+if(sfbtn){sfbtn.addEventListener("click",function(){var on=document.body.classList.toggle("sfind");if(on&&q){try{q.focus();}catch(e){}}closeMenus();});}
+var mic=$("mic");
+if(mic){mic.addEventListener("click",function(){
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){toast("Voice search is not available here \u2014 type your search instead.");if(q)q.focus();return;}
+try{
+var r=new SR();r.lang="en-US";r.interimResults=false;r.maxAlternatives=1;
+mic.classList.add("on");toast("Listening\u2026 speak your search now");
+r.onresult=function(ev){try{var t=ev.results[0][0].transcript;if(q)q.value=t;mic.classList.remove("on");go("https://www.youtube.com/results?search_query="+encodeURIComponent(t));}catch(e){}};
+r.onerror=function(){mic.classList.remove("on");toast("Voice search needs your microphone \u2014 type your search instead.");};
+r.onend=function(){mic.classList.remove("on");};
+r.start();
+}catch(e){mic.classList.remove("on");toast("Voice search needs your microphone \u2014 type your search instead.");}
+});}
+function menuFor(id){if(id==="createBtn")return "mCreate";if(id==="bellBtn")return "mBell";if(id==="avBtn")return "mAcc";return "";}
+document.addEventListener("click",function(e){
+var t=e.target;if(!t||!t.closest)return;
+var tg=t.closest("[data-tg]");
+if(tg){var g=$(tg.getAttribute("data-tg"));if(g){var hid=g.hidden;g.hidden=!hid;tg.setAttribute("aria-expanded",hid?"true":"false");}return;}
+var u=t.closest("[data-u]");
+if(u){var url=u.getAttribute("data-u");if(url)go(url);return;}
+var ch=t.closest("[data-q]");
+if(ch){var qq=ch.getAttribute("data-q")||"";if(!qq)go("https://www.youtube.com/");else go("https://www.youtube.com/results?search_query="+encodeURIComponent(qq));return;}
+var mb=t.closest("#menu,#scrim");
+if(mb){if(mb.id==="scrim"){document.body.classList.remove("navopen");return;}closeMenus();if(window.matchMedia&&window.matchMedia("(max-width:820px)").matches)document.body.classList.toggle("navopen");else document.body.classList.toggle("noside");return;}
+var tgm=t.closest("#createBtn,#bellBtn,#avBtn");
+if(tgm){var mid=menuFor(tgm.id),m=mid?$(mid):null;var was=!!(m&&!m.hidden);closeMenus();document.body.classList.remove("sfind");if(m&&!was)m.hidden=false;return;}
+if(t.closest(".menu")){closeMenus();return;}
+closeMenus();
+});
+document.addEventListener("keydown",function(e){if(e&&e.key==="Escape"){closeAll();}});
+var r=$("retry");
+if(r){r.addEventListener("click",function(){send({type:"reload"});});}
+})();
+`;
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube</title><style>' +
-      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
-      'body{background:#fff;color:#0f0f0f;font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}' +
-      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #e5e5e5;font-size:.9rem;font-weight:700;background:#fff}' +
-      'header i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:#ff0000}' +
-      'main{padding:14px 12px 30px;max-width:900px;margin:0 auto}' +
-      'form{display:flex;gap:8px;margin:0 auto 16px;max-width:640px}' +
-      'input{flex:1;min-width:0;height:42px;border-radius:22px;border:1px solid #d3d3d3;background:#fff;color:#0f0f0f;padding:0 16px;font:inherit;font-size:.92rem;outline:none}' +
-      'input:focus{border-color:#1a73e8;box-shadow:0 0 0 2px rgba(26,115,232,.2)}' +
-      'button{font:inherit;cursor:pointer}' +
-      'form button{appearance:none;border:0;border-radius:22px;height:42px;padding:0 16px;background:#ff0000;color:#fff;font-size:.85rem;font-weight:700}' +
-      '.home{appearance:none;border:1px solid #d3d3d3;border-radius:999px;background:#fff;color:#0f0f0f;padding:6px 12px;font-size:.74rem;font-weight:600}' +
-      'h1{margin:0 0 14px;font-size:.9rem;font-weight:500;color:#606060}' +
-      'p.note{color:#606060;font-size:.84rem;line-height:1.5;margin:10px 0}' +
-      '.grid{display:flex;flex-direction:column;gap:14px}' +
-      '.card{appearance:none;display:flex;flex-direction:row;gap:12px;text-align:left;padding:0;border:0;background:transparent;color:#0f0f0f;align-items:flex-start}' +
-      '.card:active{opacity:.85}' +
-      '.thumb{position:relative;display:block;flex:0 0 168px;width:168px;aspect-ratio:16/9;border-radius:10px;background:#e5e5e5 center/cover no-repeat;overflow:hidden}' +
-      '.thumb::before{content:"\u25B6";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.8);font-size:1.1rem}' +
-      '.thumb[style]{background-color:#000}.thumb[style]::before{display:none}' +
-      '.dur{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.85);color:#fff;font-size:.68rem;font-weight:700}' +
-      '.meta{display:flex;flex-direction:column;gap:4px;min-width:0;padding-top:2px}' +
-      '.meta strong{font-size:1rem;font-weight:500;line-height:1.3;color:#0f0f0f;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
-      '.meta span{font-size:.78rem;color:#606060;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-      '.retry{appearance:none;border:1px solid #d3d3d3;border-radius:999px;background:#fff;color:#0f0f0f;padding:8px 14px;font-size:.78rem;font-weight:600;margin-top:4px}' +
-      '@media(max-width:540px){.thumb{flex-basis:132px;width:132px}.meta strong{font-size:.86rem}}' +
-      '</style></head><body>' +
-      '<header><span style="color:#0f0f0f;font-size:1.05rem;font-weight:700;letter-spacing:-.02em"><i></i>YouTube</span><button class="home" id="home" type="button">Home</button></header>' +
-      '<main><form id="f"><input id="q" type="search" placeholder="Search YouTube..." value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search YouTube"><button type="submit">Search</button></form>' +
-      '<h1>' + heading + '</h1>' +
-      (cards ? '<div class="grid">' + cards + '</div>' : '') +
-      status +
-      '</main>' +
-      '<script>(function(){' +
-      'var f=document.getElementById("f");var q=document.getElementById("q");' +
-      'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
-      'if(f){f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;go("https://www.youtube.com/results?search_query="+encodeURIComponent(v));});}' +
-      'var h=document.getElementById("home");if(h){h.addEventListener("click",function(){go("https://www.youtube.com/");});}' +
-      'var r=document.getElementById("retry");if(r){r.addEventListener("click",function(){parent.postMessage({source:"xies",type:"reload"},"*");});}' +
-      'Array.prototype.forEach.call(document.querySelectorAll(".card[data-id]"),function(c){c.addEventListener("click",function(){go("https://www.youtube.com/watch?v="+encodeURIComponent(c.getAttribute("data-id")));});});' +
-      '})();<\/script></body></html>';
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + (qText ? q + ' - YouTube' : 'YouTube') + '</title><style>' + css + '</style></head>' +
+      '<body' + (light ? ' class="light"' : '') + '>' +
+      '<header class="top">' +
+      '<button class="ib" id="menu" type="button" aria-label="Guide">' + ico.menu + '</button>' +
+      '<button class="logo" type="button" data-u="https://www.youtube.com/" aria-label="YouTube Home"><span class="pl">' + playLogo + '</span><span class="wd">YouTube</span></button>' +
+      '<form class="search" id="sf" role="search">' +
+      '<span class="sfw"><span class="sbox"><input id="q" type="search" placeholder="Search" value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search">' +
+      (qText ? '<button class="clr" id="clr" type="button" aria-label="Clear search">' + ico.clear + '</button>' : '') +
+      '</span><button class="sgo" type="submit" aria-label="Search">' + ico.search + '</button></span>' +
+      '<button class="mic ib" id="mic" type="button" aria-label="Search with your voice">' + ico.mic + '</button>' +
+      '</form>' +
+      '<button class="ib sfbtn" id="sfbtn" type="button" aria-label="Search">' + ico.search + '</button>' +
+      '<div class="tr">' +
+      '<button class="ib create" id="createBtn" type="button" aria-label="Create">' + ico.create + '</button>' +
+      '<button class="ib bell" id="bellBtn" type="button" aria-label="Notifications">' + ico.bell + '</button>' +
+      '<button class="av" id="avBtn" type="button" aria-label="Account">' + avatar + '</button>' +
+      '</div>' +
+      '</header>' +
+      '<div class="shell">' + sideHtml +
+      '<main class="main">' +
+      '<div class="chips" id="chips" aria-label="Topics">' + chipsHtml + '</div>' +
+      (qText ? '<div class="rhead">Results for \u201c' + q + '\u201d</div>' : '') +
+      gridHtml +
+      '</main></div>' +
+      '<div class="scrim" id="scrim"></div>' +
+      menus +
+      '<div class="toast" id="toast" hidden></div>' +
+      '<script>' + js + '<\/script></body></html>';
   }
 
   function loadYouTubeHub(tab, query) {
@@ -9808,6 +10063,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v167', n: 'Xies 167 gives YouTube its real look inside Xies: the YouTube hub now looks and works like YouTube\'s own home page — the dark YouTube look with the top bar (guide button, YouTube logo, search bar with the mic, Create, Notifications and your avatar), the left guide (Home, Shorts, Subscriptions, You with History, Playlists, Watch later, Liked videos and Downloads, Explore with Live, Gaming and Podcasts, More from YouTube, Report history, Settings and Help) and the topic chips at the top (All, Gaming, Music, Dhar Mann, Storytelling, Mixes, Shelters, Secondary schools, Field goals, Indie pop music, Seasons, Live, Podcasts, News and Comedy). Every guide button opens that page on YouTube inside Xies, every chip searches YouTube right in the hub, and every video card (big picture, length, channel letter, title, channel and views with the date) plays the video inside Xies. On a Chromebook the hub stays light: 12 cards at a time, pictures only load as you scroll, and no animations or shadows.' },
     { v: 'v166', n: 'Xies 166 makes Chromebook mode lighter and smoother: the every-4-second Chromebook check (Linewize, page markers and the browser check) no longer runs while Chromebook mode is already on, so a Chromebook stops re-checking every few seconds and spends that time on pages, videos and games \u2014 as smooth as Xies on a phone. Everything from the big 165 update stays: the blank-page watch on every page, the tab-switch video pause, the lighter Chromebook CSS, Super AI with the Super thinking level and all the real games.' },
     { v: 'v165', n: 'Xies 165 is the big Chromebook update. Every fetched page now watches itself for a blank page (all sites, not just YouTube) and retries through the Xies Server and then the free relays before it can stay blank. On a Chromebook, switching tabs pauses the old tab\u2019s videos so the sound stops and the Chromebook keeps up, and Chromebook mode turns off heavy animations, transitions and fixed backgrounds so Xies runs as smooth as on a phone. Super AI: Xies AI is now Super AI with a new Super thinking level (the biggest answer budget and the longest, most careful thinking, now the default) and rebuilt prompts that think the whole question through, check the work and show every step. The Games hub adds 11 real popular games \u2014 Subway Surfers, Temple Run 2, Crossy Road, Stickman Hook, Moto X3M, Basketball Stars, Drift Hunters, 8 Ball Pool, Retro Bowl, Snow Rider 3D and Gartic Phone \u2014 all real games that open through the Xies Servers.' },
     { v: 'v164', n: 'Xies 164 makes videos play and every site load on a Chromebook: every video and cover now tries each Xies Server in turn, then the free relays and the site itself, so when the fastest server or the school Wi-Fi blocks a site (YouTube, TikTok, Roblox and every game) the next one plays it. YouTube\'s player in Xies now falls back to the YouTube player through the Xies Server when YouTube itself is blocked and never answers in 6 seconds, trying both servers. The dead test.cors.workers.dev relay (which answered every request with a CORS error) is gone, so a Chromebook no longer turns Chromebook mode on after two failed requests.' },
