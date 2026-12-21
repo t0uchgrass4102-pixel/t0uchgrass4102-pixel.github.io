@@ -26,4 +26,4 @@ jobs:
           npm i playwright >/dev/null 2>&1
           npx playwright install --with-deps chromium
       - name: Run Xies everything probe
-        run: node probe/ver170.mjs
+        run: node probe/ver171.mjs
