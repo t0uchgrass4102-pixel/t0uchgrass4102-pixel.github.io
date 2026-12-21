@@ -1,1 +1,1 @@
-{"version":"2026-12-20.152","notes":"Xies 152 update: TikTok For You mixes many creators (one video from each creator in turn, more as you scroll) and loads each video only as it comes up so it plays smoothly; the Xies Server section is gone from Settings and server addresses are hidden from the server list"}
+{"version":"2026-12-20.153","notes":"Xies 153 update: TikTok For You videos now start playing right away (a video that just starts loading waits for its load to begin before it plays), on top of the v152 mix of creators and hidden Xies Server settings"}

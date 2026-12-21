@@ -2152,13 +2152,14 @@ es.forEach(function(en){
 var card=en.target;var v=card.querySelector("video");if(!v)return;
 if(en.isIntersecting&&en.intersectionRatio>0.55){
 if(card._played)return;card._played=true;
+var wasArmed=v.getAttribute("data-armed")==="1";
 if(card._arm)card._arm();
 var allC=feedEl.querySelectorAll(".card");for(var ci=0;ci<allC.length;ci++)if(allC[ci]===card){if(allC[ci+1]&&allC[ci+1]._arm)allC[ci+1]._arm();break;}
-try{v.muted=false;}catch(e){}
-var pr=v.play();
-if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});
 var id=card.getAttribute("data-id");var act=null;for(var k=0;k<items.length;k++)if(items[k].id===id){act=items[k];break;}
 if(act){addHistory(act);if(!card._statsOn){card._statsOn=1;grabStats(act,card);}}
+var started=false;
+var goPlay=function(){if(started)return;started=true;try{v.muted=false;}catch(e){}var pr=v.play();if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});};
+if(!wasArmed){var fired=false;var once=function(){if(fired)return;fired=true;goPlay();};try{v.addEventListener("loadstart",once,{once:true});}catch(e){}setTimeout(once,250);}else{goPlay();}
 }else if(!en.isIntersecting&&card._played){card._played=false;try{v.pause();}catch(e){}}
 });
 },{threshold:[0,0.55]});
@@ -9387,6 +9388,7 @@ updateLoginBtn();
   }
 
   const UPDATE_LOG = [
+    { v: 'v153', n: 'Xies 153 makes the TikTok For You videos start playing right away: a video that is just starting to load now waits for its load to begin before it plays, so it plays instead of staying paused on the first frame.' },
     { v: 'v152', n: 'Xies 152 makes TikTok For You a real mix of creators: Xies reads ten creator pages at once and takes one video from each creator in turn (loading more creators as you scroll), so For You is not one account\'s videos, and each video only loads when it comes into view so it plays smoothly. The Xies Server section is gone from Settings and server addresses no longer show anywhere (the server list now says Xies Server 1, 2\u2026), so nobody can just copy the servers.' },
     { v: 'v151', n: 'Xies 151 makes TikTok For You fill in right away: the For You page now waits until the new TikTok page is ready before the videos go in, so opening TikTok no longer stays on Loading videos until you reload (and the retry always runs even if the page was still loading). The real TikTok like, comment, bookmark and share counts still fill in as each video comes into view.' },
     { v: 'v150', n: 'Xies 150 fills in the real TikTok counts on the For You feed: as each video comes into view, Xies reads that video\'s TikTok page through the Xies Servers, so the like, comment, bookmark and share buttons show the same numbers as TikTok.' },
