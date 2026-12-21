@@ -3833,6 +3833,7 @@ viewEl.appendChild(body);}
       }
       const frame = document.createElement('iframe');
       frame.className = 'xies-preload-frame';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation allow-storage-access-by-user-activation');
       frame.setAttribute('title', 'Preloaded page');
       frame.setAttribute('tabindex', '-1');
       frame.setAttribute('aria-hidden', 'true');
@@ -8835,6 +8836,7 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v147', n: 'Xies 147 keeps preloaded pages in the same sandbox as normal pages: a page that was preloaded before you tapped it (like Roblox) can no longer send the whole Xies window away, so Roblox stays inside its tab.' },
     { v: 'v146', n: 'Xies 146 sends Roblox back to roblox.com: the Roblox tile, typing roblox and the Games hub Roblox card now open roblox.com again through the Xies Servers, so you can log in and play the games on Roblox instead of being sent to now.gg, which does not work. Pages still stay in their sandbox, so Roblox cannot send the whole Xies window away.' },
     { v: 'v145', n: 'Xies 145 turns off everything that can cause YouTube errors while you are on YouTube, and turns it all back on when you leave. Going on YouTube now also turns off Chromebook mode (its request and header rewriting can trip YouTube\'s embed security check), on top of ad blocking, popup blocking, Cloak and ReCloak, and Chromebook mode no longer switches itself back on while you are on YouTube; the moment you leave YouTube (another page, another tab, closing the tab or Home) they all come back exactly as they were.' },
     { v: 'v144', n: 'Xies 144 is the Preload update: Xies now loads your apps before you tap them. The home screen preloads up to eight app tiles and your recent sites in the background, warms the YouTube hub list and the TikTok feed, and keeps the pages loaded — tapping an app opens it already loaded, and a page that is still loading keeps loading in the tab instead of starting over, so the loading screens and retries for apps that are already loaded are gone.' },
