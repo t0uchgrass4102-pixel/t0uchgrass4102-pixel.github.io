@@ -69,8 +69,15 @@ if (ytFrame) {
   if (play && play.paused) {
     try {
       await ytFrame.evaluate(() => { const v = document.querySelector('video'); if (v) { v.muted = true; v.play().catch(() => {}); } });
-      await page.waitForTimeout(2500);
-      play.afterMuted = await ytFrame.evaluate(() => { const v = document.querySelector('video'); return v ? { paused: v.paused, t: Number(v.currentTime || 0).toFixed(2) } : null; });
+      let t = { t: '0.00', paused: true };
+      for (let i = 0; i < 40; i++) {
+        await page.waitForTimeout(300);
+        try {
+          t = await ytFrame.evaluate(() => { const v = document.querySelector('video'); return v ? { paused: v.paused, t: Number(v.currentTime || 0).toFixed(2), ready: v.readyState } : { none: true }; });
+        } catch (e) {}
+        if (t && !t.paused && Number(t.t) > 0.3) break;
+      }
+      play.afterMuted = t;
     } catch (e) {}
   }
   out.youtube = { embed: ytFrame.url().slice(0, 110), clicked: clicked, play: play, cbWhileOnYouTube: await page.evaluate(() => (document.getElementById('cbBtn') || {}).textContent || '') };
@@ -139,6 +146,13 @@ for (const [name, url] of sites) {
     return '';
   }, host, 9000);
   out.sites[name] = { ms: r.ms, mode: r.value };
+  if (name === 'FNAF') {
+    await page.waitForTimeout(1800);
+    const ff = page.frames().find((x) => /workers\.dev\/p\/.*fnaf/i.test(x.url()));
+    if (ff) {
+      try { out.fnafText = await ff.evaluate(() => String(document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 160)); } catch (e) { out.fnafText = 'ERR ' + e.message; }
+    }
+  }
 }
 await page.waitForTimeout(400);
 out.sites.Roblox.title = await (async () => {
