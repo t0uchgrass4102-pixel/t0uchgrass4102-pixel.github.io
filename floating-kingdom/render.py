@@ -836,7 +836,7 @@ def render_frame(f):
             if edge <= 0.0:
                 continue
             tw = 0.62 + 0.38 * math.sin(t * float(ps["rate"][i]) + float(ps["ph"][i]) * 1.7)
-            add_gauss(arr, x, y, float(ps["r"][i]), ps["col"][i],
+            add_gauss(arr, x, y, float(ps["r"][i]), ps["col"][i % len(ps["col"])],
                       float(ps["b"][i]) * max(0.0, tw) * edge)
 
     # colour grade: soft highlight rolloff, gentle saturation, vignette, warm leak
