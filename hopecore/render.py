@@ -331,9 +331,9 @@ def _city_emissive(t):
     emis = np.zeros((LNH, LNW, 3), np.float32)
     for core, halo, col, f1, f2, ph in c["signs"]:
         fl = 0.80 + 0.20 * math.sin(t * f1 + ph) * (0.55 + 0.45 * math.sin(t * f2 + ph * 2.1))
-        emis += (core * 1.25 + halo * 0.42) * fl * col
+        emis += (core * 1.25 + halo * 0.42)[..., None] * (fl * col)
     for core, halo, col in c["lamps"]:
-        emis += core * 1.10 * col + halo * 0.50 * col
+        emis += core[..., None] * (1.10 * col) + halo[..., None] * (0.50 * col)
     return emis
 
 
