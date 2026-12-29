@@ -162,9 +162,22 @@ class Pen:
 
 
 def paste_tl(base, rgb, mask, x, y, alpha=1.0):
+    x = int(round(x))
+    y = int(round(y))
+    sw, sh = rgb.size
+    dw, dh = base.size
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(dw, x + sw), min(dh, y + sh)
+    if x1 <= x0 or y1 <= y0:
+        return
+    if x0 != x or y0 != y or x1 - x0 != sw or y1 - y0 != sh:
+        sx0, sy0 = x0 - x, y0 - y
+        box = (sx0, sy0, sx0 + (x1 - x0), sy0 + (y1 - y0))
+        rgb = rgb.crop(box)
+        mask = mask.crop(box)
     if alpha < 0.999:
         mask = mask.point(lambda v: int(v * alpha))
-    base.paste(rgb, (int(round(x)), int(round(y))), mask)
+    base.paste(rgb, (x0, y0), mask)
 
 
 def paste_center(base, rgba, cx, cy, scale=1.0, alpha=1.0, angle=0.0):
@@ -175,10 +188,8 @@ def paste_center(base, rgba, cx, cy, scale=1.0, alpha=1.0, angle=0.0):
         w = max(1, int(round(im.width * scale)))
         h = max(1, int(round(im.height * scale)))
         im = im.resize((w, h), Image.BILINEAR)
-    mask = im.getchannel("A")
-    if alpha < 0.999:
-        mask = mask.point(lambda v: int(v * alpha))
-    base.paste(im.convert("RGB"), (int(round(cx - im.width / 2.0)), int(round(cy - im.height / 2.0))), mask)
+    paste_tl(base, im.convert("RGB"), im.getchannel("A"),
+             cx - im.width / 2.0, cy - im.height / 2.0, alpha)
 
 
 def make_layer(p, h_art, fn):
@@ -395,25 +406,29 @@ def draw_island(pen, cx, top_y, w, rng, em, haze=0.0, trees=2, cottages=1, water
     for i in range(min(trees, len(slots))):
         sx, sy = slots[order[i]]
         used.append(order[i])
-        draw_tree(pen, cx + sx * w, cy + sy * th - th * 0.05, max(6.0, w * float(rng.uniform(0.085, 0.13))),
-                  rng, "pink" if rng.random() < 0.5 else "teal", haze)
+        ts = max(5.0, min(w * 0.095, 26.0)) * float(rng.uniform(0.85, 1.2))
+        draw_tree(pen, cx + sx * w, cy + sy * th - th * 0.05, ts, rng, "pink" if rng.random() < 0.5 else "teal", haze)
     for i in range(min(cottages, len(slots))):
         idx = (i + trees) % len(slots)
         while idx in used:
             idx = (idx + 1) % len(slots)
         used.append(idx)
         sx, sy = slots[idx]
-        cs = max(8.0, w * float(rng.uniform(0.075, 0.115)))
+        cs = max(7.0, min(w * 0.085, 22.0)) * float(rng.uniform(0.85, 1.15))
         draw_cottage(pen, cx + sx * w, cy + sy * th + 0.02 * th, cs, rng, em, haze)
     if cottages > 0:
         for _ in range(max(1, cottages)):
             draw_lantern(pen, cx + float(rng.uniform(-0.40, 0.40)) * w, cy - th * 0.04,
-                         max(5.0, w * float(rng.uniform(0.05, 0.075))), rng, em, haze)
+                         max(4.5, min(w * 0.055, 15.0)), rng, em, haze)
     if waterfall:
         side = -1.0 if rng.random() < 0.5 else 1.0
         wx = cx + side * w * float(rng.uniform(0.30, 0.40))
-        wy = cy + th * 0.20
-        draw_waterfall(pen, wx, wy, rock_h * 1.05 + 80.0 + w * 0.15, max(5.0, w * 0.040), rng, em, haze)
+        if wx < 26.0 or wx > FW - 26.0:
+            side = -side
+            wx = cx + side * w * float(rng.uniform(0.30, 0.40))
+        if 26.0 <= wx <= FW - 26.0:
+            draw_waterfall(pen, wx, cy + th * 0.20, rock_h * 1.05 + 60.0 + w * 0.22, max(4.5, w * 0.034),
+                           rng, em, haze)
 
 
 # --------------------------------------------------------------------------- layer builders
@@ -439,14 +454,14 @@ def _build_islands_far(rng):
 
     def fn(pen, hh):
         em = []
-        for i in range(13):
-            w = float(rng.uniform(60, 140))
-            draw_island(pen, float(rng.uniform(-20, FW + 20)), float(rng.uniform(80, 1750)), w, rng, em,
+        for i in range(22):
+            w = float(rng.uniform(38, 100))
+            draw_island(pen, float(rng.uniform(-20, FW + 20)), float(rng.uniform(90, 1760)), w, rng, em,
                         haze=0.55, trees=2, cottages=0, waterfall=(i % 4 == 0), foil=0.0)
-        for i in range(10):
-            w = float(rng.uniform(50, 120))
-            draw_island(pen, float(rng.uniform(-20, FW + 20)), float(rng.uniform(1900, hh - 160)), w, rng, em,
-                        haze=0.66, trees=1, cottages=0, waterfall=False, foil=0.0)
+        for i in range(18):
+            w = float(rng.uniform(32, 88))
+            draw_island(pen, float(rng.uniform(-20, FW + 20)), float(rng.uniform(1900, hh - 130)), w, rng, em,
+                        haze=0.66, trees=1, cottages=0, waterfall=(i % 5 == 0), foil=0.0)
         return em
     return make_layer(0.48, h, fn)
 
@@ -456,28 +471,30 @@ def _build_islands_mid(rng):
 
     def fn(pen, hh):
         em = []
-        hero = [
-            (250, 1300, 600, dict(trees=3, cottages=2, waterfall=True, foil=1.0)),
-            (830, 810, 500, dict(trees=3, cottages=1, waterfall=True, foil=1.0)),
-            (615, 585, 300, dict(trees=2, cottages=1, waterfall=False, foil=1.0)),
-            (128, 655, 330, dict(trees=2, cottages=1, waterfall=True, foil=1.0)),
-            (952, 400, 260, dict(trees=1, cottages=1, waterfall=False, foil=1.0)),
-            (486, 1030, 235, dict(trees=2, cottages=1, waterfall=False, foil=1.0)),
-            (140, 1660, 320, dict(trees=2, cottages=1, waterfall=True, foil=1.0)),
-            (935, 1560, 350, dict(trees=2, cottages=2, waterfall=False, foil=1.0)),
-            (608, 1360, 195, dict(trees=1, cottages=1, waterfall=False, foil=0.0)),
-            (995, 1150, 175, dict(trees=1, cottages=0, waterfall=False, foil=0.0)),
-            (322, 855, 165, dict(trees=1, cottages=0, waterfall=False, foil=0.0)),
-            (58, 300, 225, dict(trees=2, cottages=1, waterfall=False, foil=1.0)),
+        anchors = [
+            (230, 1250, 380), (800, 870, 330), (560, 570, 215), (150, 650, 225), (930, 430, 190),
+            (470, 1020, 165), (120, 1620, 235), (900, 1570, 250), (640, 1350, 140), (980, 1130, 120),
+            (300, 850, 115), (60, 310, 160), (760, 1190, 125), (380, 390, 105), (1010, 770, 100),
+            (240, 1730, 110),
         ]
-        for cx, ty, w, cfg in hero:
-            draw_island(pen, float(cx), float(ty), float(w), rng, em, haze=0.0, **cfg)
+        for i, (cx, ty, w) in enumerate(anchors):
+            draw_island(pen, float(cx), float(ty), float(w), rng, em, haze=0.0,
+                        trees=1 + (1 if w > 170 else 0) + (1 if w > 260 else 0),
+                        cottages=1 if w > 110 else 0,
+                        waterfall=(i % 3 == 0 and w > 140), foil=1.0 if w > 140 else 0.0)
+        # small islands threading between the big ones
+        for i in range(14):
+            w = float(rng.uniform(58, 118))
+            draw_island(pen, float(rng.uniform(30, FW - 30)), float(rng.uniform(140, 1800)), w, rng, em,
+                        haze=0.14, trees=1, cottages=(1 if (i % 3 == 0 and w > 88) else 0),
+                        waterfall=(i % 4 == 0), foil=0.0)
         # scattered below the vista: seen while looking down
-        for i in range(8):
-            w = float(rng.uniform(130, 270))
-            draw_island(pen, float(rng.uniform(20, FW - 20)), float(rng.uniform(1990, hh - 210)), w, rng, em,
-                        haze=0.38, trees=2, cottages=1 if i % 2 == 0 else 0,
-                        waterfall=(i % 3 == 0), foil=1.0)
+        for i in range(16):
+            w = float(rng.uniform(66, 185))
+            draw_island(pen, float(rng.uniform(20, FW - 20)), float(rng.uniform(1960, hh - 140)), w, rng, em,
+                        haze=0.40, trees=1 + (1 if w > 130 else 0),
+                        cottages=1 if (i % 2 == 0 and w > 105) else 0,
+                        waterfall=(i % 3 == 0), foil=1.0 if w > 125 else 0.0)
         return em
     return make_layer(0.90, h, fn)
 
@@ -521,17 +538,20 @@ def _build_ledge(rng):
         # darker toward the bottom
         for i in range(5):
             pen.rect(-60, y_top + 300 + i * 170, FW + 60, hh + 10, A((40, 32, 66), 0.10))
-        # moss along the ledge and spilling over the edge
-        for _ in range(58):
+        # moss in irregular clusters along the ledge and spilling over the edge
+        for _ in range(16):
+            bx = float(rng.uniform(-20, FW + 20))
+            by = y_top + float(rng.uniform(0, 96))
+            for _ in range(4):
+                mx = bx + float(rng.uniform(-34, 34))
+                my = by + float(rng.uniform(-14, 18))
+                rr = float(rng.uniform(5, 17))
+                c = str(rng.choice(["moss_l", "moss_m", "moss_m", "moss_d"]))
+                pen.circle(mx, my, rr, a_of(c, 0.0, 0.78))
+        for _ in range(14):
             mx = float(rng.uniform(-20, FW + 20))
-            my = y_top + float(rng.uniform(-8, 120))
-            rr = float(rng.uniform(9, 30))
-            c = str(rng.choice(["moss_l", "moss_m", "moss_m", "moss_d"]))
-            pen.circle(mx, my, rr, a_of(c, 0.0, 0.80))
-        for _ in range(26):
-            mx = float(rng.uniform(-20, FW + 20))
-            my = y_top + float(rng.uniform(120, 260))
-            pen.circle(mx, my, float(rng.uniform(8, 22)), a_of("moss_d", 0.0, 0.72))
+            my = y_top + float(rng.uniform(118, 220))
+            pen.circle(mx, my, float(rng.uniform(5, 14)), a_of("moss_d", 0.0, 0.70))
         # carved vine relief on the face
         for k in range(4):
             bx = 120 + k * 250
@@ -544,7 +564,7 @@ def _build_ledge(rng):
             fx = float(rng.uniform(10, FW - 10))
             fy = y_top + float(rng.uniform(-4, 80))
             c = str(rng.choice(["flower_a", "flower_b", "flower_c", "win"]))
-            pen.circle(fx, fy, float(rng.uniform(3.0, 6.5)), a_of(c, 0.0, 0.95))
+            pen.circle(fx, fy, float(rng.uniform(2.2, 4.6)), a_of(c, 0.0, 0.95))
             if rng.random() < 0.35:
                 em.append(dict(kind="glow", x=fx, y=fy, r=7.0, color=(1.0, 0.86, 0.66), strength=0.32,
                                rate=float(rng.uniform(1.2, 2.8)), phase=float(rng.uniform(0.0, 6.28))))
@@ -570,18 +590,21 @@ def _make_hand(mirror, rng):
         pen.rrect(48, 214, 136, 232, 12, a_of("sleeve_t", 0.0, 0.92))
         pen.circle(92, 248, 7, a_of("sleeve_t", 0.0, 0.75))
         # palm with rim shading
-        pen.rrect(38, 118, 138, 224, 40, A(sk_s, 0.98))
-        pen.rrect(42, 122, 134, 220, 36, A(skin, 0.99))
-        pen.rrect(98, 128, 132, 218, 28, A(sk_s, 0.42))
-        pen.rrect(48, 126, 86, 196, 24, A(hi, 0.50))
-        # fingers
-        for cx, ln in ((60, 54), (82, 68), (104, 64), (124, 46)):
+        pen.rrect(39, 119, 137, 223, 40, A(sk_s, 0.98))
+        pen.rrect(42, 122, 134, 220, 37, A(skin, 0.99))
+        pen.rrect(98, 128, 132, 218, 28, A(sk_s, 0.38))
+        pen.rrect(48, 126, 84, 194, 24, A(hi, 0.55))
+        pen.rect(46, 138, 130, 150, A(sk_s, 0.22))
+        # fingers, gently fanned and tapered with rounded tips
+        for cx, ln, tilt in ((60, 52, -4.0), (82, 66, -1.0), (104, 62, 2.0), (124, 46, 4.0)):
             top = 128 - ln
-            pen.rrect(cx - 12, top - 3, cx + 12, 142, 12, A(sk_s, 0.98))
-            pen.rrect(cx - 8.5, top + 1, cx + 8.5, 142, 9, A(skin, 0.99))
-            pen.rrect(cx - 5.5, top + 6, cx + 1.0, 130, 5, A(hi, 0.45))
-            pen.circle(cx, top + 10, 4.2, A(PAL["blush"], 0.34))
-            pen.circle(cx, 132, 6.0, A(PAL["blush"], 0.20))
+            tipx = cx + tilt
+            x_lo, x_hi = min(cx, tipx), max(cx, tipx)
+            pen.rrect(x_lo - 11, top - 2, x_hi + 11, 142, 11, A(sk_s, 0.98))
+            pen.rrect(x_lo - 7.5, top + 1.5, x_hi + 7.5, 142, 8, A(skin, 0.99))
+            pen.rrect(tipx - 4.0, top + 7, tipx + 1.5, 128, 4, A(hi, 0.50))
+            pen.circle(tipx, top + 11, 3.6, A(PAL["blush"], 0.28))
+            pen.circle(cx, 132, 5.0, A(PAL["blush"], 0.16))
         # thumb
         pen.line([(128, 182), (154, 146)], A(sk_s, 0.98), 25)
         pen.line([(128, 182), (154, 146)], A(skin, 0.99), 19)
@@ -697,8 +720,8 @@ def build_assets():
     A_["hands"] = dict(
         p=1.72,
         sprites=[
-            dict(rgba=_make_hand(False, rng), x=392.0, y=2452.0, rot0=-9.0, dx=-30.0, scale=1.28),
-            dict(rgba=_make_hand(True, rng), x=688.0, y=2452.0, rot0=9.0, dx=30.0, scale=1.28),
+            dict(rgba=_make_hand(False, rng), x=384.0, y=2544.0, rot0=-8.0, dx=-34.0, scale=1.24),
+            dict(rgba=_make_hand(True, rng), x=696.0, y=2544.0, rot0=8.0, dx=34.0, scale=1.24),
         ],
     )
 
@@ -840,9 +863,9 @@ def render_frame(f):
                       float(ps["b"][i]) * max(0.0, tw) * edge)
 
     # colour grade: soft highlight rolloff, gentle saturation, vignette, warm leak
-    arr = arr / (1.0 + 0.12 * arr)
+    arr = arr / (1.0 + 0.08 * arr)
     lum = arr.mean(axis=2, keepdims=True)
-    arr = lum + (arr - lum) * 1.10
+    arr = lum + (arr - lum) * 1.18
     arr *= A_["vig"][..., None]
     arr += A_["leak"][..., None] * 0.10 * np.asarray([1.0, 0.88, 0.62], np.float32)
 
