@@ -13,7 +13,5 @@ sails, golden dust motes, god-rays and warm golden-hour light.
 - `prompt.txt` is the original prompt; `metadata/` has a suggested caption.
 
 `python3 floating-kingdom/render.py --stills` writes four key stills plus the soundtrack;
-`--full` renders `out/floating-kingdom.mp4`. On GitHub Actions the workflow
-`.github/workflows/floating-kingdom-render.yml` runs it: pushes touching `floating-kingdom/**`
-render previews, and a commit with `[render]` in the message (or a manual run with mode `full`)
-renders the MP4 and verifies it with ffprobe.
+`--full` renders `out/floating-kingdom.mp4` (1080x1920, 30 fps, 8.0 s, 240 frames).
+On GitHub Actions the workflow `.github/workflows/floating-kingdom-render.yml` runs it: pushes touching `floating-kingdom/**` render previews, and a commit with `[render]` in the message (or a manual run with mode `full`) renders the MP4 and verifies it with ffprobe.
