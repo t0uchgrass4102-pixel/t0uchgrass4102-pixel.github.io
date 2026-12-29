@@ -1,0 +1,89 @@
+name: Render floating kingdom clip
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview (stills + soundtrack) or full (MP4)"
+        default: "full"
+  push:
+    paths:
+      - "floating-kingdom/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: floating-kingdom-render
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[fk-render]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg and Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install --quiet --upgrade numpy pillow
+          python3 -c "import numpy, PIL; print('numpy', numpy.__version__, 'pillow', PIL.__version__)"
+          ffmpeg -version | head -n 1
+
+      - name: Render
+        run: |
+          MODE="preview"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="${{ github.event.inputs.mode }}"
+          fi
+          if echo "${{ github.event.head_commit.message }}" | grep -q '\[render\]'; then
+            MODE="full"
+          fi
+          echo "render mode: $MODE"
+          if [ "$MODE" = "full" ]; then
+            python3 floating-kingdom/render.py --full --out floating-kingdom/out
+          else
+            python3 floating-kingdom/render.py --stills --out floating-kingdom/out
+          fi
+          ls -la floating-kingdom/out floating-kingdom/out/preview || true
+
+      - name: Verify video
+        if: always()
+        run: |
+          if [ -f floating-kingdom/out/floating-kingdom.mp4 ]; then
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of default=nw=1 floating-kingdom/out/floating-kingdom.mp4 | tee /tmp/probe.txt
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,channels,sample_rate,duration -of default=nw=1 floating-kingdom/out/floating-kingdom.mp4
+            grep -q "width=1080" /tmp/probe.txt
+            grep -q "height=1920" /tmp/probe.txt
+            grep -q "r_frame_rate=30/1" /tmp/probe.txt
+          else
+            echo "no MP4 in this run"
+          fi
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: floating-kingdom-out
+          path: |
+            floating-kingdom/out/floating-kingdom.mp4
+            floating-kingdom/out/preview/
+            floating-kingdom/out/soundtrack.wav
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit outputs
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add floating-kingdom/out
+          if git diff --cached --quiet; then
+            echo "No render changes to commit"
+          else
+            git commit -m "Render floating kingdom clip output [fk-render]"
+            git pull --rebase origin main
+            git push
+          fi

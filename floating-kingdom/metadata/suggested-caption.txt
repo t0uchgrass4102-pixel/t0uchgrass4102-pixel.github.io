@@ -1,0 +1,11 @@
+Suggested caption for posting the floating-kingdom clip:
+
+  pov: you finally let go and the whole world opens up ✨🏝️
+
+Hashtags: #3danimation #pixarstyle #floatingislands #fantasy #pov #aesthetic #fyp #shorts
+
+Notes:
+- 8.0 s, 1080x1920 (9:16), 30 fps, H.264 + AAC stereo — fits TikTok / YouTube Shorts / Reels.
+- Keep the original sound (the rendered ambience).
+- Upload at the highest quality available; visibility Public; category People & Blogs (YouTube) or Entertainment (TikTok).
+- The prompt used to generate the art is in prompt.txt if you want to run the same prompt through Hailuo / MiniMax for an AI-rendered take.
