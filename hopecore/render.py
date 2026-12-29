@@ -126,11 +126,11 @@ def _init_forest():
 
     # soft foliage clumps hanging in the haze: breaks up the vertical trunks
     frng = np.random.default_rng(1102)
-    foliage = np.zeros((H, W), np.float32)
+    foliage = np.zeros((H, W, 3), np.float32)
     for _ in range(74):
         add_gauss(foliage, frng.uniform(0.0, 1.0) * W, frng.uniform(0.0, 0.60) * H,
                   frng.uniform(26.0, 88.0), (1.0, 1.0, 1.0), frng.uniform(0.25, 0.90))
-    foliage = np.clip(foliage, 0.0, 1.0) * (0.60 + 0.40 * NY)
+    foliage = np.clip(foliage, 0.0, 1.0) * (0.60 + 0.40 * NY)[..., None]
     foliage_col = (np.array([0.070, 0.064, 0.030], np.float32)
                    + np.exp(-(R / 0.50) ** 2)[..., None] * np.array([0.50, 0.34, 0.13], np.float32))
 
@@ -173,7 +173,7 @@ def scene_forest(u, t):
     fog = np.roll(c["fog"], shift=(int(-t * 5.0) % H, int(t * 11.0) % W), axis=(0, 1))
     img += (fog * (0.30 + 0.35 * NY) * 0.30)[..., None] * np.array([1.0, 0.70, 0.36], np.float32)
 
-    fm = (c["foliage"] * 0.80)[..., None]
+    fm = c["foliage"] * 0.80
     img = img * (1.0 - fm) + c["foliage_col"] * fm
 
     m = c["mask"][..., None]
