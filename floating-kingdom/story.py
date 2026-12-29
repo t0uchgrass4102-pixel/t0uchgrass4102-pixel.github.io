@@ -547,7 +547,7 @@ def sc_rule(arr, tl, t, B):
 
 
 def sc_flaw(arr, tl, t, B):
-    blend_sprite(arr, B["plaza"], FW * 0.5, FH * 0.90, scale=1.0)
+    blend_sprite(arr, B["plaza"], FW * 0.5, FH * 0.861, scale=1.0)
     for i, (ph, sp, yy, sc) in enumerate(((0.0, 0.34, 0.28, 0.52), (0.37, 0.42, 0.17, 0.42),
                                           (0.71, 0.30, 0.37, 0.46))):
         x = FW * (0.14 + 0.72 * ((ph + t * sp) % 1.0))
@@ -559,14 +559,12 @@ def sc_flaw(arr, tl, t, B):
         if h0 <= tl < h0 + dur:
             hop = math.sin(math.pi * (tl - h0) / dur) * 12.0
     wob = 3.0 * math.sin(t * 8.0)
-    blend_sprite(arr, B["leo_stuck"], FW * 0.40 + wob, FH * 0.638 - hop, scale=1.32,
+    blend_sprite(arr, B["leo_stuck"], FW * 0.40 + wob, FH * 0.599 - hop, scale=1.32,
                  angle=2.2 * math.sin(t * 6.0))
     return arr
 
 
 def sc_warning(arr, tl, t, B):
-    k = ss(0.0, 4.2, tl)
-    blend_sprite(arr, B["storm"], FW * 0.5, FH * (0.02 + 0.22 * k), scale=1.3, alpha=min(1.0, 0.25 + k * 0.85))
     blend_sprite(arr, B["leo_stand"], FW * 0.35, FH * 0.545 + 6.0 * math.sin(t * 1.1), scale=1.56,
                  angle=-2.0 * math.sin(t * 1.1))
     blend_sprite(arr, B["maya_hover"], FW * 0.655 + 8.0 * math.sin(t * 0.9), FH * (0.455 + 0.014 * math.sin(t * 1.6)),
@@ -635,19 +633,19 @@ def sc_rescue(arr, tl, t, B):
 def sc_twist(arr, tl, t, B):
     part = ss(0.0, 2.8, tl)
     blend_sprite(arr, B["plaza"], FW * 0.5, FH * 0.93, scale=1.12)
-    fk.add_gauss(arr, FW * 0.50, FH * 0.60, 210.0, (1.0, 0.86, 0.46), (0.42 + 0.14 * math.sin(t * 2.8)) * part)
+    fk.add_gauss(arr, FW * 0.25, FH * 0.655, 190.0, (1.0, 0.86, 0.46), (0.42 + 0.14 * math.sin(t * 2.8)) * part)
     if part < 1.0:
         fk.add_gauss(arr, FW * 0.52, FH * 0.26, 260.0 + 420.0 * part, (1.0, 0.92, 0.66), 0.5 * (1.0 - part))
-    hand = (FW * 0.50, FH * 0.47)
+    hand = (FW * 0.356, FH * 0.62)
     followers = (("maya_hover", 0.00, 0.0, 0.78), ("town_hover", -0.15, 0.45, 0.60), ("town_hover", 0.14, 0.75, 0.60),
                  ("town_hover", -0.07, 1.05, 0.56), ("town_hover", 0.19, 1.30, 0.54))
     for i, (kind, off, dly, sc) in enumerate(followers):
         k = ss(0.9 + dly, 4.3 + dly, tl)
-        fx_ = FW * (0.53 + off) + 10.0 * math.sin(t * 1.3 + i * 1.2)
+        fx_ = FW * (0.46 + off) + 10.0 * math.sin(t * 1.3 + i * 1.2)
         fy_ = FH * (0.13 + 0.335 * k) + 9.0 * math.sin(t * 1.7 + i * 1.4)
         chain_fx(arr, hand[0], hand[1], fx_, fy_ + FH * 0.055, 16.0, t + i * 0.4, (1.0, 0.84, 0.45), 0.38, n=16, size=6.0)
         blend_sprite(arr, B[kind], fx_, fy_, scale=sc, angle=9.0 * math.sin(t * 1.5 + i))
-    blend_sprite(arr, B["leo_hero"], FW * 0.50, FH * 0.69 + 6.0 * math.sin(t * 1.2), scale=1.14)
+    blend_sprite(arr, B["leo_hero"], FW * 0.24, FH * 0.69 + 6.0 * math.sin(t * 1.2), scale=1.14)
     return arr
 
 
