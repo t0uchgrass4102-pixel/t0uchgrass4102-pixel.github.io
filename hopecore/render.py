@@ -97,26 +97,31 @@ def shift_xy(a, dx, dy):
 # --------------------------------------------------------------------------- scene 1: forest
 def _init_forest():
     rng = np.random.default_rng(1101)
-    top = np.array([1.05, 0.78, 0.42], np.float32)
-    bot = np.array([0.22, 0.17, 0.10], np.float32)
+    top = np.array([1.02, 0.74, 0.40], np.float32)
+    bot = np.array([0.20, 0.185, 0.095], np.float32)
     g = smoothstep(0.0, 1.0, NY)[..., None]
     base = top * (1.0 - g) + bot * g
-    sx, sy = 0.63 * W, 0.29 * H
+    sx, sy = 0.63 * W, 0.28 * H
     R = np.sqrt((PX - sx) ** 2 + (PY - sy) ** 2) / H
     TH = np.arctan2(PY - sy, PX - sx)
-    base = base * (0.52 + 0.85 * np.exp(-(R / 0.42) ** 2))[..., None]
+    base = base * (0.50 + 0.80 * np.exp(-(R / 0.42) ** 2))[..., None]
+    base *= (1.0 - 0.52 * smoothstep(0.76, 1.0, NY))[..., None]
 
     mask = np.zeros((H, W), np.float32)
-    for depth, width, occ, count in ((0.0, 8, 0.48, 8), (0.5, 14, 0.80, 6), (1.0, 26, 0.95, 4)):
+    for depth, width, occ, count in ((0.0, 7, 0.42, 9), (0.5, 13, 0.78, 7), (1.0, 24, 0.96, 5)):
         for _ in range(count):
-            cx = rng.uniform(-0.05, 1.05) * W
-            wpx = width * rng.uniform(0.65, 1.45)
-            lean = rng.uniform(-0.035, 0.035) * W
-            dx = np.abs(PX - (cx + lean * (NY - 0.5)))
-            soft = max(1.0, wpx * (0.20 + 0.12 * depth))
-            m = (0.5 - 0.5 * np.tanh((dx - wpx) / soft)).astype(np.float32)
+            cx = rng.uniform(-0.04, 1.04) * W
+            wpx = width * rng.uniform(0.6, 1.5)
+            lean = rng.uniform(-0.05, 0.05) * W
+            ph = rng.uniform(0.0, 6.28)
+            wob = wpx * (0.34 * np.sin(NY * 3.1 + ph) + 0.14 * np.sin(NY * 8.3 + ph * 2.0))
+            taper = 0.72 + 0.55 * NY
+            dx = np.abs(PX - (cx + lean * (NY - 0.5) + wob))
+            ww = wpx * taper
+            soft = max(1.0, wpx * (0.14 + 0.10 * depth))
+            m = (0.5 - 0.5 * np.tanh((dx - ww) / soft)).astype(np.float32)
             mask = np.maximum(mask, m * occ)
-    canopy = np.clip(noise(W, H, 5, 7, rng) * 1.4 - 0.35, 0.0, 1.0) * smoothstep(0.30, 0.0, NY) * 0.75
+    canopy = np.clip(noise(W, H, 5, 7, rng) * 1.4 - 0.35, 0.0, 1.0) * smoothstep(0.28, 0.0, NY) * 0.62
     mask = np.clip(np.maximum(mask, canopy), 0.0, 1.0)
 
     trunk_col = np.array([0.055, 0.045, 0.030], np.float32)
@@ -149,9 +154,9 @@ def scene_forest(u, t):
     ang = TH * 11.0 + 0.8 * np.sin(TH * 4.0 + t * 0.28) + t * 0.20
     rays = (0.5 + 0.5 * np.sin(ang)) ** 3
     rays *= np.exp(-R / 0.55) * smoothstep(0.015, 0.09, R)
-    img += (rays * 0.48)[..., None] * np.array([1.0, 0.74, 0.40], np.float32)
+    img += (rays * 0.42)[..., None] * np.array([1.0, 0.74, 0.40], np.float32)
 
-    sun = np.exp(-(R / 0.055) ** 2) * 1.25 + np.exp(-(R / 0.18) ** 2) * 0.35
+    sun = np.exp(-(R / 0.055) ** 2) * 1.05 + np.exp(-(R / 0.18) ** 2) * 0.30
     img += sun[..., None] * np.array([1.0, 0.88, 0.62], np.float32)
 
     fog = np.roll(c["fog"], shift=(int(-t * 5.0) % H, int(t * 11.0) % W), axis=(0, 1))
@@ -187,8 +192,8 @@ def _init_ocean():
     sky = c_top * (1.0 - a) + c_mid * a
     sky = sky * (1.0 - b) + c_hor * b
     hd = np.sqrt((PX - 0.5 * W) ** 2 + (PY - hor * H) ** 2) / H
-    return dict(sky=sky, hd=hd, hor=hor, sand=0.90,
-                c1=noise(W, H, 5, 9, rng), c2=noise(W, H, 11, 18, rng), wn=noise(W, H, 9, 14, rng))
+    return dict(sky=sky, hd=hd, hor=hor, sand=0.88,
+                c1=noise(W, H, 3, 11, rng), c2=noise(W, H, 6, 20, rng), wn=noise(W, H, 8, 26, rng))
 
 
 def scene_ocean(u, t):
@@ -203,45 +208,47 @@ def scene_ocean(u, t):
     sky = c["sky"] + glow[..., None] * np.array([1.0, 0.60, 0.28], np.float32)
     sky += (np.exp(-(hd / 0.030) ** 2) * 0.95)[..., None] * np.array([1.0, 0.86, 0.62], np.float32)
 
-    n = (np.roll(c["c1"], shift=(0, int(t * 9) % W), axis=1) * 0.68
-         + np.roll(c["c2"], shift=(0, int(t * 16) % W), axis=1) * 0.32)
-    band = smoothstep(hor, hor - 0.30, NY) * smoothstep(0.02, 0.16, NY)
-    cm = smoothstep(0.50, 0.72, n) * band
-    lit = np.exp(-(hd / 0.38) ** 2)[..., None]
+    n = (np.roll(c["c1"], shift=(0, int(t * 7) % W), axis=1) * 0.62
+         + np.roll(c["c2"], shift=(0, int(t * 13) % W), axis=1) * 0.38)
+    band = smoothstep(hor, hor - 0.34, NY) * smoothstep(0.03, 0.20, NY)
+    cm = smoothstep(0.48, 0.78, n) * band * 0.70
+    lit = np.exp(-(hd / 0.42) ** 2)[..., None]
     ccol = (np.array([0.075, 0.065, 0.155], np.float32) * (1.0 - lit)
-            + np.array([0.92, 0.44, 0.26], np.float32) * lit)
-    sky = sky * (1.0 - 0.86 * cm[..., None]) + ccol * (0.86 * cm[..., None])
+            + np.array([0.90, 0.42, 0.25], np.float32) * lit)
+    sky = sky * (1.0 - cm[..., None]) + ccol * cm[..., None]
 
     dd = np.clip((NY - hor) / (sy - hor), 0.0005, 1.0)
-    persp = 1.0 / (dd + 0.075)
-    wob = np.roll(c["wn"], shift=(0, int(t * 6) % W), axis=1)
-    wave = np.sin(persp * 3.1 + t * 1.75 + (NX - 0.5) * (7.0 * dd + 2.2) + wob * 2.2)
-    wr = 0.5 + 0.5 * wave
-    w = np.exp(-dd * 3.4)[..., None]
-    oc = (np.array([0.028, 0.062, 0.110], np.float32) * (1.0 - w)
-          + np.array([0.66, 0.37, 0.27], np.float32) * w)
-    oc = oc * (0.60 + 0.85 * (wr ** 2))[..., None]
+    persp = 1.0 / (dd + 0.055)
+    wob = np.roll(c["wn"], shift=(0, int(t * 5) % W), axis=1)
+    phase = persp * 4.4 + t * 1.9 + wob * 1.6
+    wave = (np.sin(phase + (NX - 0.5) * (2.4 * dd + 0.8)) * 0.72
+            + np.sin(phase * 2.07 + 1.3) * 0.28)
+    wr = np.clip(0.5 + 0.5 * wave, 0.0, 1.0)
+    w = np.exp(-dd * 2.7)[..., None]
+    oc = (np.array([0.030, 0.065, 0.110], np.float32) * (1.0 - w)
+          + np.array([0.62, 0.35, 0.27], np.float32) * w)
+    oc = oc * (0.66 + 0.60 * (wr ** 1.6))[..., None]
 
-    path = np.exp(-((NX - 0.5) / (0.025 + 0.42 * dd)) ** 2)
-    glit = path * np.clip(wr, 0.0, 1.0) ** 7 * (1.0 - 0.55 * dd) * 2.4
+    path = np.exp(-((NX - 0.5) / (0.022 + 0.30 * dd)) ** 2)
+    glit = path * wr ** 6 * (1.0 - 0.5 * dd) * 1.9
     oc += glit[..., None] * np.array([1.0, 0.74, 0.44], np.float32)
 
     foam = np.zeros((H, W), np.float32)
     for k in range(3):
-        ph = (t * 0.15 + k / 3.0) % 1.0
-        df = 0.12 + 0.86 * (ph ** 1.7)
-        width = 0.020 + 0.075 * df
+        ph = (t * 0.16 + k / 3.0) % 1.0
+        df = 0.10 + 0.88 * (ph ** 1.8)
+        width = 0.012 + 0.050 * df
         line = np.exp(-((dd - df) / width) ** 2)
-        brk = 0.45 + 0.55 * (0.5 + 0.5 * np.sin(NX * 34.0 + k * 5.3 + t * 0.7 + wob * 4.0))
-        foam += line * brk * (0.85 - 0.45 * df)
+        brk = 0.55 + 0.45 * np.sin(NX * 17.0 + k * 5.3 + wob * 9.0 + t * 0.5)
+        foam += line * brk * (0.80 - 0.45 * df)
     foam = np.clip(foam, 0.0, 1.0)
-    oc += foam[..., None] * np.array([0.88, 0.86, 0.88], np.float32) * 0.85
+    oc += foam[..., None] * np.array([0.90, 0.88, 0.90], np.float32) * 0.75
 
     s = np.clip((NY - sy) / (1.0 - sy), 0.0, 1.0)
-    sand = np.zeros((H, W, 3), np.float32) + np.array([0.095, 0.078, 0.098], np.float32)
-    refl_w = np.exp(-((NX - 0.5) ** 2) / 0.09)
-    sand += (refl_w * np.exp(-s * 2.1) * 0.55)[..., None] * np.array([1.0, 0.55, 0.30], np.float32)
-    sand += (np.exp(-((NY - sy) / 0.010) ** 2) * 0.55)[..., None] * np.array([1.0, 0.72, 0.45], np.float32)
+    sand = np.zeros((H, W, 3), np.float32) + np.array([0.085, 0.070, 0.085], np.float32)
+    refl_w = np.exp(-((NX - 0.5) ** 2) / 0.055)
+    sand += (refl_w * np.exp(-s * 1.5) * 0.72)[..., None] * np.array([1.0, 0.56, 0.31], np.float32)
+    sand += (np.exp(-((NY - sy) / 0.007) ** 2) * 0.65)[..., None] * np.array([1.0, 0.74, 0.48], np.float32)
 
     w_o = smoothstep(hor - 0.004, hor + 0.004, NY) * (1.0 - smoothstep(sy - 0.004, sy + 0.004, NY))
     w_s = smoothstep(sy - 0.004, sy + 0.004, NY)
@@ -295,60 +302,82 @@ def _init_city():
 
     gy = np.arange(H, dtype=np.int32)[:, None]
     gx = np.arange(W, dtype=np.int32)[None, :]
-    cell = ((gy % 11) < 5) & ((gx % 9) < 4)
-    lit_small = (rng.random((H // 11 + 1, W // 9 + 1)) < 0.26).astype(np.float32)
-    lit_up = np.kron(lit_small, np.ones((11, 9), np.float32))[:H, :W]
-    brt = np.kron(rng.uniform(0.40, 1.0, lit_small.shape).astype(np.float32), np.ones((11, 9), np.float32))[:H, :W]
+    cell = ((gy % 14) < 7) & ((gx % 11) < 5)
+    lit_small = (rng.random((H // 14 + 1, W // 11 + 1)) < 0.30).astype(np.float32)
+    lit_up = np.kron(lit_small, np.ones((14, 11), np.float32))[:H, :W]
+    brt = np.kron(rng.uniform(0.35, 0.95, lit_small.shape).astype(np.float32), np.ones((14, 11), np.float32))[:H, :W]
     win = (cell & (lit_up > 0.5) & (far_mask > 0.5) & (near_mask < 0.5)).astype(np.float32) * brt
 
     g = smoothstep(0.0, y_st, NY)[..., None]
-    base = (np.array([0.040, 0.045, 0.082], np.float32) * (1.0 - g)
-            + np.array([0.085, 0.070, 0.105], np.float32) * g)
-    base = base * (1.0 - far_mask[..., None]) + np.array([0.060, 0.066, 0.098], np.float32) * far_mask[..., None]
-    base = base * (1.0 - near_mask[..., None]) + np.array([0.022, 0.026, 0.040], np.float32) * near_mask[..., None]
-    base += (win * 0.85)[..., None] * np.array([1.0, 0.70, 0.36], np.float32)
+    base = (np.array([0.045, 0.050, 0.090], np.float32) * (1.0 - g)
+            + np.array([0.115, 0.095, 0.135], np.float32) * g)
+    base = base * (1.0 - far_mask[..., None]) + np.array([0.075, 0.082, 0.120], np.float32) * far_mask[..., None]
+    base = base * (1.0 - near_mask[..., None]) + np.array([0.030, 0.034, 0.050], np.float32) * near_mask[..., None]
+    base += (win * 0.90)[..., None] * np.array([1.0, 0.70, 0.36], np.float32)
     road_w = smoothstep(y_st - 0.004, y_st + 0.004, NY)
-    base = base * (1.0 - road_w[..., None]) + np.array([0.020, 0.024, 0.036], np.float32) * road_w[..., None]
+    base = base * (1.0 - road_w[..., None]) + np.array([0.024, 0.028, 0.042], np.float32) * road_w[..., None]
 
     signs = []
     for cx, cy, sx, sy, col, f1, f2, ph in _CITY_SIGNS:
-        dx = np.abs(_LNX - cx) / sx
-        dy = np.abs(_LNY - cy) / sy
-        core = smoothstep(1.0, 0.55, np.maximum(dx, dy)).astype(np.float32)
-        halo = np.exp(-(dx ** 2 + dy ** 2) * 0.55).astype(np.float32)
-        signs.append((core, halo, np.asarray(col, np.float32), f1, f2, ph))
+        dx = np.abs(NX - cx) / sx
+        dy = np.abs(NY - cy) / sy
+        core = smoothstep(1.0, 0.74, np.maximum(dx, dy))
+        if sy > sx:
+            seg = 0.55 + 0.45 * smoothstep(-0.25, 0.25, np.sin(NY * 250.0 + ph * 3.0))
+        else:
+            seg = 0.55 + 0.45 * smoothstep(-0.25, 0.25, np.sin(NX * 230.0 + ph * 3.0))
+        halo = np.exp(-(dx ** 2 + dy ** 2) * 0.45)
+        arr = ((core * seg * 1.15 + halo * 0.40)[..., None] * np.asarray(col, np.float32)).astype(np.float32)
+        signs.append((arr, f1, f2, ph))
     lamps = []
     for cx, cy, r, col in _CITY_LAMPS:
-        d2 = ((_LNX - cx) / r) ** 2 + ((_LNY - cy) / r) ** 2
-        lamps.append((np.exp(-d2 * 3.2).astype(np.float32), np.exp(-d2 * 0.45).astype(np.float32),
-                      np.asarray(col, np.float32)))
+        d2 = ((NX - cx) / r) ** 2 + ((NY - cy) / r) ** 2
+        arr = ((np.exp(-d2 * 4.5) * 1.20 + np.exp(-d2 * 0.38) * 0.55)[..., None]
+               * np.asarray(col, np.float32)).astype(np.float32)
+        lamps.append(arr)
     return dict(base=base, y_st=y_st, road_w=road_w, signs=signs, lamps=lamps,
-                mist=np.clip(noise(W, H, 4, 7, rng) - 0.35, 0.0, 1.0))
+                mist=np.clip(noise(W, H, 4, 7, rng) - 0.40, 0.0, 1.0))
 
 
 def _city_emissive(t):
     c = CACHE["city"]
-    emis = np.zeros((LNH, LNW, 3), np.float32)
-    for core, halo, col, f1, f2, ph in c["signs"]:
+    emis = np.zeros((H, W, 3), np.float32)
+    for arr, f1, f2, ph in c["signs"]:
         fl = 0.80 + 0.20 * math.sin(t * f1 + ph) * (0.55 + 0.45 * math.sin(t * f2 + ph * 2.1))
-        emis += (core * 1.25 + halo * 0.42)[..., None] * (fl * col)
-    for core, halo, col in c["lamps"]:
-        emis += core[..., None] * (1.10 * col) + halo[..., None] * (0.50 * col)
+        emis += arr * np.float32(fl)
+    for arr in c["lamps"]:
+        emis += arr
     return emis
 
 
 def _road_reflection(emis, t, y_st):
-    rows_y = 2.0 * y_st - _LNY
-    ri = np.clip((rows_y * (LNH - 1)).astype(np.int32), 0, LNH - 1)
-    depth = np.clip((_LNY - y_st) / (1.0 - y_st), 0.0, 1.0)
-    jitter = (0.010 * np.sin(_LNY * 150.0 + t * 4.2)
-              + 0.006 * np.sin(_LNY * 330.0 - t * 6.5 + _LNX * 30.0)) * (0.25 + depth * 1.6)
-    ci = np.clip(((_LNX + jitter) * (LNW - 1)).astype(np.int32), 0, LNW - 1)
-    refl = emis[ri, ci] * (0.62 * (1.0 - 0.72 * depth))[:, :, None]
+    rows_y = 2.0 * y_st - NY
+    fy = np.clip(rows_y * (H - 1), 0.0, H - 1.001)
+    ry = fy.astype(np.int32)
+    wy = (fy - ry)[..., None]
+    depth = np.clip((NY - y_st) / (1.0 - y_st), 0.0, 1.0)
+    jitter = (0.0055 * np.sin(NY * 70.0 + t * 3.6)
+              + 0.0030 * np.sin(NY * 150.0 - t * 5.5 + NX * 12.0))
+    fx = np.clip((NX + jitter * (0.3 + depth * 1.4)) * (W - 1), 0.0, W - 1.001)
+    cx0 = fx.astype(np.int32)
+    wx = (fx - cx0)[..., None]
+    a = emis[ry, cx0]
+    b = emis[ry, cx0 + 1]
+    c_ = emis[ry + 1, cx0]
+    d = emis[ry + 1, cx0 + 1]
+    refl = (a * (1.0 - wx) + b * wx) * (1.0 - wy) + (c_ * (1.0 - wx) + d * wx) * wy
+    refl = refl * (0.70 * (1.0 - 0.70 * depth))[:, :, None]
     smear = refl.copy()
-    for k in (1, 2, 4, 8):
+    for k in (1, 2, 4, 8, 14):
         smear += np.roll(refl, shift=k, axis=0) * (0.55 / (1.0 + k))
-    return smear.astype(np.float32)
+    horiz = smear.copy()
+    wsum = 1.0
+    for k in (1, 2, 4, 8):
+        wk = 0.6 / (1.0 + k)
+        horiz += (np.roll(smear, shift=k, axis=1) + np.roll(smear, shift=-k, axis=1)) * wk
+        wsum += 2.0 * wk
+    horiz /= wsum
+    return (0.45 * smear + 0.55 * horiz).astype(np.float32)
 
 
 def scene_city(u, t):
@@ -358,27 +387,35 @@ def scene_city(u, t):
         CACHE["city"] = c
     emis = _city_emissive(t)
     img = c["base"].copy()
-    occ = smoothstep(c["y_st"] + 0.055, c["y_st"], NY)
-    for k in range(3):
-        img[..., k] += resize_f(np.ascontiguousarray(emis[..., k]), W, H) * occ
+    occ = smoothstep(c["y_st"] + 0.050, c["y_st"], NY)
+    img += emis * occ[..., None]
     refl = _road_reflection(emis, t, c["y_st"])
-    for k in range(3):
-        img[..., k] += resize_f(np.ascontiguousarray(refl[..., k]), W, H) * c["road_w"]
+    img += refl * c["road_w"][..., None]
     mist = np.roll(c["mist"], shift=(int(-t * 4.0) % H, int(t * 8.0) % W), axis=(0, 1))
-    img += (mist * 0.05)[..., None] * np.array([0.55, 0.65, 0.95], np.float32)
+    img += (mist * 0.04)[..., None] * np.array([0.55, 0.65, 0.95], np.float32)
+    sheen = smoothstep(c["y_st"], c["y_st"] + 0.05, NY) * 0.05
+    img += sheen[..., None] * np.array([0.45, 0.52, 0.85], np.float32)
     return img
 
 
 # --------------------------------------------------------------------------- scene 4: peaks
-def _ridge(base_y, amp, seed):
+def _ridge(base_y, amp, seed, detail=0.012):
     rng = np.random.default_rng(9100 + seed)
-    coarse = rng.random(26).astype(np.float32)
-    r = np.interp(np.linspace(0.0, 25.0, W), np.arange(26.0), coarse).astype(np.float32)
-    kernel = np.ones(41, np.float32) / 41.0
-    for _ in range(3):
-        r = np.convolve(np.pad(r, 20, mode="edge"), kernel, mode="valid")
+
+    def smooth1d(n_pts, kernel_w, passes):
+        r = rng.random(n_pts).astype(np.float32)
+        r = np.interp(np.linspace(0.0, n_pts - 1.0, W), np.arange(float(n_pts)), r).astype(np.float32)
+        kernel = np.ones(kernel_w, np.float32) / kernel_w
+        pad = kernel_w // 2
+        for _ in range(passes):
+            r = np.convolve(np.pad(r, pad, mode="edge"), kernel, mode="valid")
+        return r
+
+    r = smooth1d(48, 11, 2)
     r = (r - r.min()) / (r.max() - r.min() + 1e-6)
-    return (base_y + (r - 0.5) * amp).astype(np.float32)
+    r = r ** 1.12
+    d = smooth1d(170, 5, 1) - 0.5
+    return (base_y + (r - 0.5) * amp + d * detail).astype(np.float32)
 
 
 def _init_peaks():
@@ -394,9 +431,9 @@ def _init_peaks():
     warm = np.clip(neb * 2.2 - 1.0, 0.0, 1.0)[..., None]
     mw_col = (np.array([0.30, 0.28, 0.52], np.float32) * (1.0 - warm)
               + np.array([0.55, 0.36, 0.30], np.float32) * warm)
-    sky = sky + (band * dust)[..., None] * mw_col * 0.62
+    sky = sky + (band * dust)[..., None] * mw_col * 0.82
     sky = sky * (1.0 - 0.5 * band * np.clip(1.15 - neb * 1.9, 0.0, 1.0))[..., None]
-    return dict(sky=sky, r_far=_ridge(0.615, 0.085, 1), r_near=_ridge(0.705, 0.105, 2))
+    return dict(sky=sky, r_far=_ridge(0.630, 0.090, 1), r_near=_ridge(0.720, 0.115, 2))
 
 
 def scene_peaks(u, t):
@@ -424,6 +461,16 @@ def _init_stars():
     n = 2600
     x = rng.uniform(0, FW, n)
     y = rng.uniform(0, FH * 0.80, n)
+    ang = math.radians(26.0)
+    nb = 1000
+    s_par = rng.uniform(-0.05, 0.85, nb)
+    p_par = rng.normal(0.0, 0.075, nb)
+    bx = (0.30 + s_par * math.cos(ang) - p_par * math.sin(ang)) * FW
+    by = (0.10 + s_par * math.sin(ang) + p_par * math.cos(ang)) * FH * 0.80
+    keep = (bx >= 0) & (bx < FW - 1) & (by >= 0) & (by < FH * 0.80)
+    x = np.concatenate([x, bx[keep]])
+    y = np.concatenate([y, by[keep]])
+    n = len(x)
     m = rng.random(n) ** 2.6
     idx = (y.astype(np.int64) * FW + x.astype(np.int64)).astype(np.int64)
     big = np.argsort(m)[-60:]
@@ -497,13 +544,13 @@ def _meteor_layer(u):
 
 def _init_rain():
     rng = np.random.default_rng(3304)
-    n = 420
+    n = 520
     return dict(
         x0=(rng.uniform(-0.1, 1.1, n) * FW).astype(np.float32),
         y0=(rng.uniform(0, 1, n) * (FH + 240)).astype(np.float32),
-        ln=rng.uniform(18, 70, n).astype(np.float32),
+        ln=rng.uniform(24, 92, n).astype(np.float32),
         spd=rng.uniform(1400, 2500, n).astype(np.float32),
-        al=rng.uniform(0.10, 0.38, n).astype(np.float32),
+        al=rng.uniform(0.16, 0.55, n).astype(np.float32),
     )
 
 
@@ -539,7 +586,7 @@ def _rain_layer(t):
 
 def scene_extra(idx, u, t):
     if idx == 2:
-        return _rain_layer(t)[..., None] * (np.array([0.72, 0.82, 1.0], np.float32) * 0.42)
+        return _rain_layer(t)[..., None] * (np.array([0.74, 0.84, 1.0], np.float32) * 0.55)
     if idx == 3:
         stars = CACHE.get("stars")
         if stars is None:
@@ -745,7 +792,7 @@ def render_stills(out_dir, max_side=960):
     warmup()
     prev = Path(out_dir) / "preview"
     prev.mkdir(parents=True, exist_ok=True)
-    picks = [("scene1", 2.2), ("scene2", 2.2), ("scene3", 2.2), ("scene4", 2.1)]
+    picks = [("scene1", 2.2), ("scene2", 2.2), ("scene3", 2.2), ("scene4", 1.45)]
     times = [(name, local + i * SCENE_LEN) for i, (name, local) in enumerate(picks)]
     times.append(("transition-1-2", 4.5))
     for name, t in times:
