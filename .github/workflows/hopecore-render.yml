@@ -49,6 +49,19 @@ jobs:
           fi
           ls -la hopecore/out hopecore/out/preview || true
 
+      - name: Verify video
+        if: always()
+        run: |
+          if [ -f hopecore/out/make-it-in-this-world.mp4 ]; then
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of default=nw=1 hopecore/out/make-it-in-this-world.mp4 | tee /tmp/probe.txt
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,channels,sample_rate,duration -of default=nw=1 hopecore/out/make-it-in-this-world.mp4
+            grep -q "width=1080" /tmp/probe.txt
+            grep -q "height=1920" /tmp/probe.txt
+            grep -q "r_frame_rate=60/1" /tmp/probe.txt
+          else
+            echo "no MP4 in this run"
+          fi
+
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
