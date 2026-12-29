@@ -1,0 +1,36 @@
+{
+  "video": {
+    "file": "hopecore/out/make-it-in-this-world.mp4",
+    "width": 1080,
+    "height": 1920,
+    "fps": 60,
+    "duration_seconds": 18.0,
+    "aspect": "9:16"
+  },
+  "youtube_shorts": {
+    "title": "maybe we're going to make it in this world ✨ #hopecore #aesthetic #shorts",
+    "description": "take a second to breathe today. you're doing better than you think. 🌅✨\n\n#makeitinthisworld #hopecore #nostalgia #cinematic #aesthetic #fyp #shorts #peaceful",
+    "tags": ["hopecore", "make it in this world", "cinematic edit", "aesthetic", "nostalgia", "peaceful", "shorts"],
+    "visibility": "public",
+    "category": "People & Blogs",
+    "made_for_kids": false,
+    "high_quality_upload": true
+  },
+  "tiktok": {
+    "caption": "take a second to breathe today. you're doing better than you think. 🌅✨",
+    "hashtags": "#makeitinthisworld #hopecore #nostalgia #cinematic #aesthetic #fyp #shorts #peaceful",
+    "visibility": "public",
+    "category": "Entertainment",
+    "high_quality_upload": true,
+    "sound": "original"
+  },
+  "safe_zones": {
+    "text_area_x": [0.14, 0.86],
+    "text_area_y": [0.30, 0.58],
+    "note": "kept clear of TikTok/Shorts right-side buttons and bottom caption UI"
+  },
+  "captions": {
+    "tiktok_description": "take a second to breathe today. you're doing better than you think. 🌅✨",
+    "alt_text": "Golden-hour forest, twilight ocean waves, rainy neon street and a shooting star over a mountain ridge, with the words: maybe we really are going to make it in this world."
+  }
+}

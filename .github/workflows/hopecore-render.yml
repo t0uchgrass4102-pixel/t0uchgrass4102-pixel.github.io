@@ -1,0 +1,73 @@
+name: Render hopecore short
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview (stills + soundtrack) or full (MP4)"
+        default: "full"
+  push:
+    paths:
+      - "hopecore/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hopecore-render
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[hopecore-render]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg and Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-ebgaramond
+          python3 -m pip install --quiet --upgrade numpy pillow
+          python3 -c "import numpy, PIL; print('numpy', numpy.__version__, 'pillow', PIL.__version__)"
+          ffmpeg -version | head -n 1
+
+      - name: Render
+        run: |
+          MODE="preview"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="${{ github.event.inputs.mode }}"
+          fi
+          if echo "${{ github.event.head_commit.message }}" | grep -q '\[render\]'; then
+            MODE="full"
+          fi
+          echo "render mode: $MODE"
+          if [ "$MODE" = "full" ]; then
+            python3 hopecore/render.py --full --out hopecore/out
+          else
+            python3 hopecore/render.py --stills --out hopecore/out
+          fi
+          ls -la hopecore/out hopecore/out/preview || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hopecore-out
+          path: |
+            hopecore/out/make-it-in-this-world.mp4
+            hopecore/out/preview/
+            hopecore/out/soundtrack.wav
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add hopecore/out
+          if git diff --cached --quiet; then
+            echo "No render changes to commit"
+          else
+            git commit -m "Render hopecore short output [hopecore-render]"
+            git push
+          fi
