@@ -1,0 +1,9 @@
+Suggested posting text for the "Iron Boots" story short (40 s, 1080x1920, 30 fps):
+
+  Title:    he was cursed to stay on the ground… until everyone else floated away 🥾✨
+  Caption:  In a world with no gravity, Leo was the only one who couldn't fly. Turns out that was the whole point. 🌤️
+  Hashtags: #3danimation #pixarstyle #floatingislands #storytime #fantasy #pov #shorts #fyp
+
+Notes:
+- On-screen bold captions already carry every narrator line and all dialogue; if you want spoken voices, use the lines in story-script.md with separate voices for Narrator, Leo, Maya and the Warden in ElevenLabs.
+- Keep the original sound (the rendered score + SFX), upload at highest quality, visibility Public, category People & Blogs (YouTube) / Entertainment (TikTok).
