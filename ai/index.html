@@ -11,7 +11,7 @@
 <link rel="icon" id="favicon" href="data:,">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/ai/xies-icon.png">
-<link rel="preload" as="font" href="https://t0uchgrass4102-pixel.github.io/ai/fonts/greatvibes.ttf" type="font/ttf" crossorigin>
+<link rel="preload" as="font" href="/ai/fonts/greatvibes.ttf" type="font/ttf" crossorigin>
 <style>
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -1018,6 +1018,15 @@
   .quiz-choice b { display: inline-block; margin-right: 6px; color: #93c5fd; }
   .quiz-game.on { border-color: #60a5fa; background: #1d2a44; color: #fff; }
   #quizQ { width: 100%; min-height: 76px; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3650; background: #0d1422; color: #e8eefc; font: 500 .92rem/1.4 inherit; resize: vertical; }
+  /* Study timer */
+  .study-mode { text-align: center; font-weight: 800; font-size: .82rem; letter-spacing: .06em; text-transform: uppercase; color: #93c5fd; margin: 6px 0 2px; }
+  .study-mode.break { color: #86efac; }
+  .study-time { text-align: center; font-size: 3.4rem; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.05; margin: 4px 0 10px; }
+  .study-bar { height: 6px; border-radius: 999px; background: #1c2438; overflow: hidden; margin: 0 0 12px; }
+  .study-bar i { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #a78bfa); transition: width .25s linear; }
+  .study-bar.break i { background: linear-gradient(90deg, #22c55e, #86efac); }
+  .study-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .study-row .settings-btn, .study-row .ai-send { flex: 1 1 7em; }
   body.has-bg { animation: bgDrift 18s ease-in-out infinite alternate; }
   @keyframes bgDrift { from { background-position: 45% 45%; } to { background-position: 55% 55%; } }
   body.has-bg .start { background: rgba(8, 12, 20, .52); }
@@ -1422,6 +1431,136 @@
   @keyframes cbOpen{0%{transform:translate(-50%,-50%) scale(.2) rotateX(70deg);opacity:0}35%{transform:translate(-50%,-50%) scale(1) rotateX(0);opacity:1}80%{transform:translate(-50%,-50%) scale(1.03) rotateX(0);opacity:1}100%{transform:translate(-50%,-50%) scale(1) rotateX(0);opacity:0}}
   @keyframes cbScan{0%{transform:translateY(-100%)}100%{transform:translateY(100%)}}
   @keyframes cbLabel{0%{opacity:0;transform:translateY(14px)}20%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0}}
+  /* Xies 174 — neat finish: glassy bars, calm transitions, tidy tiles and clean focus rings */
+  .topbar { background: rgba(11, 14, 20, .82); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset; }
+  .navbar { background: rgba(15, 20, 31, .86); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
+  .tabstrip { background: rgba(11, 14, 20, .82); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .btn, .navbtn, .tab, .tile, .explore-btn, .go, .ai-chip, .ai-send { transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .1s ease; }
+  .btn:hover { background: #1c2536; border-color: #34435e; }
+  .navbtn:hover:not(:disabled) { background: #212b3d; }
+  .go:hover { background: #3b82f6; }
+  .explore-btn:hover { background: rgba(30, 41, 61, .9); border-color: #3a4a68; color: #e2e8f0; }
+  .tab:hover { background: #18202f; color: #dbe6ff; }
+  .tab.active { background: linear-gradient(180deg, #243149, #1e293b); color: #f8fafc; border-color: #3a4a66; box-shadow: 0 2px 12px rgba(0, 0, 0, .32); }
+  .tiles { gap: 11px; }
+  .tile { background: linear-gradient(180deg, #161e2e, #121927); border-color: #243149; box-shadow: 0 1px 0 rgba(255, 255, 255, .035) inset, 0 6px 18px rgba(0, 0, 0, .22); }
+  .tile:hover { border-color: #33425e; transform: translateY(-1px); box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 12px 26px rgba(0, 0, 0, .3); }
+  .tile:active { transform: scale(.97); }
+  .tile-icon { box-shadow: 0 6px 16px rgba(0, 0, 0, .28), 0 0 0 1px rgba(255, 255, 255, .08) inset; }
+  .start { background: radial-gradient(760px 440px at 50% -12%, #1b2a45 0%, #0d1118 62%); }
+  .start-logo { letter-spacing: .01em; text-shadow: 0 0 22px rgba(96, 165, 250, .35); }
+  .start-sub { color: #9aa8bf; }
+  #urlInput { transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+  #urlInput:hover { border-color: #33415a; }
+  .srv-pill { transition: border-color .16s ease, background-color .16s ease; }
+  .srv-pill:hover { border-color: #3a4a66; background: #131b2b; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+  .tab:focus-visible { outline-offset: 3px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #263349; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+  ::-webkit-scrollbar-thumb:hover { background: #36486a; border: 2px solid transparent; background-clip: content-box; }
+  .cookie { background: rgba(22, 29, 43, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .ai-form { box-shadow: 0 -1px 0 rgba(255, 255, 255, .03) inset; }
+  .ai-send:hover { filter: brightness(1.08); }
+  @media (prefers-reduced-motion: reduce) { .btn, .navbtn, .tab, .tile, .explore-btn, .go, .ai-chip, .ai-send { transition-duration: .01ms; } }
+  /* Xies 174 — calm, light start screen: Xies' own look with a clean landing-page feel */
+  #start { background: radial-gradient(800px 480px at 50% -10%, #eef2df 0%, #f6f3ec 55%, #efece2 100%); color: #1e2a1e; }
+  #start .start-logo { color: #f97316; text-shadow: none; }
+  #start .guest-chip { background: #e7eddf; border-color: #c9d6bd; color: #2f5a36; }
+  #start .start-sub { color: #4d5c4d; }
+  #start .tiles { gap: 10px; }
+  #start .tile { background: #fffef9; border-color: #d9d5c6; color: #233026; box-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 8px 18px rgba(40, 50, 30, .08); }
+  #start .tile:hover { border-color: #9fb58a; box-shadow: 0 12px 24px rgba(40, 50, 30, .13); }
+  #start .explore-btn { background: #fffef9; border-color: #d3d8c6; color: #33463a; }
+  #start .explore-btn:hover { background: #eef4e6; border-color: #a7bd90; color: #1d2b1f; }
+  #start .fm-btn { background: #2d5a3d; border-color: #2d5a3d; color: #f6f8ee; }
+  #start .start-note { color: #5c6b5c; }
+  #start .recent-head { color: #5c6b5c; }
+  .brand .dot { width: 20px; height: 20px; border-radius: 6px; background: #fff; color: #f97316; display: inline-grid; place-items: center; font-weight: 900; font-size: .78rem; box-shadow: 0 0 0 1px #d9d9d9, 0 4px 12px rgba(249, 115, 22, .22); }
+  .brand .dot::before { content: "X"; }
+  .joinlogo { background: #fff; color: #f97316; box-shadow: 0 0 0 1px #e5e7eb, 0 8px 18px rgba(249, 115, 22, .18); }
+  /* Xies 175 — the whole app wears the clean light look: cream chrome, deep green text, orange X */
+  body, .app { background: #f4f1e8; color: #1e2a1e; }
+  .topbar { background: rgba(250, 248, 240, .94); border-bottom-color: #ddd8c8; color: #1d2b1f; }
+  .brand { color: #1d2b1f; }
+  .srv-pill { background: #eef2e4; border-color: #cfd8c2; color: #33463a; }
+  .btn { background: #fffef9; border-color: #d3d8c6; color: #2b3d2f; }
+  .btn:hover { background: #eef4e6; border-color: #a7bd90; }
+  .btn[aria-pressed="true"] { background: #2d5a3d; border-color: #2d5a3d; color: #fff; }
+  .tabstrip { background: rgba(250, 248, 240, .94); border-bottom: 1px solid #e4dfd0; }
+  .tab { background: #efece2; color: #5a6b5a; }
+  .tab:hover { background: #e7eedd; color: #1d2b1f; }
+  .tab.active { background: #fffef9; color: #1d2b1f; border-color: #b9c9a6; box-shadow: 0 2px 10px rgba(40, 50, 30, .1); }
+  .navbar { background: rgba(246, 243, 236, .96); border-top-color: #e4dfd0; border-bottom-color: #e4dfd0; }
+  .navbtn { background: #fffef9; color: #2b3d2f; border: 1px solid #d9d5c6; }
+  .navbtn:hover:not(:disabled) { background: #eef4e6; }
+  #urlInput { background: #fffef9; border-color: #d3d8c6; color: #1d2b1f; }
+  .go { background: #2d5a3d; }
+  .go:hover { background: #24492f; }
+  .viewport { background: #f4f1e8; }
+  .progress::before { background: linear-gradient(90deg, transparent, #f97316, #2d5a3d, transparent); }
+  .cookie { background: rgba(255, 254, 249, .96); border-color: #d3d8c6; }
+  .cookie-copy { color: #4d5c4d; }
+  .cookie-copy strong { color: #1d2b1f; }
+  /* Xies 175 — clean white dashboard look (like a modern console), every feature and tile kept */
+  body, .app { background: #f3f4f6; color: #111827; }
+  .topbar { background: #ffffff; border-bottom: 1px solid #e5e7eb; color: #111827; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .brand { color: #111827; font-weight: 700; }
+  .srv-pill { background: #f3f4f6; border-color: #e5e7eb; color: #374151; }
+  .btn { background: #ffffff; border-color: #d1d5db; color: #374151; }
+  .btn:hover { background: #f3f4f6; border-color: #c7cdd4; }
+  .btn[aria-pressed="true"] { background: #111827; border-color: #111827; color: #ffffff; }
+  .tabstrip { background: #ffffff; border-bottom: 1px solid #e5e7eb; }
+  .tab { background: #f3f4f6; color: #6b7280; }
+  .tab:hover { background: #e5e7eb; color: #111827; }
+  .tab.active { background: #ffffff; color: #111827; border-color: #d1d5db; box-shadow: 0 1px 3px rgba(16, 24, 40, .08); }
+  .navbar { background: #ffffff; border-top: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb; }
+  .navbtn { background: #ffffff; color: #374151; border: 1px solid #e5e7eb; }
+  .navbtn:hover:not(:disabled) { background: #f3f4f6; }
+  #urlInput { background: #f9fafb; border-color: #e5e7eb; color: #111827; }
+  .go { background: #111827; color: #ffffff; }
+  .go:hover { background: #1f2937; }
+  .viewport { background: #f3f4f6; }
+  .progress::before { background: linear-gradient(90deg, transparent, #f97316, #f59e0b, transparent); }
+  #start { background: #f9fafb; color: #111827; }
+  #start .start-logo { color: #f97316; text-shadow: none; }
+  #start .guest-chip { background: #ffffff; border-color: #e5e7eb; color: #6b7280; }
+  #start .start-sub { color: #6b7280; }
+  #start .tile { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; color: #111827; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+  #start .tile:hover { border-color: #d1d5db; box-shadow: 0 6px 16px rgba(16, 24, 40, .08); }
+  #start .tile-icon { border-radius: 10px; box-shadow: none; }
+  #start .explore-btn { background: #ffffff; border-color: #e5e7eb; color: #374151; border-radius: 10px; }
+  #start .explore-btn:hover { background: #f3f4f6; border-color: #d1d5db; color: #111827; }
+  #start .fm-btn { background: #fff7ed; border-color: #fed7aa; color: #c2410c; }
+  #start .start-note { color: #6b7280; }
+  #start .recent-head { color: #6b7280; text-transform: uppercase; letter-spacing: .08em; font-size: .68rem; }
+  .xies-start-search { background: #ffffff !important; border: 1px solid #e5e7eb !important; border-radius: 12px !important; box-shadow: 0 1px 2px rgba(16, 24, 40, .05) !important; color: #6b7280 !important; }
+  .xies-start-search input { color: #111827 !important; }
+  .xies-start-search input::placeholder { color: #9ca3af !important; }
+  .xies-start-search svg { color: #9ca3af !important; }
+  .cookie { background: #ffffff; border-color: #e5e7eb; box-shadow: 0 12px 30px rgba(16, 24, 40, .12); }
+  .cookie-copy { color: #6b7280; }
+  .cookie-copy strong { color: #111827; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; }
+  /* Make the white dashboard win even when a custom background is turned on */
+  body.has-bg, body.has-bg .app { background: #f3f4f6 !important; }
+  .topbar, body.has-bg .topbar { background: #ffffff !important; color: #111827 !important; border-bottom: 1px solid #e5e7eb !important; }
+  .tabstrip, body.has-bg .tabstrip { background: #ffffff !important; border-bottom: 1px solid #e5e7eb !important; }
+  .navbar, body.has-bg .navbar { background: #ffffff !important; border-color: #e5e7eb !important; }
+  .viewport, body.has-bg .viewport { background: #f3f4f6 !important; }
+  #start, body.has-bg .start { background: #f9fafb !important; }
+  .brand { color: #111827 !important; }
+  .brand .dot { background: #ffffff !important; color: #f97316 !important; }
+  .btn { background: #ffffff !important; border-color: #d1d5db !important; color: #374151 !important; }
+  .btn[aria-pressed="true"] { background: #111827 !important; border-color: #111827 !important; color: #ffffff !important; }
+  .navbtn { background: #ffffff !important; border: 1px solid #e5e7eb !important; color: #374151 !important; }
+  #urlInput { background: #f9fafb !important; border-color: #e5e7eb !important; color: #111827 !important; }
+  .go { background: #111827 !important; color: #ffffff !important; }
+  .tab { background: #f3f4f6 !important; color: #6b7280 !important; }
+  .tab.active { background: #ffffff !important; color: #111827 !important; border-color: #d1d5db !important; }
+  .xies-start-search { background: #ffffff !important; }
+  .xies-start-search input { color: #111827 !important; }
 </style>
 </head>
 <body>
@@ -1429,29 +1568,31 @@
   <div class="joincard">
     <div class="joinlogo">X</div>
     <h1>Xies</h1>
-    <p>Join with your email. Owner emails get everything and Developer tools.</p>
+    <p>Join with your email. Developer emails get everything unlimited and Developer tools.</p>
     <form class="joinform" id="joinForm">
       <div class="rc-field">
         <label for="joinEmail">Your email</label>
         <input id="joinEmail" type="email" placeholder="name@school.org" autocomplete="email" autocapitalize="off" spellcheck="false">
       </div>
       <div class="rc-field">
-        <label for="joinCode">Activation code (owner emails can skip this)</label>
-        <input id="joinCode" type="text" placeholder="Today's code, if the owner gave you one" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <label for="joinCode">Activation code (B, C, D or F — developer emails skip this)</label>
+        <input id="joinCode" type="text" placeholder="Today's B, C, D or F code" autocomplete="off" autocapitalize="off" spellcheck="false">
       </div>
       <button type="submit">Join Xies</button>
     </form>
-    <p class="review-note" id="joinMsg">Enter your email to join. Today's code or yesterday's code works (A–F codes; spaces and dashes are fine); owner emails are unlimited.</p>
+    <p class="review-note" id="joinMsg">Enter your email and today's code (B, C, D or F — yesterday's code also works, spaces and dashes are fine). Developer emails skip the code.</p>
+    <p class="review-note" id="joinCodesHelp"><b>B</b> — everything for 1 year (a little limited)<br><b>C</b> — limited for 1 week<br><b>D</b> — very limited for 1 day (no Re-cloak or Looper)<br><b>F</b> — view only for 1 day (no AI, no Re-cloak or Looper)<br><b>A is locked</b> — only developer emails get everything unlimited, and Developer tools only open for the developer email.</p>
     <p class="review-note">Your email is shared with the Xies owner through the Xies Server so they can see who joined, see if you are online and send you a message. Nothing is sold or shown to anyone else.</p>
-    <p class="review-note">The owner's secret number also opens Developer tools.</p>
+    <p class="review-note">The developer's daily secret number in the code box gives everything unlimited (Developer tools still need the developer email).</p>
   </div>
 </div>
 <div class="app">
   <header class="topbar">
     <div class="brand"><span class="dot"></span>Xies<button class="srv-pill" id="srvPill" type="button" title="Server status"><span class="srv-dot" id="srvDot"></span><span id="srvPillText">Servers…</span></button></div>
     <div class="top-actions">
-      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Xies AI">AI</button>
+      <button class="btn" id="aiBtn" type="button" aria-pressed="false" title="Ask Super AI">AI</button>
       <button class="btn" id="quizBtn" type="button" title="Quiz helper for Blooket, Gimkit and Kahoot">Quiz</button>
+      <button class="btn" id="studyBtn" type="button" title="Study timer with break reminders">Study</button>
       <button class="btn" id="adsBtn" type="button" aria-pressed="true" title="Block ads and trackers">Ads</button>
       <button class="btn" id="settingsBtn" type="button" aria-pressed="false" aria-label="Settings" title="Settings">⚙</button>
       <button class="btn" id="cloakBtn" type="button" aria-pressed="false">Cloak</button>
@@ -1510,10 +1651,10 @@
     </div>
   </div>
 
-  <section class="ai" id="aiPanel" aria-label="Xies AI study helper" aria-hidden="true">
+  <section class="ai" id="aiPanel" aria-label="Super AI study helper" aria-hidden="true">
     <header class="ai-head">
       <div>
-        <h2 class="ai-title" id="aiTitle">Xies AI</h2>
+        <h2 class="ai-title" id="aiTitle">Super AI</h2>
         <span class="ai-context" id="aiContext">Study helper</span>
       </div>
       <div class="ai-head-actions">
@@ -1527,6 +1668,7 @@
           <option value="fast">Fast</option>
           <option value="balanced">Balanced</option>
           <option value="deep">Deep</option>
+          <option value="super">Super</option>
         </select>
       </label>
       <label>Time
@@ -1545,6 +1687,7 @@
           <option value="fast">Fast</option>
           <option value="balanced">Balanced</option>
           <option value="deep">Deep</option>
+          <option value="super">Super</option>
         </select>
       </label>
       <label>Time
@@ -1576,10 +1719,10 @@
     </div>
     <div class="ai-log" id="aiLog" aria-live="polite"></div>
     <form class="ai-form" id="aiForm">
-      <textarea id="aiInput" rows="1" placeholder="Ask about homework or this page…" aria-label="Message Xies AI"></textarea>
+      <textarea id="aiInput" rows="1" placeholder="Ask Super AI about homework or this page…" aria-label="Message Super AI"></textarea>
       <button class="ai-send" id="aiSend" type="submit">Ask</button>
     </form>
-    <div class="ai-foot" id="aiFoot">Free AI · Balanced · up to 25s</div>
+    <div class="ai-foot" id="aiFoot">Super AI · Balanced · up to 25s</div>
     <input type="file" id="screenFile" accept="image/*" hidden>
   </section>
 
@@ -1757,12 +1900,13 @@
         <div class="setting-row">
           <div>
             <strong>AI thinking strength</strong>
-            <span class="setting-desc">Fast answers quickly. Deep uses the reasoning model, a bigger answer budget and a longer wait.</span>
+            <span class="setting-desc">Fast answers quickly. Balanced is the everyday helper. Deep uses the reasoning model, a bigger answer budget and a longer wait. Super thinks the longest and gives the biggest, most careful answer.</span>
           </div>
           <select id="aiStrength" aria-label="AI thinking strength">
             <option value="fast">Fast</option>
             <option value="balanced">Balanced</option>
             <option value="deep">Deep</option>
+            <option value="super">Super</option>
           </select>
         </div>
         <div class="setting-row">
@@ -1798,13 +1942,13 @@
           <span class="settings-badge">On</span>
         </div>
         <div class="setting-row">
-          <div><strong>AI API keys</strong><span class="setting-desc">Optional: use your own API key and pick any AI model; keys stay on this device. Xies AI is completely free without one.</span></div>
+          <div><strong>AI API keys</strong><span class="setting-desc">Optional: use your own API key and pick any AI model; keys stay on this device. Super AI is completely free without one.</span></div>
           <button class="settings-btn" id="apiKeyBtn" type="button">Open</button>
         </div>
         <div class="setting-row" style="display:block">
           <div>
             <strong>Personal AI key &amp; daily limit (optional)</strong>
-            <span class="setting-desc">Optional: paste your own AI API key (saved only on this device) or set a daily request limit. Xies AI is completely free — no key needed and no daily limit by default.</span>
+            <span class="setting-desc">Optional: paste your own AI API key (saved only on this device) or set a daily request limit. Super AI is completely free — no key needed and no daily limit by default.</span>
           </div>
           <div class="bg-url-row" style="margin-top:8px">
             <input id="dailyKey" class="access-input" type="text" placeholder="Paste your own AI API key (optional)" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -1828,44 +1972,12 @@
           <button class="settings-btn" id="looperBtn" type="button">Open</button>
         </div>
         <div class="setting-row rc-hidden" id="devRow">
-          <div><strong>Developer tools</strong><span class="setting-desc">Today's secret number, A–F codes and email access.</span></div>
+          <div><strong>Developer tools</strong><span class="setting-desc">Today's secret number, B, C, D and F codes and email access.</span></div>
           <button class="settings-btn" id="devToolsBtn" type="button">Open</button>
         </div>
         <div class="setting-row">
           <div><strong>Fix Xies</strong><span class="setting-desc">Fix the website yourself, or save a website fix.</span></div>
           <button class="settings-btn" id="fixBtn" type="button">Open</button>
-        </div>
-        <div class="setting-row" style="display:block">
-          <div>
-            <strong>Xies Server</strong>
-            <span class="setting-desc">Optional free servers for faster pages and full games: Cloudflare Workers, Render, Deno or Oracle. Add more than one and Xies switches if one goes down. Leave blank for free relays.</span>
-          </div>
-          <div class="bg-url-row">
-            <input id="serverUrl" class="access-input" type="text" inputmode="url" placeholder="https://one.workers.dev, https://two.onrender.com" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button class="ai-send" id="serverSave" type="button">Save</button>
-          </div>
-          <p class="review-note" id="serverNote">No server yet. Xies uses free relays and fast video APIs.</p>
-          <details class="free-server" id="freeServer" style="margin-top:8px;border:1px solid rgba(127,127,127,.25);border-radius:12px;padding:8px 10px">
-            <summary style="cursor:pointer;font-weight:700;font-size:.85rem">Free servers (free forever, $0)</summary>
-            <div class="free-card" style="margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)">
-              <strong style="font-size:.83rem">Cloudflare Workers — easiest, no card needed</strong>
-              <p style="margin:4px 0;font-size:.78rem;line-height:1.45;opacity:.85">100,000 requests/day, always on. Open dash.cloudflare.com → Workers &amp; Pages → Create → Worker, paste the Xies Server code, tap Deploy, copy the workers.dev address it gives you, paste it into Xies Server above and tap Save.</p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="settings-btn" id="copyWorkerBtn" type="button">Copy server code</button>
-                <a class="settings-btn" href="/xies-server.js" download="xies-server.js" style="text-decoration:none">Download file</a>
-                <a class="settings-btn" href="/xies-server.js" target="_blank" rel="noopener" style="text-decoration:none">Open server code</a>
-              </div>
-            </div>
-            <div class="free-card" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)">
-              <strong style="font-size:.83rem">Oracle Cloud Always Free (best free VPS)</strong>
-              <p style="margin:4px 0;font-size:.78rem;line-height:1.45;opacity:.85">Up to 4 Arm cores and 24 GB RAM in total (1 big VM or up to 4 small ones), plus 2 small AMD VMs, 200 GB storage and 10 TB outbound per month. Card needed only to verify, stays free inside those limits. Run node server/node-server.mjs on the VM and paste its https:// address into Xies Server above.</p>
-            </div>
-            <div class="free-card" style="margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(127,127,127,.08)">
-              <strong style="font-size:.83rem">Google Cloud always free (backup server)</strong>
-              <p style="margin:4px 0;font-size:.78rem;line-height:1.45;opacity:.85">One small e2-micro VM (1 GB RAM, 30 GB disk, 1 GB free outbound per month, US regions). Card needed. Run node server/node-server.mjs on it and paste its https:// address into Xies Server above.</p>
-            </div>
-            <p class="review-note" style="margin-top:8px">Add more than one free server and Xies checks each one, uses the fastest healthy server first, switches to the next if one goes down, then falls back to free relays. Nothing here costs money.</p>
-          </details>
         </div>
         <div class="setting-row">
           <div><strong>Update log</strong><span class="setting-desc">See what changed in every Xies update.</span></div>
@@ -2004,7 +2116,7 @@
           <button class="settings-btn" id="loopStart" type="button">Start looper</button>
           <button class="settings-btn" id="loopClear" type="button">Clear saved clip</button>
         </div>
-        <p class="review-note">The looper plays your clip in a full-screen loop behind the cloaked browser bar. Press Esc or double-tap to come back. A D access code locks Re-cloak and Looper.</p>
+        <p class="review-note">The looper plays your clip in a full-screen loop behind the cloaked browser bar. Press Esc or double-tap to come back. A D or F access code locks Re-cloak and Looper (F also turns AI off).</p>
       </div>
     </div>
   </div>
@@ -2020,12 +2132,17 @@
         <p class="review-note" id="devDate"></p>
         <p class="review-note" id="devOwner"></p>
         <div id="devCodes"></div>
+        <div class="rc-row" style="margin-top:10px">
+          <div class="rc-field"><label for="devCmd">Dev command — runs instantly</label><input id="devCmd" type="text" maxlength="160" placeholder="help · status · lock · maint on · msg everyone hi · flash hi · confetti · blacklist name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <button class="settings-btn" id="devCmdRun" type="button">Run</button>
+        </div>
+        <p class="review-note" id="devCmdNote">Type a command and press Enter — it runs at once and the answer shows right here.</p>
         <p class="review-note" style="margin-top:12px">Email access (shared through Xies Server when it is set, else on this device):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devPersonEmail">Email</label><input id="devPersonEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
         </div>
         <div class="rc-row" style="margin-top:8px">
-          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="A">A · Everything · 1 day</option><option value="B">B · Everything · 7 days</option><option value="C">C · Everything · 1 hour</option><option value="D">D · AI only · 1 day</option><option value="E">E · Everything · 30 days</option><option value="F">F · Everything · 1 year</option></select></div>
+          <div class="rc-field"><label for="devPersonTier">Access</label><select id="devPersonTier"><option value="B">B · Everything for 1 year · a little limited · no dev tools</option><option value="C">C · Limited for 1 week · no dev tools</option><option value="D">D · Very limited for 1 day · no Re-cloak or Looper</option><option value="F">F · View only for 1 day · no AI, no Re-cloak or Looper</option></select></div>
           <div class="rc-field"><label for="devPersonDays">Extra days (0 = use tier)</label><input id="devPersonDays" type="number" min="0" max="365" value="0"></div>
         </div>
         <div class="rc-row" style="margin-top:10px">
@@ -2047,11 +2164,22 @@
           <div class="rc-field"><label for="devMsgAll">Message everyone</label><input id="devMsgAll" type="text" maxlength="140" placeholder="Type a short message for everyone" autocomplete="off"></div>
           <button class="settings-btn" id="devMsgAllSend" type="button">Send</button>
         </div>
+        <div class="rc-row" style="margin-top:8px">
+          <div class="rc-field"><label for="devFlashText">Flash to everyone</label><input id="devFlashText" type="text" maxlength="120" placeholder="A big message across everyone's Xies, instantly" autocomplete="off"></div>
+          <button class="settings-btn" id="devFlashSend" type="button">Flash</button>
+          <button class="settings-btn" id="devConfetti" type="button">Confetti</button>
+        </div>
+        <div class="rc-row" style="margin-top:8px">
+          <button class="settings-btn" id="devMsgTest" type="button">Test instant message</button>
+          <button class="settings-btn" id="devCopyReport" type="button">Copy access report</button>
+        </div>
+        <p class="review-note" id="devLiveNote">Live messages: connecting…</p>
         <p class="review-note" id="devMsgNote"></p>
+        <div id="devSent"></div>
         <p class="review-note" style="margin-top:12px">Blacklist (blocked emails can never join again unless you unblacklist them):</p>
         <div class="rc-row">
           <div class="rc-field"><label for="devBlacklistEmail">Email to blacklist (instant)</label><input id="devBlacklistEmail" type="email" placeholder="name@school.org" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
-          <div class="rc-field"><label for="devBlacklistTier">After unblacklist, new code gives</label><select id="devBlacklistTier"><option value="A">A · Everything · 1 day</option><option value="B">B · Everything · 7 days</option><option value="C">C · Everything · 1 hour</option><option value="D">D · AI only · 1 day</option><option value="E">E · Everything · 30 days</option><option value="F">F · Everything · 1 year</option></select></div>
+          <div class="rc-field"><label for="devBlacklistTier">After unblacklist, new code gives</label><select id="devBlacklistTier"><option value="B">B · Everything for 1 year · a little limited · no dev tools</option><option value="C">C · Limited for 1 week · no dev tools</option><option value="D">D · Very limited for 1 day · no Re-cloak or Looper</option><option value="F">F · View only for 1 day · no AI, no Re-cloak or Looper</option></select></div>
         </div>
         <div class="rc-row" style="margin-top:8px"><button class="settings-btn" id="devBlacklistAdd" type="button">Blacklist instantly</button></div>
         <div id="devBlacklist"></div>
@@ -2090,10 +2218,35 @@
     </div>
   </div>
 
+  <div class="settings" id="studyPanel" aria-hidden="true">
+    <div class="settings-card" role="dialog" aria-modal="true" aria-label="Study timer">
+      <header class="settings-head">
+        <div><h2>Study timer</h2><span class="settings-sub">Focus, take a break, repeat · stays inside Xies</span></div>
+        <button class="ai-icon" id="studyClose" type="button" aria-label="Close study timer">×</button>
+      </header>
+      <div class="settings-body">
+        <div class="rc-row">
+          <div class="rc-field"><label for="studyFocus">Focus length</label><select id="studyFocus"><option value="15">15 minutes</option><option value="20">20 minutes</option><option value="25">25 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="50">50 minutes</option><option value="60">60 minutes</option></select></div>
+          <div class="rc-field"><label for="studyBreak">Break length</label><select id="studyBreak"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="15">15 minutes</option><option value="20">20 minutes</option></select></div>
+        </div>
+        <div class="study-mode" id="studyMode">Focus · ready</div>
+        <div class="study-time" id="studyTime">25:00</div>
+        <div class="study-bar" id="studyBar"><i id="studyBarFill"></i></div>
+        <div class="study-row">
+          <button class="ai-send" id="studyStart" type="button">Start</button>
+          <button class="settings-btn" id="studyPause" type="button">Pause</button>
+          <button class="settings-btn" id="studyReset" type="button">Reset</button>
+        </div>
+        <p class="review-note" id="studyNote">Pick your focus and break time, then tap Start. A gentle chime plays when it is time to switch. Your timer keeps going even if you close this panel.</p>
+        <p class="review-note" id="studyToday">Focus sessions finished today: 0</p>
+      </div>
+    </div>
+  </div>
+
   <div class="settings" id="apiKeyPanel" aria-hidden="true">
     <div class="settings-card" role="dialog" aria-modal="true" aria-label="AI API keys">
       <header class="settings-head">
-        <div><h2>AI API keys</h2><span class="settings-sub">Optional · Xies AI is completely free without a key</span></div>
+        <div><h2>AI API keys</h2><span class="settings-sub">Optional · Super AI is completely free without a key</span></div>
         <button class="ai-icon" id="apiKeyClose" type="button" aria-label="Close AI API keys">×</button>
       </header>
       <div class="settings-body">
@@ -2176,6 +2329,6 @@
   </div>
 </div>
 
-<script src="/ai/app.js?v=142&b=1"></script>
+<script src="/ai/app.js?v=175&b=1"></script>
 </body>
 </html>

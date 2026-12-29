@@ -11,12 +11,19 @@
     return { html: '<!DOCTYPE html>\n' + clone.outerHTML, script: script };
   })();
 
+  // A site script that fails a promise with a plain object is not a Xies error: settle it
+  // quietly instead of letting it surface as an unhandled error in the page.
+  window.addEventListener('unhandledrejection', (e) => {
+    try {
+      if (e && e.reason && !(e.reason instanceof Error)) e.preventDefault();
+    } catch (err) {}
+  });
+
   const PROXIES = [
     (u) => 'https://proxy.cors.dev/' + u,
     (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
     (u) => 'https://api.allorigins.win/get?url=' + encodeURIComponent(u),
-    (u) => 'https://cors.eu.org/' + u,
-    (u) => 'https://test.cors.workers.dev/?' + u
+    (u) => 'https://cors.eu.org/' + u
   ];
 
   const PIPED_APIS = [
@@ -65,6 +72,35 @@
     'https://xies.t0uchgrass-4102.workers.dev',
     'https://xies-backup.t0uchgrass-4102.workers.dev'
   ];
+  // Every Xies Server request carries the Xies key, so a Xies Server only answers Xies:
+  // nobody else can use the free servers as their own proxy or spend their daily requests.
+  const XIES_SERVER_KEY = 'xies-7c4e91a2';
+  const XIES_PAGE_PATH = 'x.' + XIES_SERVER_KEY + '/';
+  function xiesPageUrl(srv, url) { return srv + '/p/' + XIES_PAGE_PATH + url; }
+  function xiesFetchUrl(srv, url) { return srv + '/fetch?url=' + encodeURIComponent(url) + '&k=' + XIES_SERVER_KEY; }
+  function xiesIsServerUrl(u) {
+    try {
+      const s = typeof u === 'string' ? u : (u && u.url ? u.url : String(u && u.href ? u.href : u));
+      const h = new URL(s, location.href).hostname.toLowerCase();
+      return /(^|\.)t0uchgrass-4102\.workers\.dev$/.test(h);
+    } catch (e) { return false; }
+  }
+  function xiesKeyInit(input, init) {
+    if (!xiesIsServerUrl(input)) return init;
+    try {
+      const h = new Headers(input && input.url ? input.headers : undefined);
+      if (init && init.headers) new Headers(init.headers).forEach((v, k) => h.set(k, v));
+      h.set('X-Xies-Key', XIES_SERVER_KEY);
+      return Object.assign({}, init || {}, { headers: h });
+    } catch (e) { return init; }
+  }
+  function xiesOriginBase() {
+    try {
+      const o = String(location.origin || '');
+      if (/^https?:\/\//i.test(o)) return o;
+    } catch (e) {}
+    return 'https://xies.org';
+  }
 
   const GAME_HOSTS = ['fortnite.com', 'roblox.com', 'scottgames.com', 'fnaffree.io', 'fivenightsatfreddysgame.io', 'minecraft.net', 'newgrounds.com',
     'poki.com', 'crazygames.com', 'coolmathgames.com', 'friv.com', 'y8.com', 'miniclip.com', 'silvergames.com',
@@ -74,10 +110,14 @@
   const QUICK_LINKS = [
     { name: 'YouTube', url: 'https://www.youtube.com/', color: '#ef4444', letter: 'Y' },
     { name: 'TikTok', url: 'https://www.tiktok.com/', color: '#ec4899', letter: 'T' },
-    { name: 'Roblox', url: 'https://now.gg/games/roblox-mini-games.html', color: '#e11d48', letter: 'R' },
+    { name: 'Roblox', url: 'https://www.roblox.com/', color: '#e11d48', letter: 'R' },
     { name: 'Fortnite', url: 'https://www.fortnite.com/', color: '#8b5cf6', letter: 'F' },
     { name: 'Minecraft', url: 'https://www.minecraft.net/', color: '#16a34a', letter: 'M' },
     { name: 'Music', url: '', action: 'music', color: '#1db954', letter: '\u266b' },
+    { name: 'Games', url: '', action: 'games', color: 'linear-gradient(135deg,#7c3aed,#ec4899)', letter: 'G' },
+    { name: 'Movies', url: '', action: 'movies', color: 'linear-gradient(135deg,#db2777,#f59e0b)', letter: 'M' },
+    { name: 'Soundboard', url: '', action: 'sound', color: 'linear-gradient(135deg,#0ea5e9,#22c55e)', letter: 'S' },
+    { name: 'FreeMilk AI', url: '', action: 'ai', color: 'linear-gradient(135deg,#6366f1,#a855f7)', letter: 'AI' },
     { name: 'Kick', url: 'https://kick.com/', color: '#22c55e', letter: 'K' },
     { name: 'Twitch', url: 'https://www.twitch.tv/', color: '#9146ff', letter: 'T' },
     { name: 'Snapchat', url: 'https://www.snapchat.com/', color: '#facc15', letter: 'S' },
@@ -85,12 +125,25 @@
     { name: 'Discord', url: 'https://discord.com/', color: '#5865f2', letter: 'D' },
     { name: 'FNAF', url: 'https://fnaffree.io/', color: '#7c3aed', letter: 'F' },
     { name: 'FNF', url: 'https://www.crazygames.com/game/friday-night-funkin', color: '#facc15', letter: 'F' },
+    { name: 'Poki', url: 'https://poki.com/', color: '#8b5cf6', letter: 'P' },
+    { name: 'CrazyGames', url: 'https://www.crazygames.com/', color: '#f97316', letter: 'C' },
+    { name: 'Blooket', url: 'https://www.blooket.com/', color: '#0ea5e9', letter: 'B' },
+    { name: 'Gimkit', url: 'https://www.gimkit.com/', color: '#22c55e', letter: 'G' },
+    { name: 'Kahoot', url: 'https://kahoot.it/', color: '#7c3aed', letter: 'K' },
+    { name: 'Chess', url: 'https://www.chess.com/', color: '#64748b', letter: 'C' },
+    { name: 'Slither.io', url: 'https://slither.io/', color: '#16a34a', letter: 'S' },
+    { name: '1v1.LOL', url: 'https://1v1.lol/', color: '#ef4444', letter: '1' },
     { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Main_Page', color: '#3b82f6', letter: 'W' },
+    { name: 'BBC News', url: 'https://www.bbc.com/news', color: '#dc2626', letter: 'B' },
+    { name: 'Gutenberg', url: 'https://www.gutenberg.org/', color: '#b45309', letter: 'G' },
+    { name: 'NASA', url: 'https://www.nasa.gov/', color: '#1d4ed8', letter: 'N' },
+    { name: 'GitHub', url: 'https://github.com/', color: '#334155', letter: 'G' },
     { name: 'Bing', url: 'https://www.bing.com/', color: '#f97316', letter: 'B' },
     { name: 'Hacker News', url: 'https://news.ycombinator.com/', color: '#fb923c', letter: 'H' },
     { name: 'W3Schools', url: 'https://www.w3schools.com/', color: '#22c55e', letter: 'W' },
     { name: 'MDN', url: 'https://developer.mozilla.org/', color: '#64748b', letter: 'M' },
-    { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' }
+    { name: 'Example', url: 'https://example.com/', color: '#a78bfa', letter: 'E' },
+    { name: 'ElWeb', url: 'https://elweb-upfql7.freebuff.site/app#/ai', color: '#38bdf8', letter: 'E' }
   ];
 
   const AD_HOSTS = [
@@ -499,7 +552,7 @@
     music: 'https://music.youtube.com/',
     amazon: 'https://www.amazon.com/',
     github: 'https://github.com/',
-    roblox: 'https://now.gg/games/roblox-mini-games.html',
+    roblox: 'https://www.roblox.com/',
     fortnite: 'https://www.fortnite.com/',
     minecraft: 'https://www.minecraft.net/',
     fnf: 'https://www.crazygames.com/game/friday-night-funkin',
@@ -742,7 +795,9 @@
     if (typeof it.views === 'number') views = it.views;
     else if (typeof it.viewCount === 'number') views = it.viewCount;
     else if (it.views !== undefined && it.views !== null && it.views !== '' && !isNaN(Number(it.views))) views = Number(it.views);
+    if (views !== null && Number(views) < 0) views = null;
     const dur = Number(it.duration || it.lengthSeconds || 0);
+    const pub = it.uploadedDate || it.publishedText || '';
     return {
       id: id,
       title: title.slice(0, 120),
@@ -750,7 +805,7 @@
       thumb: thumb,
       duration: dur > 0 ? dur : 0,
       views: views,
-      published: String(it.uploadedDate || it.publishedText || it.uploaded || '').slice(0, 30)
+      published: String(pub === null || pub === undefined ? '' : pub).slice(0, 30)
     };
   }
 
@@ -854,10 +909,10 @@
     const cands = [];
     try {
       healthyServers().slice(0, 2).forEach((s) => {
-        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
-        cands.push(s + '/fetch?url=' + encodeURIComponent(target));
+        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target) + '&k=' + XIES_SERVER_KEY);
+        cands.push(xiesFetchUrl(s, target));
       });
-      healthyServers().slice(0, 1).forEach((s) => cands.push(s + '/p/' + target));
+      healthyServers().slice(0, 1).forEach((s) => cands.push(xiesPageUrl(s, target)));
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
     cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
@@ -947,7 +1002,7 @@
       INVIDIOUS_APIS.forEach((b) => urls.push(b + '/api/v1/trending?region=US'));
     }
     if (srv) {
-      const proxied = urls.slice(0, 4).map((u) => srv + '/fetch?url=' + encodeURIComponent(u));
+      const proxied = urls.slice(0, 4).map((u) => xiesFetchUrl(srv, u));
       proxied.forEach((u) => urls.push(u));
     }
     const norm = (data) => {
@@ -967,7 +1022,7 @@
     const out = (await firstVideos(tasks)).slice(0, 24);
     if (srv) {
       out.forEach((v) => {
-        if (v.thumb && /^https?:\/\//i.test(v.thumb) && v.thumb.indexOf(srv + '/p/') !== 0) v.thumb = srv + '/p/' + v.thumb;
+        if (v.thumb && /^https?:\/\//i.test(v.thumb) && v.thumb.indexOf(srv + '/p/') !== 0) v.thumb = xiesPageUrl(srv, v.thumb);
       });
     }
     ytCache.set(key, out);
@@ -975,76 +1030,330 @@
     return out;
   }
 
+  function ytHubAgo(s) {
+    let t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    t = t.replace(/\bseconds?\b/gi, 's').replace(/\bminutes?\b/gi, 'min').replace(/\bhours?\b/gi, 'h')
+      .replace(/\bdays?\b/gi, 'd').replace(/\bweeks?\b/gi, 'wk').replace(/\bmonths?\b/gi, 'mo').replace(/\byears?\b/gi, 'yr');
+    return t.replace(/(\d)\s+(s|min|h|d|wk|mo|yr)\b/g, '$1$2');
+  }
+  function ytHubHue(s) {
+    let h = 0;
+    const t = String(s || 'YouTube');
+    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 360;
+    return h;
+  }
+
+  // The YouTube hub looks and works like YouTube's own home page inside Xies: the dark
+  // YouTube look (guide button, logo, search bar with the mic, Create, Notifications and
+  // the avatar), the left guide (Home, Shorts, Subscriptions, You, Explore, More from
+  // YouTube, Report history, Settings and Help), the topic chips and the video grid.
+  // Every guide button opens that page on YouTube inside Xies, every chip searches YouTube
+  // right in the hub and every video plays inside Xies. On a Chromebook it stays light:
+  // fewer cards, pictures only load as you scroll, and no animations or shadows.
   function ytHubDoc(opts) {
     const optsSafe = opts || {};
     const qText = String(optsSafe.query || '').trim().slice(0, 100);
     const q = escapeHtml(qText);
     const videos = Array.isArray(optsSafe.videos) ? optsSafe.videos : null;
     const failed = !!optsSafe.failed;
-    let cards = '';
-    if (videos) {
-      cards = videos.map((v) => {
-        const thumb = v.thumb ? ' style="background-image:url(&quot;' + escapeHtml(v.thumb) + '&quot;)"' : '';
-        const meta = [];
-        if (v.author) meta.push(escapeHtml(v.author));
-        const views = fmtViews(v.views);
-        if (views) meta.push(escapeHtml(views));
-        if (v.published) meta.push(escapeHtml(v.published));
-        return '<button class="card" type="button" data-id="' + escapeHtml(v.id) + '">' +
-          '<span class="thumb"' + thumb + '>' + (v.duration ? '<span class="dur">' + fmtDur(v.duration) + '</span>' : '') + '</span>' +
-          '<span class="meta"><strong>' + escapeHtml(v.title) + '</strong><span>' + meta.join(' \u00b7 ') + '</span></span></button>';
-      }).join('');
+    let light = false;
+    try { light = cbModeOn() || cbIsChromebook(); } catch (e) { light = false; }
+    const list = videos ? videos.slice(0, light ? 12 : 24) : null;
+    const svg = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+    const ico = {
+      menu: svg('<path d="M4 6.5h16M4 12h16M4 18.5h16"/>'),
+      search: svg('<circle cx="11" cy="11" r="6.4"/><path d="m15.8 15.8 4.2 4.2"/>'),
+      mic: svg('<rect x="9" y="3.6" width="6" height="10" rx="3"/><path d="M5.6 11.4a6.4 6.4 0 0 0 12.8 0"/><path d="M12 17.8v2.8"/>'),
+      clear: svg('<path d="M6.2 6.2l11.6 11.6M17.8 6.2 6.2 17.8"/>'),
+      create: svg('<rect x="2.8" y="6.4" width="12.6" height="11.2" rx="2.6"/><path d="m15.4 10.4 5.4-2.9v9l-5.4-2.9z"/><path d="M9.1 9.4v5.2M6.5 12h5.2"/>'),
+      bell: svg('<path d="M6.4 16.6V11a5.6 5.6 0 0 1 11.2 0v5.6l1.7 2.1H4.7z"/><path d="M10 19.6a2 2 0 0 0 4 0"/>'),
+      home: svg('<path d="M4 10.8 12 4.4l8 6.4V19a1.6 1.6 0 0 1-1.6 1.6h-3.6v-5.6H9.2v5.6H5.6A1.6 1.6 0 0 1 4 19z"/>'),
+      shorts: svg('<rect x="6.4" y="3.6" width="11.2" height="16.8" rx="3.4"/><path d="m10.4 9.2 4.4 2.8-4.4 2.8z" fill="currentColor" stroke="none"/>'),
+      subs: svg('<rect x="3.5" y="8" width="17" height="12" rx="2.4"/><path d="M7.4 4.8h9.2M9.8 3.2h4.4"/><path d="m10.6 11.2 4 2.4-4 2.4z" fill="currentColor" stroke="none"/>'),
+      history: svg('<path d="M4.4 12a7.6 7.6 0 1 0 2.5-5.6"/><path d="M4.4 4.8v3.7h3.7"/><path d="M12 8.2v4.1l2.8 1.7"/>'),
+      playlist: svg('<path d="M4 6.4h11M4 10.9h11M4 15.4h7"/><path d="m15.4 13.4 4.4 2.9-4.4 2.9z" fill="currentColor" stroke="none"/>'),
+      clock: svg('<circle cx="12" cy="12" r="8"/><path d="M12 7.6V12l3 1.8"/>'),
+      like: svg('<path d="M7 10.4v9.2H4.4v-9.2z"/><path d="M7 10.4 10.4 4a2 2 0 0 1 3.7 1v4h4.6a1.8 1.8 0 0 1 1.8 2.2l-1.3 6.3a2 2 0 0 1-2 1.6H7"/>'),
+      down: svg('<path d="M12 4.2v10"/><path d="m7.9 10.1 4.1 4.1 4.1-4.1"/><path d="M5 19.2h14"/>'),
+      live: svg('<circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><path d="M8.2 8a5.6 5.6 0 0 0 0 8"/><path d="M15.8 8a5.6 5.6 0 0 1 0 8"/><path d="M5.4 5.2a9.4 9.4 0 0 0 0 13.6"/><path d="M18.6 5.2a9.4 9.4 0 0 1 0 13.6"/>'),
+      gaming: svg('<path d="M7.4 8h9.2a4 4 0 0 1 3.8 5.2l-.7 2.4a2.4 2.4 0 0 1-4.3.7L14 15H10l-1.4 1.3a2.4 2.4 0 0 1-4.3-.7l-.7-2.4A4 4 0 0 1 7.4 8z"/><path d="M8 10.8v3M6.5 12.3h3"/><circle cx="15.7" cy="11.5" r=".8" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13.3" r=".8" fill="currentColor" stroke="none"/>'),
+      podcasts: svg('<circle cx="12" cy="8.6" r="3"/><path d="M9.4 13.2c0 2.4-1.3 4.6-1.3 4.6h7.8s-1.3-2.2-1.3-4.6"/><path d="M6.5 16.4h11"/>'),
+      premium: svg('<circle cx="12" cy="12" r="8.4"/><path d="m10.4 8.8 5 3.2-5 3.2z" fill="currentColor" stroke="none"/>'),
+      studio: svg('<rect x="3.2" y="5" width="17.6" height="13" rx="2.4"/><path d="m10.4 9.2 4.4 2.8-4.4 2.8z" fill="currentColor" stroke="none"/>'),
+      music: svg('<circle cx="8" cy="16.8" r="2.4"/><circle cx="17.4" cy="15" r="2.4"/><path d="M10.4 16.8V6.2l9.4-2v10.8"/>'),
+      kids: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="m10 8.4 5.6 3.6-5.6 3.6z" fill="currentColor" stroke="none"/>'),
+      report: svg('<path d="M6 4.6v15.8"/><path d="M6 5.6h11l-2.2 3.6L17 12.8H6"/>'),
+      gear: svg('<circle cx="12" cy="12" r="2.9"/><path d="M12 3.8v2.1M12 18.1v2.1M4.9 7.9l1.8 1.1M17.3 15l1.8 1.1M4.9 16.1l1.8-1.1M17.3 9l1.8-1.1"/>'),
+      help: svg('<circle cx="12" cy="12" r="8.2"/><path d="M9.7 9.6a2.5 2.5 0 1 1 3.8 2.1c-.9.6-1.5 1.1-1.5 2.2"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/>'),
+      chev: svg('<path d="m9.5 6.5 5.5 5.5-5.5 5.5"/>')
+    };
+    const navItem = (it, on) => '<button type="button" class="nv' + (on ? ' on' : '') + '" data-u="' + escapeHtml(it.u) + '"' + (on ? ' aria-current="page"' : '') + '>' + it.ic + '<span class="lb">' + it.lb + '</span></button>';
+    const navGrp = (g) => '<button type="button" class="hd" data-tg="' + g.id + '" aria-expanded="' + (g.open ? 'true' : 'false') + '"><span class="lb">' + g.lb + '</span><span class="chev">' + ico.chev + '</span></button>' +
+      '<div class="grp" id="' + g.id + '"' + (g.open ? '' : ' hidden') + '>' + g.items.map((it) => navItem(it, false)).join('') + '</div>';
+    const topNav = [
+      { ic: ico.home, lb: 'Home', u: 'https://www.youtube.com/' },
+      { ic: ico.shorts, lb: 'Shorts', u: 'https://www.youtube.com/shorts' },
+      { ic: ico.subs, lb: 'Subscriptions', u: 'https://www.youtube.com/feed/subscriptions' }
+    ];
+    const groups = [
+      { id: 'gYou', lb: 'You', open: true, items: [
+        { ic: ico.history, lb: 'History', u: 'https://www.youtube.com/feed/history' },
+        { ic: ico.playlist, lb: 'Playlists', u: 'https://www.youtube.com/feed/playlists' },
+        { ic: ico.clock, lb: 'Watch later', u: 'https://www.youtube.com/playlist?list=WL' },
+        { ic: ico.like, lb: 'Liked videos', u: 'https://www.youtube.com/playlist?list=LL' },
+        { ic: ico.down, lb: 'Downloads', u: 'https://www.youtube.com/feed/downloads' }
+      ] },
+      { id: 'gExplore', lb: 'Explore', open: true, items: [
+        { ic: ico.live, lb: 'Live', u: 'https://www.youtube.com/live' },
+        { ic: ico.gaming, lb: 'Gaming', u: 'https://www.youtube.com/gaming' },
+        { ic: ico.podcasts, lb: 'Podcasts', u: 'https://www.youtube.com/podcasts' }
+      ] },
+      { id: 'gMore', lb: 'More from YouTube', open: false, items: [
+        { ic: ico.premium, lb: 'YouTube Premium', u: 'https://www.youtube.com/premium' },
+        { ic: ico.studio, lb: 'YouTube Studio', u: 'https://studio.youtube.com/' },
+        { ic: ico.music, lb: 'YouTube Music', u: 'https://music.youtube.com/' },
+        { ic: ico.kids, lb: 'YouTube Kids', u: 'https://www.youtubekids.com/' }
+      ] }
+    ];
+    const bottomNav = [
+      { ic: ico.report, lb: 'Report history', u: 'https://www.youtube.com/reporthistory' },
+      { ic: ico.gear, lb: 'Settings', u: 'https://www.youtube.com/account' },
+      { ic: ico.help, lb: 'Help', u: 'https://support.google.com/youtube' }
+    ];
+    const sideHtml = '<nav class="side" id="side" aria-label="YouTube guide">' +
+      topNav.map((it, i) => navItem(it, i === 0 && !qText)).join('') +
+      '<hr>' + navGrp(groups[0]) + navGrp(groups[1]) +
+      '<hr>' + navGrp(groups[2]) +
+      '<hr>' + bottomNav.map((it) => navItem(it, false)).join('') +
+      '</nav>';
+    const chipsList = ['', 'Gaming', 'Music', 'Dhar Mann', 'Storytelling', 'Mixes', 'Shelters', 'Secondary schools', 'Field goals', 'Indie pop music', 'Seasons', 'Live', 'Podcasts', 'News', 'Comedy'];
+    const chipsHtml = chipsList.map((c) => {
+      const on = c ? qText.toLowerCase() === c.toLowerCase() : !qText;
+      return '<button type="button" class="cp' + (on ? ' on' : '') + '" data-q="' + escapeHtml(c) + '"' + (on ? ' aria-pressed="true"' : '') + '>' + escapeHtml(c || 'All') + '</button>';
+    }).join('');
+    let gridHtml = '';
+    if (list === null) {
+      let sk = '';
+      const n = light ? 4 : 8;
+      for (let i = 0; i < n; i++) sk += '<div class="sk" aria-hidden="true"><div class="skth"></div><div class="skl"></div><div class="skl s2"></div></div>';
+      gridHtml = '<div class="grid">' + sk + '</div>';
+    } else if (!list.length) {
+      gridHtml = '<div class="empty"><strong>' + (qText ? 'No videos for \u201c' + q + '\u201d' : 'No videos came back') + '</strong>' +
+        '<p>' + (failed || !videos.length ? 'No videos came back from the free video servers. Try again in a moment.' : 'Nothing to show yet. Try again in a moment.') + '</p>' +
+        '<button class="retry" id="retry" type="button">Try again</button></div>';
+    } else {
+      gridHtml = '<div class="grid">' + list.map((v) => {
+        const ch = String(v.author || '');
+        const views = String(fmtViews(v.views) || '').replace(/ views$/, '');
+        const ago = ytHubAgo(v.published || '');
+        const meta = [views, ago].filter(Boolean).join(' \u00b7 ');
+        const img = v.thumb ? '<img loading="lazy" decoding="async" src="' + escapeHtml(v.thumb) + '" alt="">' : '';
+        const dur = v.duration ? '<span class="dur">' + fmtDur(v.duration) + '</span>' : '';
+        return '<button class="card" type="button" data-u="https://www.youtube.com/watch?v=' + encodeURIComponent(v.id) + '">' +
+          '<span class="thumb">' + img + dur + '</span>' +
+          '<span class="vm"><span class="vav" style="background:hsl(' + ytHubHue(ch) + ',46%,40%)">' + escapeHtml(ch.charAt(0).toUpperCase() || '?') + '</span>' +
+          '<span class="vt"><strong>' + escapeHtml(v.title) + '</strong>' + (ch ? '<span>' + escapeHtml(ch) + '</span>' : '') + (meta ? '<span>' + escapeHtml(meta) + '</span>' : '') + '</span></span></button>';
+      }).join('') + '</div>';
     }
-    let status = '';
-    if (videos === null) {
-      status = '<p class="note">Loading ' + (qText ? 'results for \u201c' + q + '\u201d' : 'trending videos') + '\u2026</p>';
-    } else if (failed || !videos.length) {
-      status = '<p class="note">No videos came back from the free video servers. Try again in a moment.</p>' +
-        '<button class="retry" id="retry" type="button">Try again</button>';
-    }
-    const heading = qText ? 'Results for \u201c' + q + '\u201d' : 'Trending on YouTube';
+    let avLetter = '';
+    try { const em = storageGet('xies_rc_email') || ''; avLetter = String(em).charAt(0).toUpperCase(); } catch (e) {}
+    const avatar = /[A-Z0-9]/.test(avLetter) ? escapeHtml(avLetter) : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.4" r="4.1"/><path d="M4.4 20.6a7.6 7.6 0 0 1 15.2 0z"/></svg>';
+    const playLogo = '<svg viewBox="0 0 24 17" aria-hidden="true"><rect width="24" height="17" rx="4.4" fill="#f00"/><path d="M9.6 4.7v7.6l6.3-3.8z" fill="#fff"/></svg>';
+    const menus = '<div class="menu" id="mCreate" hidden>' +
+      '<div class="mhd">Create</div>' +
+      '<button type="button" data-u="https://www.youtube.com/upload">Upload video</button>' +
+      '<button type="button" data-u="https://studio.youtube.com/">Go live</button>' +
+      '</div>' +
+      '<div class="menu" id="mBell" hidden>' +
+      '<div class="mhd">Notifications</div>' +
+      '<p class="mnote">Sign in to YouTube to see your notifications and updates.</p>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/notifications">Open notifications</button>' +
+      '</div>' +
+      '<div class="menu" id="mAcc" hidden>' +
+      '<div class="mhd">Account</div>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/you">Your channel</button>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/history">History</button>' +
+      '<button type="button" data-u="https://www.youtube.com/feed/playlists">Playlists</button>' +
+      '<button type="button" data-u="https://www.youtube.com/account">Settings</button>' +
+      '</div>';
+    const css = `
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:#0f0f0f;color:#f1f1f1;font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100vh;overflow-x:hidden}
+button{font:inherit;cursor:pointer;color:inherit}
+svg{display:block}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;height:56px;padding:0 12px 0 4px;background:#0f0f0f}
+.ib{appearance:none;border:0;background:transparent;color:#f1f1f1;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;padding:0}
+.ib:hover{background:rgba(255,255,255,.1)}
+.ib svg{width:24px;height:24px}
+.logo{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:4px 8px 4px 2px;flex:0 0 auto}
+.logo .pl svg{width:28px;height:20px}
+.logo .wd{font-size:1.2rem;font-weight:800;letter-spacing:-.055em;line-height:1;color:#fff}
+.search{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;max-width:640px;margin:0 auto}
+.sfw{display:flex;flex:1 1 auto;min-width:0;height:40px}
+.sbox{display:flex;align-items:center;flex:1 1 auto;min-width:0;height:40px;border:1px solid #303030;border-right:0;border-radius:20px 0 0 20px;background:#121212;padding:0 2px 0 14px}
+.sbox:focus-within{border-color:#1c62b9}
+#q{flex:1 1 auto;min-width:0;height:100%;border:0;background:transparent;color:#f1f1f1;font:500 .96rem/1 inherit;outline:none;-webkit-appearance:none;appearance:none}
+#q::placeholder{color:#888}
+#q::-webkit-search-cancel-button{display:none}
+.clr{width:32px;height:32px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;padding:0}
+.clr:hover{background:rgba(255,255,255,.1)}
+.clr svg{width:18px;height:18px}
+.sgo{flex:0 0 auto;width:64px;height:40px;border:1px solid #303030;border-radius:0 20px 20px 0;background:#222;color:#f1f1f1;display:grid;place-items:center;padding:0}
+.sgo:hover{background:#303030}
+.sgo svg{width:22px;height:22px}
+.mic{background:#181818}
+.mic:hover{background:#272727}
+.mic.on{background:#1c62b9}
+.tr{display:flex;align-items:center;gap:2px;flex:0 0 auto;margin-left:auto}
+.av{width:32px;height:32px;border-radius:50%;border:0;background:#6b4fa8;color:#fff;font-weight:700;font-size:.82rem;display:grid;place-items:center;margin-left:6px;padding:0;flex:0 0 auto}
+.av svg{width:19px;height:19px}
+.sfbtn{display:none}
+.shell{display:flex;align-items:flex-start;min-height:calc(100vh - 56px)}
+.side{position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto;flex:0 0 216px;width:216px;padding:0 8px 28px;scrollbar-width:thin}
+body.noside .side{display:none}
+.nv{display:flex;align-items:center;gap:14px;width:100%;height:40px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#f1f1f1;font-size:.9rem;font-weight:500;text-align:left;white-space:nowrap}
+.nv:hover{background:rgba(255,255,255,.1)}
+.nv.on{background:#272727}
+.nv svg{width:22px;height:22px;flex:0 0 auto}
+.nv .lb{overflow:hidden;text-overflow:ellipsis}
+.hd{display:flex;align-items:center;gap:4px;width:100%;border:0;background:transparent;color:#f1f1f1;padding:8px 12px 4px;font-size:.92rem;font-weight:600;text-align:left}
+.hd .chev{display:grid;place-items:center;margin-left:2px}
+.hd .chev svg{width:16px;height:16px}
+.hd[aria-expanded="true"] .chev{transform:rotate(90deg)}
+hr{border:0;border-top:1px solid #272727;margin:8px 0}
+.main{flex:1 1 auto;min-width:0;padding:0 20px 48px 16px}
+.chips{position:sticky;top:56px;z-index:10;display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;background:#0f0f0f;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.cp{flex:0 0 auto;height:32px;padding:0 12px;border:0;border-radius:8px;background:#272727;color:#f1f1f1;font-size:.8rem;font-weight:500;white-space:nowrap}
+.cp:hover{background:#3a3a3a}
+.cp.on{background:#f1f1f1;color:#0f0f0f}
+.rhead{margin:0 0 14px;font-size:.92rem;color:#aaa}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:26px 16px}
+.card{display:block;width:100%;border:0;border-radius:12px;background:transparent;padding:0;text-align:left;color:#f1f1f1}
+.thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#222}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.card:hover .thumb img{opacity:.92}
+.dur{position:absolute;right:6px;bottom:6px;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.82);color:#fff;font-size:.72rem;font-weight:600}
+.vm{display:flex;gap:10px;padding:10px 2px 0}
+.vav{width:36px;height:36px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;color:#fff;font-size:.86rem;font-weight:700}
+.vt{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:3px}
+.vt strong{font-size:.94rem;font-weight:600;line-height:1.32;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vt span{font-size:.8rem;color:#aaa;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sk{display:block;width:100%}
+.skth{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:#222}
+.skl{display:block;height:14px;margin-top:10px;border-radius:6px;background:#222}
+.skl.s2{width:56%;margin-top:8px;height:12px}
+.empty{padding:38px 8px;text-align:center;color:#aaa}
+.empty strong{display:block;color:#f1f1f1;font-size:1rem;margin-bottom:6px}
+.empty p{margin:0 auto;max-width:420px;font-size:.86rem;line-height:1.5}
+.retry{margin-top:14px;height:36px;padding:0 16px;border:0;border-radius:18px;background:#f1f1f1;color:#0f0f0f;font-size:.84rem;font-weight:700}
+.menu{position:fixed;right:12px;top:54px;z-index:40;min-width:216px;max-width:calc(100vw - 24px);padding:8px;border-radius:12px;background:#282828;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.menu .mhd{padding:6px 10px 4px;font-size:.78rem;font-weight:700;color:#aaa}
+.menu .mnote{margin:0;padding:0 10px 8px;font-size:.8rem;line-height:1.4;color:#aaa}
+.menu button{display:block;width:100%;margin:0;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#f1f1f1;font-size:.88rem;text-align:left;white-space:nowrap}
+.menu button:hover{background:rgba(255,255,255,.1)}
+.toast{position:fixed;left:50%;bottom:26px;z-index:60;transform:translateX(-50%);max-width:86vw;padding:10px 14px;border-radius:8px;background:#323232;color:#fff;font-size:.82rem;line-height:1.35;text-align:center}
+.scrim{display:none;position:fixed;left:0;right:0;top:56px;bottom:0;z-index:24;background:rgba(0,0,0,.55)}
+body.navopen .scrim{display:block}
+body.light *{transition:none!important;animation:none!important;box-shadow:none!important}
+body.light .side{flex-basis:196px;width:196px}
+body.light .nv{height:36px;font-size:.86rem}
+body.light .nv svg{width:20px;height:20px}
+body.light .grid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 12px}
+body.light .menu{box-shadow:none;border:1px solid #3a3a3a}
+@media (max-width:820px){
+.side{position:fixed;left:0;top:56px;bottom:0;width:260px;max-width:84vw;z-index:30;height:auto;transform:translateX(-100%);background:#0f0f0f}
+body.navopen .side{transform:none}
+body.noside .side{display:block}
+.main{padding:0 12px 40px}
+.search{display:none;position:fixed;left:0;right:0;top:56px;z-index:22;max-width:none;margin:0;padding:6px 12px 10px;background:#0f0f0f}
+body.sfind .search{display:flex}
+body.sfind .chips{top:112px}
+.sfbtn{display:grid}
+.create,.bell{display:none}
+.grid,body.light .grid{grid-template-columns:1fr;gap:20px 0}
+}
+`;
+    const js = `
+(function(){
+function $(id){return document.getElementById(id);}
+function send(o){try{parent.postMessage(Object.assign({source:"xies"},o),"*");}catch(e){}}
+function closeMenus(){Array.prototype.forEach.call(document.querySelectorAll(".menu"),function(m){m.hidden=true;});}
+function closeAll(){closeMenus();document.body.classList.remove("navopen");document.body.classList.remove("sfind");}
+function go(u){closeAll();if(u)send({type:"navigate",url:u});}
+function toast(m){var t=$("toast");if(!t)return;t.textContent=m;t.hidden=false;if(window.__ytToast)clearTimeout(window.__ytToast);window.__ytToast=setTimeout(function(){t.hidden=true;},2800);}
+var f=$("sf"),q=$("q");
+if(f){f.addEventListener("submit",function(e){e.preventDefault();var v=q?String(q.value||"").trim():"";if(!v){if(q)q.focus();return;}go("https://www.youtube.com/results?search_query="+encodeURIComponent(v));});}
+var clr=$("clr");
+if(clr&&q){clr.addEventListener("click",function(){q.value="";q.focus();clr.hidden=true;});}
+var sfbtn=$("sfbtn");
+if(sfbtn){sfbtn.addEventListener("click",function(){var on=document.body.classList.toggle("sfind");if(on&&q){try{q.focus();}catch(e){}}closeMenus();});}
+var mic=$("mic");
+if(mic){mic.addEventListener("click",function(){
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR){toast("Voice search is not available here \u2014 type your search instead.");if(q)q.focus();return;}
+try{
+var r=new SR();r.lang="en-US";r.interimResults=false;r.maxAlternatives=1;
+mic.classList.add("on");toast("Listening\u2026 speak your search now");
+r.onresult=function(ev){try{var t=ev.results[0][0].transcript;if(q)q.value=t;mic.classList.remove("on");go("https://www.youtube.com/results?search_query="+encodeURIComponent(t));}catch(e){}};
+r.onerror=function(){mic.classList.remove("on");toast("Voice search needs your microphone \u2014 type your search instead.");};
+r.onend=function(){mic.classList.remove("on");};
+r.start();
+}catch(e){mic.classList.remove("on");toast("Voice search needs your microphone \u2014 type your search instead.");}
+});}
+function menuFor(id){if(id==="createBtn")return "mCreate";if(id==="bellBtn")return "mBell";if(id==="avBtn")return "mAcc";return "";}
+document.addEventListener("click",function(e){
+var t=e.target;if(!t||!t.closest)return;
+var tg=t.closest("[data-tg]");
+if(tg){var g=$(tg.getAttribute("data-tg"));if(g){var hid=g.hidden;g.hidden=!hid;tg.setAttribute("aria-expanded",hid?"true":"false");}return;}
+var u=t.closest("[data-u]");
+if(u){var url=u.getAttribute("data-u");if(url)go(url);return;}
+var ch=t.closest("[data-q]");
+if(ch){var qq=ch.getAttribute("data-q")||"";if(!qq)go("https://www.youtube.com/");else go("https://www.youtube.com/results?search_query="+encodeURIComponent(qq));return;}
+var mb=t.closest("#menu,#scrim");
+if(mb){if(mb.id==="scrim"){document.body.classList.remove("navopen");return;}closeMenus();if(window.matchMedia&&window.matchMedia("(max-width:820px)").matches)document.body.classList.toggle("navopen");else document.body.classList.toggle("noside");return;}
+var tgm=t.closest("#createBtn,#bellBtn,#avBtn");
+if(tgm){var mid=menuFor(tgm.id),m=mid?$(mid):null;var was=!!(m&&!m.hidden);closeMenus();document.body.classList.remove("sfind");if(m&&!was)m.hidden=false;return;}
+if(t.closest(".menu")){closeMenus();return;}
+closeMenus();
+});
+document.addEventListener("keydown",function(e){if(e&&e.key==="Escape"){closeAll();}});
+var r=$("retry");
+if(r){r.addEventListener("click",function(){send({type:"reload"});});}
+})();
+`;
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>YouTube</title><style>' +
-      '*{box-sizing:border-box}html,body{min-height:100%;margin:0}' +
-      'body{background:#fff;color:#0f0f0f;font-family:Roboto,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}' +
-      'header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid #e5e5e5;font-size:.9rem;font-weight:700;background:#fff}' +
-      'header i{display:inline-block;width:11px;height:11px;margin-right:6px;border-radius:50%;background:#ff0000}' +
-      'main{padding:14px 12px 30px;max-width:900px;margin:0 auto}' +
-      'form{display:flex;gap:8px;margin:0 auto 16px;max-width:640px}' +
-      'input{flex:1;min-width:0;height:42px;border-radius:22px;border:1px solid #d3d3d3;background:#fff;color:#0f0f0f;padding:0 16px;font:inherit;font-size:.92rem;outline:none}' +
-      'input:focus{border-color:#1a73e8;box-shadow:0 0 0 2px rgba(26,115,232,.2)}' +
-      'button{font:inherit;cursor:pointer}' +
-      'form button{appearance:none;border:0;border-radius:22px;height:42px;padding:0 16px;background:#ff0000;color:#fff;font-size:.85rem;font-weight:700}' +
-      '.home{appearance:none;border:1px solid #d3d3d3;border-radius:999px;background:#fff;color:#0f0f0f;padding:6px 12px;font-size:.74rem;font-weight:600}' +
-      'h1{margin:0 0 14px;font-size:.9rem;font-weight:500;color:#606060}' +
-      'p.note{color:#606060;font-size:.84rem;line-height:1.5;margin:10px 0}' +
-      '.grid{display:flex;flex-direction:column;gap:14px}' +
-      '.card{appearance:none;display:flex;flex-direction:row;gap:12px;text-align:left;padding:0;border:0;background:transparent;color:#0f0f0f;align-items:flex-start}' +
-      '.card:active{opacity:.85}' +
-      '.thumb{position:relative;display:block;flex:0 0 168px;width:168px;aspect-ratio:16/9;border-radius:10px;background:#e5e5e5 center/cover no-repeat;overflow:hidden}' +
-      '.thumb::before{content:"\u25B6";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(255,255,255,.8);font-size:1.1rem}' +
-      '.thumb[style]{background-color:#000}.thumb[style]::before{display:none}' +
-      '.dur{position:absolute;right:5px;bottom:5px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.85);color:#fff;font-size:.68rem;font-weight:700}' +
-      '.meta{display:flex;flex-direction:column;gap:4px;min-width:0;padding-top:2px}' +
-      '.meta strong{font-size:1rem;font-weight:500;line-height:1.3;color:#0f0f0f;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
-      '.meta span{font-size:.78rem;color:#606060;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
-      '.retry{appearance:none;border:1px solid #d3d3d3;border-radius:999px;background:#fff;color:#0f0f0f;padding:8px 14px;font-size:.78rem;font-weight:600;margin-top:4px}' +
-      '@media(max-width:540px){.thumb{flex-basis:132px;width:132px}.meta strong{font-size:.86rem}}' +
-      '</style></head><body>' +
-      '<header><span style="color:#0f0f0f;font-size:1.05rem;font-weight:700;letter-spacing:-.02em"><i></i>YouTube</span><button class="home" id="home" type="button">Home</button></header>' +
-      '<main><form id="f"><input id="q" type="search" placeholder="Search YouTube..." value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search YouTube"><button type="submit">Search</button></form>' +
-      '<h1>' + heading + '</h1>' +
-      (cards ? '<div class="grid">' + cards + '</div>' : '') +
-      status +
-      '</main>' +
-      '<script>(function(){' +
-      'var f=document.getElementById("f");var q=document.getElementById("q");' +
-      'function go(u){parent.postMessage({source:"xies",type:"navigate",url:u},"*");}' +
-      'if(f){f.addEventListener("submit",function(e){e.preventDefault();var v=q.value.trim();if(!v)return;go("https://www.youtube.com/results?search_query="+encodeURIComponent(v));});}' +
-      'var h=document.getElementById("home");if(h){h.addEventListener("click",function(){go("https://www.youtube.com/");});}' +
-      'var r=document.getElementById("retry");if(r){r.addEventListener("click",function(){parent.postMessage({source:"xies",type:"reload"},"*");});}' +
-      'Array.prototype.forEach.call(document.querySelectorAll(".card[data-id]"),function(c){c.addEventListener("click",function(){go("https://www.youtube.com/watch?v="+encodeURIComponent(c.getAttribute("data-id")));});});' +
-      '})();<\/script></body></html>';
+      '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + (qText ? q + ' - YouTube' : 'YouTube') + '</title><style>' + css + '</style></head>' +
+      '<body' + (light ? ' class="light"' : '') + '>' +
+      '<header class="top">' +
+      '<button class="ib" id="menu" type="button" aria-label="Guide">' + ico.menu + '</button>' +
+      '<button class="logo" type="button" data-u="https://www.youtube.com/" aria-label="YouTube Home"><span class="pl">' + playLogo + '</span><span class="wd">YouTube</span></button>' +
+      '<form class="search" id="sf" role="search">' +
+      '<span class="sfw"><span class="sbox"><input id="q" type="search" placeholder="Search" value="' + q + '" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search">' +
+      (qText ? '<button class="clr" id="clr" type="button" aria-label="Clear search">' + ico.clear + '</button>' : '') +
+      '</span><button class="sgo" type="submit" aria-label="Search">' + ico.search + '</button></span>' +
+      '<button class="mic ib" id="mic" type="button" aria-label="Search with your voice">' + ico.mic + '</button>' +
+      '</form>' +
+      '<button class="ib sfbtn" id="sfbtn" type="button" aria-label="Search">' + ico.search + '</button>' +
+      '<div class="tr">' +
+      '<button class="ib create" id="createBtn" type="button" aria-label="Create">' + ico.create + '</button>' +
+      '<button class="ib bell" id="bellBtn" type="button" aria-label="Notifications">' + ico.bell + '</button>' +
+      '<button class="av" id="avBtn" type="button" aria-label="Account">' + avatar + '</button>' +
+      '</div>' +
+      '</header>' +
+      '<div class="shell">' + sideHtml +
+      '<main class="main">' +
+      '<div class="chips" id="chips" aria-label="Topics">' + chipsHtml + '</div>' +
+      (qText ? '<div class="rhead">Results for \u201c' + q + '\u201d</div>' : '') +
+      gridHtml +
+      '</main></div>' +
+      '<div class="scrim" id="scrim"></div>' +
+      menus +
+      '<div class="toast" id="toast" hidden></div>' +
+      '<script>' + js + '<\/script></body></html>';
   }
 
   function loadYouTubeHub(tab, query) {
@@ -1078,12 +1387,23 @@
     let u;
     try { u = new URL(rawUrl); } catch (e) { return null; }
     const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'google.com' && u.pathname.indexOf('/sorry') === 0) {
+      // Google's robot check page: read the search it was checking and open the clean results page.
+      const cont = u.searchParams.get('continue') || '';
+      let q = '';
+      try { q = new URL(cont).searchParams.get('q') || ''; } catch (e) { q = ''; }
+      if (!q) {
+        const m2 = String(cont).match(/[?&]q=([^&#]+)/);
+        if (m2) { try { q = decodeURIComponent(m2[1].replace(/\+/g, ' ')); } catch (e) { q = m2[1]; } }
+      }
+      if (q) return { name: 'Google', query: q };
+    }
     let name = '';
     if (host === 'bing.com' && u.pathname.indexOf('/search') === 0) name = 'Bing';
     else if (host === 'duckduckgo.com' && (u.pathname === '/html' || u.pathname === '/html/')) name = 'DuckDuckGo';
     else if (host === 'lite.duckduckgo.com' && u.pathname.indexOf('/lite') === 0) name = 'DuckDuckGo';
-    else if (host === 'google.com' && u.pathname === '/search') name = 'Google';
-    else if (host === 'search.brave.com' && u.pathname === '/search') name = 'Brave';
+    else if (host === 'google.com' && u.pathname.indexOf('/search') === 0) name = 'Google';
+    else if (host === 'search.brave.com' && u.pathname.indexOf('/search') === 0) name = 'Brave';
     else return null;
     const query = u.searchParams.get('q') || u.searchParams.get('query') || '';
     if (!query) return null;
@@ -1227,7 +1547,41 @@
     if (info.name !== 'Bing') list.push({ name: 'Bing', url: 'https://www.bing.com/search?q=' + q });
     return list;
   }
+  // Google treats the Xies Servers as a robot (its "unusual traffic" check) and its reCAPTCHA
+  // will not work inside Xies, so Google pages open straight from your device like a normal
+  // Chromebook request. A Google search uses the igu=1 page, which Google makes for frames.
+  function loadGoogleDirect(tab, url) {
+    let gurl = url;
+    try {
+      const u = new URL(url);
+      const h = u.hostname.toLowerCase().replace(/^www\./, '');
+      if (h === 'google.com' && u.pathname === '/search' && u.searchParams.get('q') && !u.searchParams.get('igu')) {
+        u.searchParams.set('igu', '1');
+        gurl = u.toString();
+      }
+    } catch (e) {}
+    tab.loading = false;
+    tab.rawHtml = null;
+    tab.pageUrl = url;
+    ensureSandboxFrame(tab);
+    const frame = tab.frame;
+    frame.removeAttribute('srcdoc');
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation allow-storage-access-by-user-activation');
+    frame.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen');
+    frame.setAttribute('allowfullscreen', '');
+    frame.allowFullscreen = true;
+    frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    frame.src = gurl;
+    renderTabs();
+    if (tab.id === activeId) activateTab(tab.id);
+    else syncChrome();
+  }
   function loadSearchPage(tab, url, info) {
+    if (info.name === 'Google') {
+      tab.title = (info.query || '').slice(0, 40) + ' - Google';
+      loadGoogleDirect(tab, 'https://www.google.com/search?q=' + encodeURIComponent(String(info.query || '')));
+      return;
+    }
     const seq = ++tab.loadSeq;
     tab.loading = true;
     tab.rawHtml = null;
@@ -1303,9 +1657,9 @@
   }
 
   const TIKTOK_CREATORS = [
-    ['tiktok', 'TikTok'], ['charlidamelio', 'Charli D\u2019Amelio'], ['khaby.lame', 'Khaby Lame'], ['zachking', 'Zach King'],
-    ['addisonre', 'Addison Rae'], ['bellapoarch', 'Bella Poarch'], ['spencerx', 'Spencer X'], ['daviddobrik', 'David Dobrik'],
-    ['lorengray', 'Loren Gray'], ['its_me_peachy', 'Peachy'], ['therock', 'The Rock']
+    ['therock', 'The Rock'], ['mrbeast', 'MrBeast'], ['tiktok', 'TikTok'], ['khaby.lame', 'Khaby Lame'], ['charlidamelio', 'Charli D\u2019Amelio'],
+    ['selenagomez', 'Selena Gomez'], ['billieeilish', 'Billie Eilish'], ['taylorswift', 'Taylor Swift'], ['drake', 'Drake'], ['zendaya', 'Zendaya'],
+    ['arianagrande', 'Ariana Grande'], ['kimkardashian', 'Kim Kardashian']
   ];
   function isTikTokUrl(rawUrl) {
     try {
@@ -1441,6 +1795,12 @@
     if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
     if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
     return String(n);
+  }
+  function tiktokStat(v, name) {
+    const s2 = v && v.statsV2 ? v.statsV2 : null;
+    const s1 = v && v.stats ? v.stats : null;
+    const n = Number((s2 && s2[name] != null) ? s2[name] : ((s1 && s1[name] != null) ? s1[name] : (v ? v[name] : 0))) || 0;
+    return n > 0 ? tiktokCount(n) : '';
   }
   function tiktokImage(u, alt) {
     const safe = String(u || '');
@@ -1591,6 +1951,7 @@
     return xiesRawReady;
   }
   function xiesRawFetch(url, opts) {
+    opts = xiesKeyInit(url, opts);
     if (!xiesFetchPatched) return xiesOldFetch ? xiesOldFetch(url, opts) : window.fetch(url, opts);
     return xiesRawFrame().then((w) => {
       if (w && w.fetch) return w.fetch(url, opts);
@@ -1600,11 +1961,12 @@
   }
   (function xiesRouteWorkersFetch() {
     try {
-      if (!xiesFetchPatched || !xiesOldFetch) return;
+      if (!xiesOldFetch) return;
       window.fetch = function (input, init) {
         try {
           const u = typeof input === 'string' ? input : (input && input.url ? input.url : '');
-          if (/^https?:\/\/[^/]+\.workers\.dev\//i.test(u)) return xiesRawFetch(u, init);
+          if (xiesFetchPatched && /^https?:\/\/[^/]+\.workers\.dev\//i.test(u)) return xiesRawFetch(u, init);
+          if (xiesIsServerUrl(u)) return xiesOldFetch(input, xiesKeyInit(input, init));
         } catch (e) {}
         return xiesOldFetch(input, init);
       };
@@ -1657,18 +2019,16 @@
     const cands = [];
     try {
       healthyServers().slice(0, 2).forEach((s) => {
-        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target));
-        cands.push(s + '/fetch?url=' + encodeURIComponent(target));
+        if (cbModeOn()) cands.push(s + '/fetch?e=' + cbModeB64(target) + '&k=' + XIES_SERVER_KEY);
+        cands.push(xiesFetchUrl(s, target));
       });
-      healthyServers().slice(0, 1).forEach((s) => cands.push(s + '/p/' + target));
+      healthyServers().slice(0, 1).forEach((s) => cands.push(xiesPageUrl(s, target)));
     } catch (e) {}
     cands.push('https://api.allorigins.win/raw?url=' + encodeURIComponent(target));
-    cands.push('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(target));
-    cands.push('https://corsproxy.io/?url=' + encodeURIComponent(target));
-    return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, 14000)
+    return fetchTextCandidates(cands, (t) => !!t && t.length > 2000 && t.indexOf('__FRONTITY_CONNECT_STATE__') >= 0, 7000)
       .then((t) => { ttHtmlCache = { target: target, t: Date.now(), html: t }; return t; });
   }
-  function tiktokHubDoc(rawUrl) {
+  function tiktokHubDocV148(rawUrl) {
     const chips = TIKTOK_CREATORS.map((c) =>
       '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
       '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
@@ -1822,7 +2182,613 @@ viewEl.appendChild(body);}
       '<section class="view" id="view"></section>' +
       '<script>' + js + '<\/script></body></html>';
   }
-  const TT_FEED_HANDLES = ['@tiktok', '@charlidamelio', '@khaby.lame', '@zachking', '@bellapoarch', '@addisonre', '@spencerx', '@daviddobrik', '@lorengray', '@its_me_peachy', '@therock', '@mrbeast', '@selenagomez', '@billieeilish', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull', '@kyliejenner', '@kimkardashian', '@arianagrande', '@rihanna', '@drake', '@taylorswift', '@zendaya'];
+  function tiktokHubDoc(rawUrl, tag) {
+    const chips = TIKTOK_CREATORS.map((c) =>
+      '<button class="cr" type="button" data-u="https://www.tiktok.com/@' + c[0] + '">' +
+      '<span class="cav" style="background:' + tiktokAvatarColor(c[0]) + '">' + escapeHtml(c[0].charAt(0).toUpperCase()) + '</span>' +
+      '<span class="cnm">' + escapeHtml(c[1]) + '</span></button>').join('');
+    let hubSrv = '';
+    try { hubSrv = healthyServers()[0] || serverBase() || ''; } catch (e) {}
+    let hubSrvList = [];
+    try {
+      healthyServers().concat(DEFAULT_SERVERS).forEach((s) => { if (s && hubSrvList.indexOf(s) < 0) hubSrvList.push(s); });
+    } catch (e) {}
+    const svg = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+    const side = [
+      ['search', 'Search', svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>'), ''],
+      ['foryou', 'For You', svg('<path d="M4.2 10.7 12 4.4l7.8 6.3V19a1.6 1.6 0 0 1-1.6 1.6h-3.4v-5.8H9.2v5.8H5.8A1.6 1.6 0 0 1 4.2 19z"/>'), ' on'],
+      ['soon', 'Shop', svg('<path d="M5.6 8.2h12.8l.9 11.4H4.7z"/><path d="M9 8.2V6.4a3 3 0 0 1 6 0v1.8"/>'), ''],
+      ['soon', 'Explore', svg('<circle cx="12" cy="12" r="8.6"/><path d="m15.8 8.2-2.2 5.4-5.4 2.2 2.2-5.4z"/>'), ''],
+      ['following', 'Following', svg('<circle cx="9.2" cy="8.4" r="3.4"/><path d="M2.8 19.8a6.4 6.4 0 0 1 12.8 0"/><path d="M16.2 5.4a3.4 3.4 0 0 1 0 6"/><path d="M17.8 14.2a6.4 6.4 0 0 1 3.4 5.6"/>'), ''],
+      ['soon', 'Short dramas', svg('<rect x="3" y="5" width="18" height="14" rx="2.6"/><path d="M10 9.2v5.6l5-2.8z" fill="currentColor" stroke="none"/>'), ''],
+      ['soon', 'LIVE', svg('<circle cx="12" cy="12" r="2.2"/><path d="M8 8a5.6 5.6 0 0 0 0 8"/><path d="M16 8a5.6 5.6 0 0 1 0 8"/><path d="M5 5.2a9.6 9.6 0 0 0 0 13.6"/><path d="M19 5.2a9.6 9.6 0 0 1 0 13.6"/>'), ''],
+      ['soon', 'Upload', svg('<rect x="3.6" y="3.6" width="16.8" height="16.8" rx="3"/><path d="M12 16.2V8"/><path d="m8.6 11.2 3.4-3.4 3.4 3.4"/>'), ''],
+      ['profile', 'Profile', svg('<circle cx="12" cy="8.2" r="3.7"/><path d="M4.6 20.4a7.4 7.4 0 0 1 14.8 0"/>'), ''],
+      ['soon', 'More', svg('<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>'), '']
+    ].map((n) => '<button type="button" class="nv' + n[3] + '" data-act="' + n[0] + '"' + (n[0] === 'soon' ? ' data-name="' + n[1] + '"' : '') + '>' + n[2] + '<span>' + n[1] + '</span></button>').join('');
+    const css = `
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#000;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{overflow:hidden}
+button{font-family:inherit}
+svg{display:block}
+.app{height:100%;width:100%;background:#000}
+.side{position:fixed;left:0;top:0;bottom:0;width:236px;z-index:10;display:flex;flex-direction:column;padding:10px 8px 14px;background:#000;border-right:1px solid rgba(255,255,255,.07);overflow:hidden}
+.logo{display:flex;align-items:center;gap:5px;padding:8px 10px 14px;border:0;background:none;color:#fff;cursor:pointer;text-align:left}
+.tnote{font-size:1.66rem;font-weight:900;line-height:1;color:#fff;text-shadow:1.6px 0 0 #25f4ee,-1.6px 0 0 #fe2c55}
+.tword{font-size:1.42rem;font-weight:900;line-height:1;letter-spacing:-.045em;color:#fff}
+.snav{display:flex;flex-direction:column;gap:2px;min-height:0;overflow-y:auto;scrollbar-width:none}
+.snav::-webkit-scrollbar{display:none}
+.nv{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:#fff;font:600 .95rem/1 inherit;cursor:pointer;text-align:left;white-space:nowrap;flex:0 0 auto}
+.nv:hover{background:rgba(255,255,255,.07)}
+.nv.on{background:rgba(255,255,255,.1)}
+.nv svg{width:24px;height:24px;flex:0 0 auto}
+.nv span{overflow:hidden;text-overflow:ellipsis}
+.sbot{margin-top:auto;display:flex;flex-direction:column;gap:8px;padding:10px 8px 0}
+.coins{height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;background:#ffd600;color:#000;font:800 .86rem/1 inherit;cursor:pointer}
+.coins svg,.getapp svg{width:18px;height:18px}
+.getapp{height:40px;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid rgba(255,255,255,.26);border-radius:8px;background:transparent;color:#fff;font:700 .86rem/1 inherit;cursor:pointer}
+.stage{position:relative;height:100%;margin-left:236px;background:#000}
+.player{position:relative;display:flex;align-items:stretch;justify-content:center;height:100%;width:100%}
+.feed{flex:1 1 0%;min-width:0;max-width:min(560px,calc(100vh * .5625));height:100%;overflow-y:auto;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;background:#000}
+.feed::-webkit-scrollbar{display:none}
+.card{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}
+.card img.poster{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;background:#000;transition:opacity .25s}
+.card video{position:absolute;inset:0;z-index:1;width:100%;height:100%;object-fit:cover;background:#000}
+.ov{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.26),transparent 16%,transparent 56%,rgba(0,0,0,.74))}
+.info{position:absolute;left:14px;right:78px;bottom:60px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+.who{display:flex;align-items:center;gap:8px;pointer-events:auto;max-width:100%}
+.wav{width:38px;height:38px;flex:0 0 auto;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 .9rem/1 inherit;cursor:pointer;box-shadow:0 0 0 1px rgba(255,255,255,.22)}
+.who b{font-size:.9rem;font-weight:700;min-width:0;text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.follow{flex:0 0 auto;height:30px;padding:0 16px;border:0;border-radius:6px;background:#fe2c55;color:#fff;font:700 .8rem/1 inherit;cursor:pointer}
+.follow.on{background:rgba(255,255,255,.18)}
+.desc{margin:0;font-size:.86rem;line-height:1.4;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card.open-cap .desc{-webkit-line-clamp:unset;overflow:visible}
+.snd{display:flex;align-items:center;gap:6px;pointer-events:auto;max-width:100%;font-size:.8rem;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.75)}
+.snd svg{width:14px;height:14px;flex:0 0 auto}
+.snd span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.card.cc-off .desc,.card.cc-off .snd span{display:none}
+.rail{position:absolute;right:10px;bottom:60px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:12px}
+.rbtn{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;padding:0;color:#fff;font:700 .7rem/1 inherit;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.rbtn .ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.13);transition:background .12s,transform .12s}
+.rbtn:hover .ic{background:rgba(255,255,255,.22)}
+.rbtn:active .ic{transform:scale(.94)}
+.rbtn .ic svg{width:24px;height:24px}
+.rbtn.on .ic{color:#fe2c55;background:rgba(254,44,85,.2)}
+.rbtn.saved.on .ic{color:#ffd600;background:rgba(255,214,0,.18)}
+.rbtn .cnt{min-height:12px}
+.rbtn.avb .rav{width:46px;height:46px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;color:#fff;font:800 .92rem/1 inherit}
+.cbar{position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;align-items:center;gap:4px;padding:6px 8px 7px;background:linear-gradient(0deg,rgba(0,0,0,.62),rgba(0,0,0,0))}
+.ibtn{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;padding:0}
+.ibtn:hover{background:rgba(255,255,255,.12)}
+.ibtn svg{width:20px;height:20px}
+.ibtn.cc{font:800 .68rem/1 inherit}
+.ibtn.cc.off{color:rgba(255,255,255,.42)}
+.tm{flex:0 0 auto;font:600 .68rem/1 inherit;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.prog{flex:1 1 auto;min-width:36px;height:18px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.ptrack{position:relative;width:100%;height:3px;border-radius:2px;background:rgba(255,255,255,.32)}
+.pfill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:2px;background:#fff}
+.pdot{position:absolute;left:0;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);opacity:0;transition:opacity .12s}
+.prog:hover .pdot{opacity:1}
+.steps{flex:0 0 auto;display:flex;flex-direction:column;gap:10px;margin-left:10px;align-self:center}
+.step{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center;cursor:pointer}
+.step:hover{background:rgba(255,255,255,.2)}
+.step svg{width:22px;height:22px}
+.empty{position:absolute;left:0;right:0;top:47%;z-index:3;text-align:center;color:rgba(255,255,255,.72);font-size:.86rem;padding:0 24px;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:84px;z-index:20;transform:translateX(-50%) translateY(8px);max-width:82%;padding:10px 14px;border-radius:8px;background:rgba(22,24,35,.94);border:1px solid rgba(255,255,255,.12);color:#fff;font-size:.8rem;line-height:1.35;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.view{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;background:#0b0b0f;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:30px}
+.view.on{display:flex}
+.vhead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;background:#0b0b0f;border-bottom:1px solid rgba(255,255,255,.1)}
+.vhead button{appearance:none;border:0;background:transparent;color:#fff;font-size:1.25rem;cursor:pointer;padding:2px 6px}
+.vhead strong{font-size:1rem}
+.vbody{padding:14px 14px 30px;max-width:640px;width:100%;margin:0 auto}
+.pcard{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pav{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;font:800 1.6rem/1 inherit;background:linear-gradient(135deg,#fe2c55,#25f4ee);color:#fff}
+.pcard b{display:block;font-size:1.05rem}
+.pcard span{font-size:.8rem;color:rgba(255,255,255,.65)}
+.pbtn{appearance:none;border:0;border-radius:9px;padding:10px 14px;background:#fe2c55;color:#fff;font:800 .8rem/1 inherit;cursor:pointer;margin:0 8px 8px 0}
+.pbtn.ghost{background:rgba(255,255,255,.14)}
+.field{width:100%;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;padding:0 12px;font:500 .92rem/1 inherit;margin:6px 0 10px;outline:none}
+.shead{font-size:.9rem;font-weight:800;margin:18px 0 8px}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.gitem{position:relative;border:0;background:#111;padding:0;cursor:pointer;display:block;overflow:hidden;border-radius:4px}
+.gitem img{display:block;width:100%;aspect-ratio:9/14;object-fit:cover;background:#1a1a1a}
+.gitem span{position:absolute;left:6px;bottom:5px;font:700 .68rem/1 inherit;text-shadow:0 1px 3px #000}
+.chips{display:flex;gap:10px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.cr{appearance:none;border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto;width:66px;cursor:pointer;padding:0}
+.cav{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font:800 1rem/1 inherit;color:#fff}
+.cnm{font-size:.66rem;font-weight:700;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note{font-size:.76rem;color:rgba(255,255,255,.65);margin:8px 0;line-height:1.45}
+.qrw{display:flex;flex-direction:column;align-items:center;gap:8px;margin:2px 0 12px}
+.qrbox{width:216px;height:216px;border-radius:16px;background:#fff;padding:10px;display:grid;place-items:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+.qrbox img{width:100%;height:100%;display:block;image-rendering:pixelated}
+.top,.bottom{display:none}
+@media (max-width:900px){
+.side{display:none}
+.stage{margin-left:0}
+.feed{max-width:none}
+.steps{display:none}
+.top{display:flex;position:absolute;left:0;right:0;top:0;z-index:8;align-items:center;justify-content:space-between;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;background:linear-gradient(180deg,rgba(0,0,0,.62),transparent)}
+.lg{appearance:none;border:1px solid rgba(255,255,255,.32);background:rgba(0,0,0,.3);color:#fff;border-radius:9px;padding:6px 10px;font:700 .72rem/1 inherit;cursor:pointer}
+.ftabs{display:flex;gap:14px;align-items:center}
+.ftabs button{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.62);font:800 .95rem/1 inherit;padding:6px 2px;cursor:pointer;position:relative}
+.ftabs button.on{color:#fff}
+.ftabs button.on:after{content:"";position:absolute;left:26%;right:26%;bottom:0;height:2px;border-radius:2px;background:#fff}
+.sbtn{appearance:none;border:0;background:transparent;color:#fff;cursor:pointer;padding:4px 6px}
+.sbtn svg{width:22px;height:22px}
+.bottom{display:flex;position:absolute;left:0;right:0;bottom:0;z-index:9;align-items:center;justify-content:space-around;height:calc(54px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);background:rgba(0,0,0,.86);border-top:1px solid rgba(255,255,255,.1)}
+.bottom button{appearance:none;border:0;background:transparent;color:rgba(255,255,255,.62);font:700 .64rem/1.1 inherit;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}
+.bottom button.on{color:#fff}
+.bottom svg{width:22px;height:22px}
+.cbar{bottom:calc(54px + env(safe-area-inset-bottom,0px))}
+.info,.rail{bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.view{padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+}
+`;
+    const js = `
+(function(){
+function send(o){try{parent.postMessage(Object.assign({source:"xies-tiktok"},o),"*");}catch(e){}}
+function go(u){send({type:"navigate",url:u});}
+var feedEl=document.getElementById("feed"),emptyEl=document.getElementById("empty"),viewEl=document.getElementById("view"),toastEl=document.getElementById("toast");
+window.xiesFeedTag=__SEQ__;
+var items=[],extra=[],filterTab="foryou",creatorHandle="",searchText="",io=null,toastT=null,xiesSrv=__SRV__,hubSrvList=__SRVL__,ccCache={},ccBusy={};
+var I={
+play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg>',
+pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.4" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.8" y="5" width="3.8" height="14" rx="1.2"/></svg>',
+heart:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.7s-7.7-4.8-7.7-10.5A4.5 4.5 0 0 1 12 7.4a4.5 4.5 0 0 1 7.7 2.8c0 5.7-7.7 10.5-7.7 10.5z"/></svg>',
+comment:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4.4H4a1.6 1.6 0 0 0-1.6 1.6v9.2A1.6 1.6 0 0 0 4 16.8h4.6L12 21l3.4-4.2H20a1.6 1.6 0 0 0 1.6-1.6V6A1.6 1.6 0 0 0 20 4.4z"/></svg>',
+book:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3.4h12a1 1 0 0 1 1 1V21l-7-4.4L5 21V4.4a1 1 0 0 1 1-1z"/></svg>',
+share:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.2 19.4c.9-4.4 4.2-6.6 9.2-6.6V17l8.4-7L12.4 3v4.4C7 7.4 3.6 11.2 3.2 19.4z"/></svg>',
+note:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 18.4a2.7 2.7 0 1 1-2-2.6V5.6l11-2.4v10.4a2.7 2.7 0 1 1-2-2.6V6.6L9 8.2z"/></svg>',
+vol:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9.6h3.2L12 5.7v12.6L7.2 14.4H4z"/><path d="M14.8 9a4.3 4.3 0 0 1 0 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M17.4 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+mute:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9.6h3.2L12 5.7v12.6L7.2 14.4H4z"/><path d="m15.4 9.6 5.2 4.8m0-4.8-5.2 4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+full:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.6 9V4.6H9"/><path d="M19.4 9V4.6H15"/><path d="M4.6 15v4.4H9"/><path d="M19.4 15v4.4H15"/></svg>'
+};
+function toast(msg){if(!toastEl)return;toastEl.textContent=msg;toastEl.classList.add("on");if(toastT)clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove("on");},2400);}
+function acc(){try{var a=JSON.parse(localStorage.getItem("xies_tt_account")||"null");if(a&&typeof a==="object")return {name:String(a.name||"You"),user:String(a.user||"you"),logged:!!a.logged,likes:Array.isArray(a.likes)?a.likes:[],following:Array.isArray(a.following)?a.following:[],history:Array.isArray(a.history)?a.history:[],saved:Array.isArray(a.saved)?a.saved:[]};}catch(e){}return {name:"You",user:"you",logged:false,likes:[],following:[],history:[],saved:[]};}
+function saveAcc(a){try{localStorage.setItem("xies_tt_account",JSON.stringify(a));}catch(e){}}
+function liked(a,id){return a.likes.some(function(v){return v.id===id;});}
+function savedIt(a,id){return (a.saved||[]).some(function(v){return v.id===id;});}
+function following(a,who){return a.following.indexOf(who)>=0;}
+function hueFor(n){var h=0,s=String(n||"");for(var i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))%360;return "hsl("+h+",65%,45%)";}
+function snap(it){return {id:it.id,cover:it.cover||"",coverRaw:it.coverRaw||it.cover||"",coverList:it.coverList||[],play:it.play||"",playRaw:it.playRaw||it.play||"",playList:it.playList||[],author:it.author,desc:it.desc||"",views:it.views||"",likes:it.likes||"",comments:it.comments||"",saves:it.saves||"",shares:it.shares||""};}
+function toggleLike(it){var a=acc();if(liked(a,it.id))a.likes=a.likes.filter(function(v){return v.id!==it.id;});else{a.likes.unshift(snap(it));a.likes=a.likes.slice(0,60);}saveAcc(a);updateHearts();}
+function toggleSave(it){var a=acc();if(savedIt(a,it.id))a.saved=a.saved.filter(function(v){return v.id!==it.id;});else{a.saved.unshift(snap(it));a.saved=a.saved.slice(0,60);}saveAcc(a);updateHearts();}
+function toggleFollow(who){var a=acc();if(following(a,who))a.following=a.following.filter(function(v){return v!==who;});else a.following.unshift(who);saveAcc(a);if(following(acc(),who)){loadCreator(who,function(list){if(list&&list.length)appendExtra(list);});}if(filterTab==="following"){renderFeed();ensureFollowed();}else{updateHearts();}toast(following(acc(),who)?("Following @"+who+" - their videos join your feed"):("Unfollowed @"+who));}
+function handleFrom(raw){
+var v=String(raw||"").trim();
+if(!v)return "";
+var i=v.indexOf("tiktok.com/");
+if(i>=0){var at=v.indexOf("@",i);if(at<0)return "";v=v.slice(at+1);var cut=v.indexOf("/");if(cut<0)cut=v.indexOf("?");if(cut>=0)v=v.slice(0,cut);}
+v=v.replace(/^@/,"").trim();
+if(v.indexOf(" ")<0&&/^[A-Za-z0-9._]{2,30}$/.test(v))return v;
+return "";
+}
+function embedState(html){
+var i=html.indexOf("__FRONTITY_CONNECT_STATE__");
+if(i<0)return null;
+var s=html.indexOf(">",i);if(s<0)return null;
+var e=html.indexOf("<",s);if(e<0)return null;
+var data=null;
+try{data=JSON.parse(html.slice(s+1,e));}catch(err){return null;}
+var found=null;
+(function walk(o,d){if(found||!o||typeof o!=="object"||d>7)return;if(Object.prototype.toString.call(o.videoList)==="[object Array]"){found=o;return;}for(var k in o){if(Object.prototype.hasOwnProperty.call(o,k))walk(o[k],d+1);if(found)return;}})(data,0);
+return found;
+}
+function creatorVideos(st,handle){
+var list=[];
+if(!st)return list;
+var author=handle;
+try{if(st.userInfo&&st.userInfo.uniqueId)author=String(st.userInfo.uniqueId);}catch(e){}
+(st.videoList||[]).forEach(function(v){
+if(!v||!v.id)return;
+var cr=String(v.coverUrl||v.originCoverUrl||v.dynamicCoverUrl||"");
+var ok=cr.indexOf("http")===0?cr:"";
+var pr=String(v.playAddr||"");
+if(pr.indexOf("http")!==0)pr="";
+var pl=[];if(pr){for(var si=0;si<hubSrvList.length;si++){var su=hubSrvList[si]+"/fetch?url="+encodeURIComponent(pr);if(pl.indexOf(su)<0)pl.push(su);}if(pl.indexOf(pr)<0)pl.push(pr);}
+var play=pl[0]||"";
+var cover=ok?(xiesSrv?(xiesSrv+"/fetch?url="+encodeURIComponent(ok)):ok):"";
+list.push({id:String(v.id),cover:cover,coverRaw:ok,play:play,playList:pl,playRaw:pr,author:author,desc:String(v.desc||"").trim().slice(0,120),views:fmtN(v.playCount),likes:"",comments:"",saves:"",shares:""});
+});
+return list;
+}
+function allItems(){return items.concat(extra);}
+function addExtra(list){
+var have={};allItems().forEach(function(v){have[v.id]=1;});
+var fresh=[];
+(list||[]).forEach(function(it){if(it&&it.id&&!have[it.id]){have[it.id]=1;extra.push(it);fresh.push(it);}});
+return fresh;
+}
+function appendExtra(list){
+var fresh=addExtra(list);
+if(!fresh.length){if(filterTab==="creator"&&!visibleList().length)renderFeed();return;}
+if(filterTab==="creator"){
+if(fresh.some(function(f){return String(f.author).toLowerCase()===String(creatorHandle).toLowerCase();}))renderFeed();
+return;
+}
+var shown={};Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){shown[c.getAttribute("data-id")]=1;});
+var ids={};fresh.forEach(function(f){ids[f.id]=1;});
+var added=0;
+visibleList().forEach(function(it){if(!shown[it.id]&&ids[it.id]){feedEl.appendChild(makeCard(it));added++;}});
+if(added){emptyEl.style.display="none";if(io)Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){io.observe(c);});}
+else if(!feedEl.querySelector(".card"))renderFeed();
+}
+function loadCreator(handle,then){
+handle=String(handle||"").replace(/^@/,"").trim();
+if(!handle){if(then)then([]);return;}
+var key=handle.toLowerCase();
+if(ccCache[key]!==undefined){if(then)then(ccCache[key]);return;}
+if(ccBusy[key])return;
+ccBusy[key]=1;
+if(!xiesSrv){ccBusy[key]=0;ccCache[key]=[];if(then)then([]);return;}
+fetch(xiesSrv+"/fetch?url="+encodeURIComponent("https://www.tiktok.com/embed/@"+encodeURIComponent(handle)))
+.then(function(r){return r.ok?r.text():Promise.reject(new Error("bad"));})
+.then(function(t){
+ccBusy[key]=0;
+var st=embedState(t);
+var list=st?creatorVideos(st,handle):[];
+ccCache[key]=list;
+if(then)then(list);
+})
+.catch(function(){ccBusy[key]=0;ccCache[key]=[];if(then)then([]);});
+}
+function ensureFollowed(){
+var a=acc();
+a.following.forEach(function(u){
+var k=String(u||"").replace(/^@/,"").toLowerCase();
+if(k&&ccCache[k]===undefined&&!ccBusy[k])loadCreator(u,function(list){if(list&&list.length)appendExtra(list);});
+});
+}
+function watchCreator(handle){
+handle=String(handle||"").replace(/^@/,"").trim();
+if(!handle)return;
+filterTab="creator";creatorHandle=handle;searchText="";
+Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.remove("on");});
+Array.prototype.forEach.call(qtabs,function(x){x.classList.remove("on");});
+Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x.getAttribute("data-tab")==="home");});
+closeView();renderFeed();feedEl.scrollTop=0;
+loadCreator(handle,function(list){
+if(filterTab==="creator"&&String(creatorHandle).toLowerCase()===handle.toLowerCase()){
+if(list.length)addExtra(list);
+renderFeed();
+if(list.length)toast("Videos from @"+handle+" - tap For You to go back");
+else toast("Could not load @"+handle+" right now. Open profile opens their TikTok page.");
+}
+});
+}
+function addHistory(it){var a=acc();a.history=[{id:it.id,author:it.author,desc:it.desc,coverRaw:it.coverRaw||it.cover||""}].concat(a.history.filter(function(v){return v.id!==it.id;})).slice(0,40);saveAcc(a);}
+function updateHearts(){
+var a=acc();
+Array.prototype.forEach.call(feedEl.querySelectorAll(".rbtn.like"),function(b){var on=liked(a,b.getAttribute("data-id"));b.classList.toggle("on",on);b.setAttribute("aria-label",on?"Unlike":"Like");});
+Array.prototype.forEach.call(feedEl.querySelectorAll(".rbtn.saved"),function(b){var on=savedIt(a,b.getAttribute("data-id"));b.classList.toggle("on",on);b.setAttribute("aria-label",on?"Remove from saved":"Save");});
+Array.prototype.forEach.call(feedEl.querySelectorAll(".follow"),function(b){var u=b.getAttribute("data-author");var f=following(a,u);b.classList.toggle("on",f);b.textContent=f?"Following":"Follow";});
+}
+function visibleList(){
+var a=acc();
+var src=(filterTab==="foryou")?items.concat(extra.filter(function(it){return following(a,it.author);})):allItems();
+return src.filter(function(it){
+if(filterTab==="following"&&!following(a,it.author))return false;
+if(filterTab==="creator"&&String(it.author).toLowerCase()!==String(creatorHandle).toLowerCase())return false;
+if(searchText){var q=searchText.toLowerCase();if((it.desc+" @"+it.author).toLowerCase().indexOf(q)<0)return false;}
+return true;
+});
+}
+function fmt(s){s=Math.floor(Number(s)||0);var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r;}
+function fallbackCopy(u){try{var ta=document.createElement("textarea");ta.value=u;ta.setAttribute("readonly","");ta.style.position="fixed";ta.style.left="-999px";document.body.appendChild(ta);ta.select();document.execCommand("copy");document.body.removeChild(ta);toast("Link copied");}catch(e){toast(u);}}
+function copyText(u){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){toast("Link copied");},function(){fallbackCopy(u);});return;}}catch(e){}fallbackCopy(u);}
+function fmtN(n){n=Number(n)||0;if(n<=0)return "";if(n>=1e9)return (n/1e9).toFixed(1).replace(".0","")+"B";if(n>=1e6)return (n/1e6).toFixed(1).replace(".0","")+"M";if(n>=1e3)return (n/1e3).toFixed(1).replace(".0","")+"K";return String(n);}
+function setCount(card,sel,txt){var e=card.querySelector(sel);if(e)e.textContent=txt||"";}
+function grabStats(it,card){
+if(!xiesSrv||it._sBusy||it._sStat)return;
+it._sBusy=true;
+var url="https://www.tiktok.com/@"+it.author+"/video/"+it.id;
+var ctrl=null,tm=null;
+try{ctrl=new AbortController();tm=setTimeout(function(){try{ctrl.abort();}catch(e){}},9000);}catch(e){}
+fetch(xiesSrv+"/fetch?url="+encodeURIComponent(url),ctrl?{signal:ctrl.signal}:undefined)
+.then(function(r){return r.ok?r.text():Promise.reject(new Error("bad"));})
+.then(function(t){
+if(tm)clearTimeout(tm);
+it._sBusy=false;
+var i=t.indexOf('"statsV2":{');
+if(i<0)i=t.indexOf('"stats":{');
+if(i<0){it._sStat=-1;return;}
+var st=t.indexOf("{",i),en=t.indexOf("}",st);
+if(st<0||en<0){it._sStat=-1;return;}
+var s=null;
+try{s=JSON.parse(t.slice(st,en+1));}catch(e){s=null;}
+if(!s){it._sStat=-1;return;}
+it._sStat=1;
+var like=fmtN(s.diggCount),cmt=fmtN(s.commentCount),sav=fmtN(s.collectCount),shr=fmtN(s.shareCount);
+if(like)it.likes=like;
+if(cmt)it.comments=cmt;
+if(sav)it.saves=sav;
+if(shr)it.shares=shr;
+setCount(card,".rbtn.like .cnt",it.likes);
+setCount(card,".rbtn.cmt .cnt",it.comments);
+setCount(card,".rbtn.saved .cnt",it.saves);
+setCount(card,".rbtn.share .cnt",it.shares);
+})
+.catch(function(){if(tm)clearTimeout(tm);it._sBusy=false;});
+}
+function makeCard(it){
+var a=acc();
+var card=document.createElement("div");card.className="card";card.setAttribute("data-id",it.id);
+var poster=document.createElement("img");poster.className="poster";poster.alt="";poster.referrerPolicy="no-referrer";if(it.cover||it.coverRaw)poster.src=it.cover||it.coverRaw;if(it.cover&&it.coverRaw)poster.onerror=function(){poster.onerror=null;poster.src=it.coverRaw;};card.appendChild(poster);
+var v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.loop=true;v.preload="metadata";v.setAttribute("poster",it.cover||it.coverRaw||"");v.referrerPolicy="no-referrer";var src=it.play||it.playRaw||"";
+v.addEventListener("playing",function(){poster.style.opacity="0";});
+v.addEventListener("loadeddata",function(){poster.style.opacity="0";});
+v.onerror=function(){var L=it.playList||[];var nx="";for(var i=0;i<L.length;i++){if(L[i]===v.src&&i+1<L.length){nx=L[i+1];break;}}if(!nx&&it.playRaw&&v.src!==it.playRaw)nx=it.playRaw;if(nx){v.src=nx;var p=v.play();if(p&&p.catch)p.catch(function(){});}else{var sb=card.querySelector(".snd span");if(sb)sb.textContent="Video is not available";}};
+card.appendChild(v);
+card._arm=function(){if(!src||v.getAttribute("data-armed"))return;v.setAttribute("data-armed","1");v.preload="auto";v.src=src;};
+var ov=document.createElement("div");ov.className="ov";card.appendChild(ov);
+var info=document.createElement("div");info.className="info";
+var who=document.createElement("div");who.className="who";
+var wav=document.createElement("button");wav.type="button";wav.className="wav";wav.style.background=it.author===a.user?"#fe2c55":hueFor(it.author);wav.textContent=String(it.author||"t").charAt(0).toUpperCase();wav.setAttribute("aria-label","Open @"+it.author);wav.addEventListener("click",function(e){e.stopPropagation();go("https://www.tiktok.com/@"+it.author);});who.appendChild(wav);
+var ub=document.createElement("b");ub.textContent="@"+it.author;who.appendChild(ub);
+var fb=document.createElement("button");fb.type="button";fb.className="follow"+(following(a,it.author)?" on":"");fb.setAttribute("data-author",it.author);fb.textContent=following(a,it.author)?"Following":"Follow";fb.addEventListener("click",function(e){e.stopPropagation();toggleFollow(it.author);});who.appendChild(fb);
+info.appendChild(who);
+var p=document.createElement("p");p.className="desc";p.textContent=it.desc||"TikTok video";info.appendChild(p);
+var snd=document.createElement("div");snd.className="snd";snd.innerHTML=I.note;var st=document.createElement("span");st.textContent="Original sound - @"+it.author;snd.appendChild(st);info.appendChild(snd);
+card.appendChild(info);
+var rail=document.createElement("div");rail.className="rail";
+var av=document.createElement("button");av.type="button";av.className="rbtn avb";av.setAttribute("aria-label","Creator @"+it.author);var avc=document.createElement("span");avc.className="rav";avc.style.background=it.author===a.user?"#fe2c55":hueFor(it.author);avc.textContent=String(it.author||"t").charAt(0).toUpperCase();av.appendChild(avc);av.addEventListener("click",function(e){e.stopPropagation();go("https://www.tiktok.com/@"+it.author);});rail.appendChild(av);
+function rbtn(cls,ico,txt,on,label,fn){var bt=document.createElement("button");bt.type="button";bt.className="rbtn "+cls+(on?" on":"");var ic=document.createElement("span");ic.className="ic";ic.innerHTML=ico;bt.appendChild(ic);var tt=document.createElement("span");tt.className="cnt";tt.textContent=txt||"";bt.appendChild(tt);bt.setAttribute("aria-label",label);bt.addEventListener("click",function(e){e.stopPropagation();fn();});rail.appendChild(bt);return bt;}
+var likeBtn=rbtn("like",I.heart,it.likes||"",liked(a,it.id),liked(a,it.id)?"Unlike":"Like",function(){toggleLike(it);});likeBtn.setAttribute("data-id",it.id);
+rbtn("cmt",I.comment,it.comments||"",false,"Caption",function(){card.classList.toggle("open-cap");});
+var saveBtn=rbtn("saved",I.book,it.saves||"",savedIt(a,it.id),savedIt(a,it.id)?"Remove from saved":"Save",function(){toggleSave(it);});saveBtn.setAttribute("data-id",it.id);
+rbtn("share",I.share,it.shares||"",false,"Share",function(){copyText(it.url||("https://www.tiktok.com/@"+it.author+"/video/"+it.id));});
+card.appendChild(rail);
+var cbar=document.createElement("div");cbar.className="cbar";
+var pb=document.createElement("button");pb.type="button";pb.className="ibtn play";pb.setAttribute("aria-label","Play");pb.innerHTML=I.play;
+pb.addEventListener("click",function(e){e.stopPropagation();try{if(v.paused){v.muted=false;var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}else v.pause();}catch(err){}});
+cbar.appendChild(pb);
+var tm=document.createElement("span");tm.className="tm";tm.textContent="0:00 / 0:00";cbar.appendChild(tm);
+var prog=document.createElement("div");prog.className="prog";prog.setAttribute("aria-label","Seek");
+var track=document.createElement("div");track.className="ptrack";var fill=document.createElement("div");fill.className="pfill";var dot=document.createElement("div");dot.className="pdot";track.appendChild(fill);track.appendChild(dot);prog.appendChild(track);cbar.appendChild(prog);
+var vol=document.createElement("button");vol.type="button";vol.className="ibtn vol";vol.setAttribute("aria-label","Mute");vol.innerHTML=I.vol;vol.addEventListener("click",function(e){e.stopPropagation();v.muted=!v.muted;});cbar.appendChild(vol);
+var cc=document.createElement("button");cc.type="button";cc.className="ibtn cc";cc.textContent="CC";cc.setAttribute("aria-label","Captions");cc.addEventListener("click",function(e){e.stopPropagation();card.classList.toggle("cc-off");cc.classList.toggle("off",card.classList.contains("cc-off"));});cbar.appendChild(cc);
+var fsb=document.createElement("button");fsb.type="button";fsb.className="ibtn fs";fsb.setAttribute("aria-label","Full screen");fsb.innerHTML=I.full;
+fsb.addEventListener("click",function(e){e.stopPropagation();try{if(document.fullscreenElement){document.exitFullscreen();}else if(document.documentElement.requestFullscreen){document.documentElement.requestFullscreen();}else if(v.webkitEnterFullscreen){v.webkitEnterFullscreen();}}catch(err){}});
+cbar.appendChild(fsb);
+card.appendChild(cbar);
+function drawBar(){var d=Number(v.duration);if(isFinite(d)&&d>0){var x=Math.max(0,Math.min(1,v.currentTime/d));fill.style.width=(x*100)+"%";dot.style.left=(x*100)+"%";}tm.textContent=fmt(v.currentTime)+" / "+fmt(d);}
+v.addEventListener("timeupdate",drawBar);
+v.addEventListener("loadedmetadata",drawBar);
+v.addEventListener("durationchange",drawBar);
+v.addEventListener("play",function(){pb.innerHTML=I.pause;pb.setAttribute("aria-label","Pause");});
+v.addEventListener("pause",function(){pb.innerHTML=I.play;pb.setAttribute("aria-label","Play");});
+v.addEventListener("volumechange",function(){vol.innerHTML=(v.muted||v.volume===0)?I.mute:I.vol;vol.setAttribute("aria-label",v.muted?"Unmute":"Mute");});
+function seekTo(e){var d=Number(v.duration);if(!(isFinite(d)&&d>0))return;var r=track.getBoundingClientRect();var x=(e.clientX-r.left)/Math.max(1,r.width);x=Math.max(0,Math.min(1,x));v.currentTime=x*d;drawBar();}
+var drag=false;
+prog.addEventListener("pointerdown",function(e){e.stopPropagation();drag=true;try{prog.setPointerCapture(e.pointerId);}catch(err){}seekTo(e);});
+prog.addEventListener("pointermove",function(e){if(drag)seekTo(e);});
+prog.addEventListener("pointerup",function(){drag=false;});
+prog.addEventListener("pointercancel",function(){drag=false;});
+v.addEventListener("click",function(){try{if(v.paused){v.muted=false;var pr=v.play();if(pr&&pr.catch)pr.catch(function(){});}else v.pause();}catch(e){}});
+card.addEventListener("dblclick",function(e){var t=e.target;if(t&&t.closest&&t.closest(".rail,.info,.cbar"))return;toggleLike(it);});
+return card;
+}
+function observeCards(){
+if(io){io.disconnect();io=null;}
+if(!("IntersectionObserver" in window))return;
+io=new IntersectionObserver(function(es){
+es.forEach(function(en){
+var card=en.target;var v=card.querySelector("video");if(!v)return;
+if(en.isIntersecting&&en.intersectionRatio>0.55){
+if(card._played)return;card._played=true;
+var wasArmed=v.getAttribute("data-armed")==="1";
+if(card._arm)card._arm();
+var allC=feedEl.querySelectorAll(".card");for(var ci=0;ci<allC.length;ci++)if(allC[ci]===card){if(allC[ci+1]&&allC[ci+1]._arm)allC[ci+1]._arm();break;}
+var id=card.getAttribute("data-id");var act=null;var allI=allItems();for(var k=0;k<allI.length;k++)if(allI[k].id===id){act=allI[k];break;}
+if(act){addHistory(act);if(!card._statsOn){card._statsOn=1;grabStats(act,card);}}
+var started=false;
+var goPlay=function(){if(started)return;started=true;try{v.muted=false;}catch(e){}var pr=v.play();if(pr&&pr.catch)pr.catch(function(){try{v.muted=true;var p2=v.play();if(p2&&p2.catch)p2.catch(function(){});var sb=card.querySelector(".snd span");if(sb)sb.textContent="Tap for sound";}catch(e){}});};
+if(!wasArmed){var fired=false;var once=function(){if(fired)return;fired=true;goPlay();};try{v.addEventListener("loadstart",once,{once:true});}catch(e){}setTimeout(once,250);}else{goPlay();}
+}else if(!en.isIntersecting&&card._played){card._played=false;try{v.pause();}catch(e){}}
+});
+},{threshold:[0,0.55]});
+Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){io.observe(c);});
+}
+function renderFeed(){
+var list=visibleList();
+if(io){io.disconnect();io=null;}
+feedEl.innerHTML="";
+emptyEl.style.display=list.length?"none":"block";
+if(!list.length){var a=acc();if(filterTab==="creator")emptyEl.textContent="Loading @"+creatorHandle+" videos...";else if(filterTab==="following")emptyEl.textContent=a.following.length?"Loading videos from the creators you follow...":"You are not following anyone yet. Search any @username and tap Follow @user, or tap Follow on a video.";else emptyEl.textContent="No videos to show yet. Scroll or search any @username.";if(filterTab==="following"&&a.following.length)ensureFollowed();return;}
+list.forEach(function(it){feedEl.appendChild(makeCard(it));});
+observeCards();
+if(!io&&feedEl.firstChild&&feedEl.firstChild._arm)feedEl.firstChild._arm();
+if(filterTab==="following"||filterTab==="foryou")ensureFollowed();
+}
+window.xiesFeed=function(list,append){
+if(!Array.isArray(list))return;
+if(append){
+var have={};allItems().forEach(function(v){have[v.id]=1;});
+var fresh=list.filter(function(v){return v&&v.id&&!have[v.id];});
+if(!fresh.length)return;
+items=items.concat(fresh);
+var shown={};Array.prototype.forEach.call(feedEl.querySelectorAll(".card"),function(c){shown[c.getAttribute("data-id")]=1;});
+visibleList().forEach(function(it){if(!shown[it.id])feedEl.appendChild(makeCard(it));});
+observeCards();
+}else{items=list;renderFeed();ensureFollowed();}
+};
+window.xiesFeedFail=function(){if(!items.length){emptyEl.style.display="block";emptyEl.textContent="TikTok is busy right now. Reload to try again.";}};
+feedEl.addEventListener("scroll",function(){if(feedEl.scrollTop+feedEl.clientHeight>feedEl.scrollHeight-260)send({type:"more"});},{passive:true});
+function stepBy(d){var cards=feedEl.querySelectorAll(".card");if(!cards.length)return;var h=feedEl.clientHeight||1;var idx=Math.round(feedEl.scrollTop/h)+d;if(idx<0)idx=0;if(idx>cards.length-1)idx=cards.length-1;feedEl.scrollTo({top:idx*h,behavior:"smooth"});}
+document.addEventListener("keydown",function(e){var ae=document.activeElement;if(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA"))return;if(e.key==="Escape"&&viewEl.classList.contains("on")){e.preventDefault();closeView();return;}if(viewEl.classList.contains("on"))return;var dy=0;if(e.key==="ArrowDown"||e.key==="PageDown")dy=innerHeight*0.85;else if(e.key==="ArrowUp"||e.key==="PageUp")dy=-innerHeight*0.85;else if(e.key===" ")dy=e.shiftKey?-innerHeight*0.85:innerHeight*0.85;if(dy){e.preventDefault();feedEl.scrollBy({top:dy,behavior:"smooth"});}});
+function closeView(){viewEl.classList.remove("on");viewEl.innerHTML="";}
+var sides=document.querySelectorAll(".nv"),qtabs=document.querySelectorAll(".ft"),tabsBtns=document.querySelectorAll(".bottom button");
+function setFilter(tab){
+filterTab=tab;creatorHandle="";searchText="";
+Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.toggle("on",a===tab);});
+Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x.getAttribute("data-f")===tab);});
+Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x.getAttribute("data-tab")==="home");});
+closeView();renderFeed();feedEl.scrollTop=0;
+if(tab==="following"||tab==="foryou")ensureFollowed();
+}
+Array.prototype.forEach.call(document.querySelectorAll(".nv,.coins,.getapp"),function(b){
+b.addEventListener("click",function(){
+var act=b.getAttribute("data-act");
+if(act==="foryou"||act==="following")setFilter(act);
+else if(act==="search")showSearch();
+else if(act==="profile")showProfile();
+else toast((b.getAttribute("data-name")||"That")+" opens on TikTok \\u2014 For You works here now");
+});
+});
+document.getElementById("logo").addEventListener("click",function(){setFilter("foryou");});
+Array.prototype.forEach.call(qtabs,function(t){t.addEventListener("click",function(){setFilter(t.getAttribute("data-f"));});});
+Array.prototype.forEach.call(tabsBtns,function(b){
+b.addEventListener("click",function(){
+var tab=b.getAttribute("data-tab");
+if(tab==="search"){Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x===b);});showSearch();}
+else if(tab==="profile"){Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x===b);});showProfile();}
+else setFilter("foryou");
+});
+});
+document.getElementById("stepUp").addEventListener("click",function(){stepBy(-1);});
+document.getElementById("stepDn").addEventListener("click",function(){stepBy(1);});
+function updateLoginBtn(){var a=acc();var b=document.getElementById("login");if(b)b.textContent=a.logged?("@"+a.user):"Log in";}
+document.getElementById("login").addEventListener("click",function(){var a=acc();if(a.logged)showProfile();else showLogin();});
+document.getElementById("sbtn").addEventListener("click",showSearch);
+function showLogin(){
+viewEl.classList.add("on");viewEl.innerHTML="";
+var a=acc();
+var h=document.createElement("div");h.className="vhead";
+var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x.setAttribute("aria-label","Close");x.addEventListener("click",closeView);
+var st=document.createElement("strong");st.textContent="TikTok username";
+h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var qw=document.createElement("div");qw.className="qrw";
+try{
+if(typeof qrcode==="function"){var qr=qrcode(0,"M");qr.addData("https://www.tiktok.com/login","Byte");qr.make();var qb=document.createElement("div");qb.className="qrbox";qb.innerHTML=qr.createImgTag(6,10,"TikTok log in QR code");qw.appendChild(qb);}
+}catch(e){}
+var qc=document.createElement("p");qc.className="note";qc.style.textAlign="center";qc.style.margin="0";qc.textContent="Scan this with your phone camera or the TikTok app to open TikTok's log in and sign in. Then come back here and save your @username.";qw.appendChild(qc);body.appendChild(qw);
+var rl=document.createElement("button");rl.type="button";rl.className="pbtn";rl.style.width="100%";rl.style.margin="0 0 6px";rl.textContent="Log in to TikTok";rl.addEventListener("click",function(){go("https://www.tiktok.com/login");});body.appendChild(rl);
+var rn=document.createElement("p");rn.className="note";rn.style.textAlign="center";rn.textContent="Or open TikTok's log in page right here in Xies.";body.appendChild(rn);
+var sh1=document.createElement("div");sh1.className="shead";sh1.textContent="Or just save your username on this device";body.appendChild(sh1);
+var note=document.createElement("p");note.className="note";note.style.textAlign="center";note.textContent="Type your TikTok username to like, follow and keep your place in For You.";body.appendChild(note);
+var un=document.createElement("input");un.className="field";un.placeholder="@username";un.value=(a.user&&a.user!=="you")?("@"+a.user):"";un.autocomplete="off";un.autocapitalize="off";body.appendChild(un);
+var lg=document.createElement("button");lg.type="button";lg.className="pbtn";lg.style.width="100%";lg.style.margin="4px 0 10px";lg.textContent="Save username";body.appendChild(lg);
+var nt=document.createElement("p");nt.className="note";nt.style.textAlign="center";nt.textContent="No password needed: your username stays on this device and nothing is sent anywhere.";body.appendChild(nt);
+function doLogin(){var v=un.value.trim().replace(/^@/,"");if(!v){un.focus();return;}var n=acc();n.user=v.slice(0,30);n.name=(v.indexOf("@")>0?v.split("@")[0]:v).slice(0,30);n.logged=1;saveAcc(n);updateLoginBtn();closeView();showProfile();}
+lg.addEventListener("click",doLogin);
+un.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doLogin();}});
+viewEl.appendChild(body);
+}
+function showSearch(){
+viewEl.classList.add("on");viewEl.innerHTML="";
+var h=document.createElement("div");h.className="vhead";
+var st=document.createElement("strong");st.textContent="Search TikTok";
+var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x.setAttribute("aria-label","Close");x.addEventListener("click",closeView);
+h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var inp=document.createElement("input");inp.className="field";inp.placeholder="Search videos, @username or a tiktok.com/@username link";inp.value=searchText||"";body.appendChild(inp);
+var row=document.createElement("div");
+var gs=document.createElement("button");gs.type="button";gs.className="pbtn";gs.textContent="Search videos";
+var gw=document.createElement("button");gw.type="button";gw.className="pbtn";gw.textContent="Watch @user";
+var gf=document.createElement("button");gf.type="button";gf.className="pbtn ghost";gf.textContent="Follow @user";
+var goP=document.createElement("button");goP.type="button";goP.className="pbtn ghost";goP.textContent="Open profile";
+function doSearch(){var v=inp.value.trim();if(!v)return;searchText=v;filterTab="foryou";creatorHandle="";Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.toggle("on",a==="foryou");});closeView();renderFeed();}
+function doWatch(){var v=inp.value.trim();if(!v)return;var hd=handleFrom(v);if(hd){watchCreator(hd);return;}doSearch();}
+function doFollow(){var v=inp.value.trim();if(!v)return;var hd=handleFrom(v);if(!hd){toast("Type a @username or a tiktok.com/@username link");inp.focus();return;}toggleFollow(hd);gf.textContent=following(acc(),hd)?"Following @user":"Follow @user";}
+function doProfile(){var v=inp.value.trim();if(!v)return;var hd=handleFrom(v);if(!hd){toast("Type a @username or a tiktok.com/@username link");inp.focus();return;}go("https://www.tiktok.com/@"+hd);}
+gs.addEventListener("click",doSearch);
+gw.addEventListener("click",doWatch);
+gf.addEventListener("click",doFollow);
+goP.addEventListener("click",doProfile);
+row.appendChild(gs);row.appendChild(gw);row.appendChild(gf);row.appendChild(goP);body.appendChild(row);
+inp.addEventListener("keydown",function(e){if(e.key!=="Enter")return;e.preventDefault();doWatch();});
+var note=document.createElement("p");note.className="note";note.textContent="Type any @username or paste a tiktok.com/@username link: Watch @user plays their videos right here, Follow @user puts them in Following and adds their videos to your feed, and Open profile opens their TikTok page inside Xies.";body.appendChild(note);
+var sh=document.createElement("div");sh.className="shead";sh.textContent="Suggested creators (tap to watch)";body.appendChild(sh);
+var chips=document.createElement("div");chips.className="chips";chips.innerHTML=__CHIPS__;body.appendChild(chips);
+Array.prototype.forEach.call(chips.querySelectorAll(".cr"),function(b){b.addEventListener("click",function(){var u=String(b.getAttribute("data-u")||"");var hd=handleFrom(u);if(hd)watchCreator(hd);else go(u);});});
+viewEl.appendChild(body);
+}
+function gridSection(host,title,arr,emptyMsg,badge){
+var sh=document.createElement("div");sh.className="shead";sh.textContent=title;host.appendChild(sh);
+if(!arr||!arr.length){var nt=document.createElement("p");nt.className="note";nt.textContent=emptyMsg;host.appendChild(nt);return;}
+var gr=document.createElement("div");gr.className="sgrid";
+arr.forEach(function(it){
+var bt=document.createElement("button");bt.type="button";bt.className="gitem";
+var im=document.createElement("img");im.loading="lazy";im.alt="";if(it.coverRaw||it.cover)im.src=it.coverRaw||it.cover;bt.appendChild(im);
+var spn=document.createElement("span");spn.textContent=badge||"";bt.appendChild(spn);
+bt.addEventListener("click",function(){
+searchText="";filterTab="foryou";creatorHandle="";
+Array.prototype.forEach.call(sides,function(x){var a=x.getAttribute("data-act");if(a==="foryou"||a==="following")x.classList.toggle("on",a==="foryou");});
+Array.prototype.forEach.call(qtabs,function(x){x.classList.toggle("on",x.getAttribute("data-f")==="foryou");});
+Array.prototype.forEach.call(tabsBtns,function(x){x.classList.toggle("on",x.getAttribute("data-tab")==="home");});
+closeView();renderFeed();
+var list=visibleList();var idx=-1;for(var k=0;k<list.length;k++)if(list[k].id===it.id)idx=k;
+if(idx>=0)feedEl.scrollTop=idx*(feedEl.clientHeight||1);else watchCreator(it.author);
+});
+gr.appendChild(bt);
+});
+host.appendChild(gr);
+}
+function showProfile(){
+viewEl.classList.add("on");viewEl.innerHTML="";
+var a=acc();
+var h=document.createElement("div");h.className="vhead";
+var x=document.createElement("button");x.type="button";x.textContent="\\u00d7";x.setAttribute("aria-label","Close");x.addEventListener("click",closeView);
+var st=document.createElement("strong");st.textContent="My account";
+h.appendChild(x);h.appendChild(st);viewEl.appendChild(h);
+var body=document.createElement("div");body.className="vbody";
+var pc=document.createElement("div");pc.className="pcard";
+var av=document.createElement("div");av.className="pav";av.textContent=String(a.name||"Y").charAt(0).toUpperCase();
+var info=document.createElement("div");var bb=document.createElement("b");bb.textContent=a.name||"You";var ss=document.createElement("span");ss.textContent="@"+(a.user||"you");info.appendChild(bb);info.appendChild(ss);pc.appendChild(av);pc.appendChild(info);body.appendChild(pc);
+var nm=document.createElement("input");nm.className="field";nm.placeholder="Your display name";nm.value=a.name||"";body.appendChild(nm);
+var un=document.createElement("input");un.className="field";un.placeholder="Your username (@you)";un.value=a.user||"";body.appendChild(un);
+var sv=document.createElement("button");sv.type="button";sv.className="pbtn";sv.textContent="Save account";sv.addEventListener("click",function(){var n=acc();n.name=nm.value.trim().slice(0,30)||"You";n.user=un.value.trim().replace(/^@/,"").slice(0,30)||"you";saveAcc(n);showProfile();});body.appendChild(sv);
+var lgin=document.createElement("button");lgin.type="button";lgin.className="pbtn ghost";lgin.textContent=a.logged?"Log out":"Log in";lgin.addEventListener("click",function(){var n=acc();if(n.logged){n.logged=0;saveAcc(n);updateLoginBtn();showProfile();}else showLogin();});body.appendChild(lgin);
+var real=document.createElement("button");real.type="button";real.className="pbtn ghost";real.textContent="Open real TikTok";real.addEventListener("click",function(){go("https://www.tiktok.com/foryou");});body.appendChild(real);
+gridSection(body,"Liked videos ("+a.likes.length+")",a.likes,"No liked videos yet. Tap the heart on a video.","\\u2665");
+gridSection(body,"Saved videos ("+a.saved.length+")",a.saved,"No saved videos yet. Tap the bookmark on a video.","\\u2605");
+var sh=document.createElement("div");sh.className="shead";sh.textContent="Following ("+a.following.length+")";body.appendChild(sh);
+if(a.following.length){var ch=document.createElement("div");ch.className="chips";a.following.forEach(function(u){var bt=document.createElement("button");bt.type="button";bt.className="cr";var cv=document.createElement("span");cv.className="cav";cv.style.background=hueFor(u);cv.textContent=u.charAt(0).toUpperCase();var nm2=document.createElement("span");nm2.className="cnm";nm2.textContent="@"+u;bt.appendChild(cv);bt.appendChild(nm2);bt.addEventListener("click",function(){watchCreator(u);});ch.appendChild(bt);});body.appendChild(ch);}else{var nt2=document.createElement("p");nt2.className="note";nt2.textContent="You are not following anyone yet. Search any @username and tap Follow @user, or tap Follow on a video.";body.appendChild(nt2);}
+viewEl.appendChild(body);
+}
+updateLoginBtn();
+})();
+`.replace('__SRV__', JSON.stringify(hubSrv)).replace('__SRVL__', JSON.stringify(hubSrvList)).replace('__SEQ__', String(Number(tag) || 0)).replace('__CHIPS__', JSON.stringify(chips).replace(/</g, '\\u003c'));
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TikTok</title><style>' + css + '</style></head><body>' +
+      '<div class="app">' +
+      '<aside class="side">' +
+      '<button class="logo" id="logo" type="button" aria-label="TikTok For You"><span class="tnote">\u266a</span><span class="tword">TikTok</span></button>' +
+      '<nav class="snav">' + side + '</nav>' +
+      '<div class="sbot">' +
+      '<button type="button" class="coins" data-act="soon" data-name="Get Coins">' + svg('<circle cx="12" cy="12" r="8.6"/><path d="M12 7.6v8.8"/><path d="M14.6 9.8c-.6-.7-1.5-1-2.6-1-1.4 0-2.4.8-2.4 1.9 0 1.2 1 1.6 2.4 2s2.6.8 2.6 2-1.1 1.9-2.6 1.9c-1.1 0-2-.3-2.6-1"/>') + '<span>Get Coins</span></button>' +
+      '<button type="button" class="getapp" data-act="soon" data-name="Get App">' + svg('<rect x="7.2" y="2.8" width="9.6" height="18.4" rx="2.4"/><path d="M10.6 18.4h2.8"/>') + '<span>Get App</span></button>' +
+      '</div></aside>' +
+      '<div class="stage">' +
+      '<div class="player">' +
+      '<div class="feed" id="feed"></div>' +
+      '<div class="steps">' +
+      '<button type="button" class="step" id="stepUp" aria-label="Previous video">' + svg('<path d="m6 14.5 6-6 6 6"/>') + '</button>' +
+      '<button type="button" class="step" id="stepDn" aria-label="Next video">' + svg('<path d="m6 9.5 6 6 6-6"/>') + '</button>' +
+      '</div>' +
+      '<div class="empty" id="empty">Loading videos\u2026</div>' +
+      '</div>' +
+      '<div class="top">' +
+      '<button class="lg" id="login" type="button">Log in</button>' +
+      '<div class="ftabs"><button type="button" class="ft on" data-f="foryou">For You</button><button type="button" class="ft" data-f="following">Following</button></div>' +
+      '<button class="sbtn" id="sbtn" type="button" aria-label="Search">' + svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>') + '</button>' +
+      '</div>' +
+      '<div class="bottom">' +
+      '<button type="button" class="on" data-tab="home">' + svg('<path d="M4.2 10.7 12 4.4l7.8 6.3V19a1.6 1.6 0 0 1-1.6 1.6h-3.4v-5.8H9.2v5.8H5.8A1.6 1.6 0 0 1 4.2 19z"/>') + '<span>Home</span></button>' +
+      '<button type="button" data-tab="search">' + svg('<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16.1 16.1 4.4 4.4"/>') + '<span>Search</span></button>' +
+      '<button type="button" data-tab="profile">' + svg('<circle cx="12" cy="8.2" r="3.7"/><path d="M4.6 20.4a7.4 7.4 0 0 1 14.8 0"/>') + '<span>Profile</span></button>' +
+      '</div>' +
+      '</div>' +
+      '<section class="view" id="view"></section>' +
+      '<div class="toast" id="toast"></div>' +
+      '</div>' +
+      '<script src="/ai/qrcode.js"><\/script><script>' + js + '<\/script></body></html>';
+  }
+  const TT_FEED_HANDLES = ['@therock', '@mrbeast', '@tiktok', '@khaby.lame', '@charlidamelio', '@selenagomez', '@billieeilish', '@taylorswift', '@drake', '@zendaya', '@arianagrande', '@kimkardashian', '@kyliejenner', '@rihanna', '@dualipa', '@jimmyfallon', '@nba', '@espn', '@natgeo', '@nasa', '@redbull'];
   let ttFeedCache = null;
   let ttFeedLoaded = {};
   function tiktokEmbedUrl(handle) {
@@ -1832,53 +2798,78 @@ viewEl.appendChild(body);}
     const coverRaw = String(v.coverUrl || v.originCoverUrl || v.dynamicCoverUrl || '');
     const playRaw = /^https?:\/\//i.test(String(v.playAddr || '')) ? String(v.playAddr) : '';
     const okCover = /^https?:\/\//i.test(coverRaw) ? coverRaw : '';
+    const playList = playRaw ? mediaCandidates(playRaw) : [];
+    const coverList = okCover ? mediaCandidates(okCover) : [];
     return {
       id: String(v.id || ''),
-      cover: okCover ? (serverUrlFor(okCover) || okCover) : '',
+      cover: coverList[0] || okCover,
+      coverList: coverList,
       coverRaw: okCover,
       views: v.playCount ? tiktokCount(v.playCount) : '',
       desc: String(v.desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
-      play: playRaw ? (serverUrlFor(playRaw) || playRaw) : '',
+      play: playList[0] || playRaw,
+      playList: playList,
       playRaw: playRaw,
-      author: String(v.authorUniqueId || author || 'tiktok')
+      author: String(v.authorUniqueId || author || 'tiktok'),
+      likes: tiktokStat(v, 'diggCount'),
+      comments: tiktokStat(v, 'commentCount'),
+      saves: tiktokStat(v, 'collectCount'),
+      shares: tiktokStat(v, 'shareCount')
     };
   }
   async function tiktokFeedList(primary, wantMore) {
-    if (!wantMore && ttFeedCache && Date.now() - ttFeedCache.t < 120000) return ttFeedCache.data;
-    const list = (wantMore && ttFeedCache) ? ttFeedCache.data.slice() : [];
+    if (!wantMore && ttFeedCache && Date.now() - ttFeedCache.t < 30000) return ttFeedCache.data;
+    const base = (wantMore && ttFeedCache) ? ttFeedCache.data.slice() : [];
     const seen = {};
-    list.forEach((v) => { seen[v.id] = 1; });
+    base.forEach((v) => { seen[v.id] = 1; });
+    // Mix the popular creators in a different order every time, so For You is not the same videos again.
+    const shuffled = TT_FEED_HANDLES.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp; }
     const targets = [];
     if (primary) targets.push({ url: tiktokEmbedUrl(primary), handle: String(primary).replace(/^@/, '') });
-    TT_FEED_HANDLES.forEach((h) => {
+    shuffled.forEach((h) => {
       const key = h.replace(/^@/, '');
       if (!primary && ttFeedLoaded[key]) return;
       const u = tiktokEmbedUrl(h);
       if (!targets.some((x) => x.url === u)) targets.push({ url: u, handle: key });
     });
+    const maxTargets = primary ? 2 : 6;
     if (!targets.length) {
       ttFeedLoaded = {};
-      TT_FEED_HANDLES.slice(0, 4).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
+      shuffled.slice(0, maxTargets).forEach((h) => targets.push({ url: tiktokEmbedUrl(h), handle: h.replace(/^@/, '') }));
     }
-    const maxTargets = primary ? 2 : 4;
-    let added = 0;
-    for (let i = 0; i < Math.min(targets.length, maxTargets); i++) {
+    // Read several creators' pages at the same time, then take one video from each creator
+    // in turn, so For You mixes many accounts instead of showing one account's videos.
+    const got = await Promise.all(targets.slice(0, maxTargets).map(async (t) => {
       try {
-        const html = await tiktokFetchHtml(targets[i].url);
+        // Never let one slow creator page hold up For You: after 3 seconds it is skipped for now
+        // (it keeps loading in the background and is asked again when you scroll for more).
+        const html = await Promise.race([tiktokFetchHtml(t.url), new Promise((r) => setTimeout(() => r(''), 3000))]);
+        if (!html) return [];
         const st = tiktokStateFromHtml(html);
-        if (!st || !Array.isArray(st.videoList)) continue;
-        const author = String((st.userInfo && st.userInfo.uniqueId) || targets[i].handle || 'tiktok');
-        st.videoList.forEach((v) => {
-          const it = tiktokFeedItem(v, author);
-          if (it.id && !seen[it.id]) {
-            seen[it.id] = 1;
-            list.push(it);
-            added++;
-          }
-        });
-        if (!primary) ttFeedLoaded[targets[i].handle] = 1;
-      } catch (e) {}
+        if (!st || !Array.isArray(st.videoList)) return [];
+        const author = String((st.userInfo && st.userInfo.uniqueId) || t.handle || 'tiktok');
+        if (!primary) ttFeedLoaded[t.handle] = 1;
+        return st.videoList.map((v) => tiktokFeedItem(v, author));
+      } catch (e) { return []; }
+    }));
+    const fresh = [];
+    // Start each creator's videos at a different spot too, so the same clip does not come back first.
+    const offsets = got.map((arr) => (arr && arr.length ? Math.floor(Math.random() * arr.length) : 0));
+    let more = true;
+    for (let r = 0; more && r < 80; r++) {
+      more = false;
+      for (let i = 0; i < got.length; i++) {
+        const arr = got[i];
+        if (!arr || r >= arr.length) continue;
+        more = true;
+        const it = arr[(r + offsets[i]) % arr.length];
+        if (!it || !it.id || seen[it.id]) continue;
+        seen[it.id] = 1;
+        fresh.push(it);
+      }
     }
+    const list = base.concat(fresh);
     if (!list.length) {
       const saved = tiktokSavedList();
       if (saved && saved.length) {
@@ -1888,19 +2879,19 @@ viewEl.appendChild(body);}
       return null;
     }
     ttFeedCache = { t: Date.now(), data: list };
-    if (wantMore) return added > 0 ? list.slice(-added) : [];
+    if (wantMore) return fresh.length ? fresh : [];
     tiktokSaveList(list);
     return list;
   }
   function tiktokSavedList() {
     try {
       const o = JSON.parse(storageGet('xies_tt_feed_saved') || 'null');
-      if (o && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
+      if (o && o.v === 3 && Array.isArray(o.data) && o.data.length && Date.now() - (Number(o.t) || 0) < 7 * 86400000) return o.data;
     } catch (e) {}
     return [];
   }
   function tiktokSaveList(list) {
-    try { storageSet('xies_tt_feed_saved', JSON.stringify({ t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
+    try { storageSet('xies_tt_feed_saved', JSON.stringify({ v: 3, t: Date.now(), data: (list || []).slice(0, 36) })); } catch (e) {}
   }
   let ttMoreBusy = false;
   async function tiktokFeedMore(tab) {
@@ -1955,29 +2946,49 @@ viewEl.appendChild(body);}
       });
     });
   }
+  function hubWin(tab, seq) {
+    let w = null;
+    try { w = tab.frame.contentWindow; } catch (e) {}
+    if (!w || typeof w.xiesFeed !== 'function' || w.xiesFeedTag !== seq) return null;
+    return w;
+  }
   function loadTikTokHubFeed(tab, seq, rawUrl) {
+    const deliver = (list) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab) || !list || !list.length) return false;
+      const w = hubWin(tab, seq);
+      if (!w) return false;
+      try { w.xiesFeed(list.slice(0, 36)); return true; } catch (e) { return false; }
+    };
+    const waitDeliver = (list, tries) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      if (deliver(list)) return;
+      if (tries > 0) setTimeout(() => waitDeliver(list, tries - 1), 200);
+    };
+    const waitFail = (tries) => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
+      const w = hubWin(tab, seq);
+      if (w) {
+        try { w.xiesFeedFail(); } catch (e) {}
+        return;
+      }
+      if (tries > 0) setTimeout(() => waitFail(tries - 1), 200);
+    };
+    // The For You page may still be loading its script when the videos are ready,
+    // so wait for that exact page to be ready instead of dropping the videos.
     tiktokFeedList('').then((list) => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
       if (!list || !list.length) throw new Error('empty');
-      let w = null;
-      try { w = tab.frame.contentWindow; } catch (e) {}
-      if (!w || typeof w.xiesFeed !== 'function') return;
-      w.xiesFeed(list.slice(0, 36));
+      waitDeliver(list, 60);
     }).catch(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-      let w = null;
-      try { w = tab.frame.contentWindow; } catch (e) {}
-      if (!w || typeof w.xiesFeed !== 'function') return;
       // Try once more by itself in a few seconds so TikTok never stays stuck on "busy".
       setTimeout(() => {
         if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
         tiktokFeedList('').then((list) => {
           if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
-          if (list && list.length && w && typeof w.xiesFeed === 'function') w.xiesFeed(list.slice(0, 36));
-          else if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
-        }).catch(() => {
-          if (w && typeof w.xiesFeedFail === 'function') w.xiesFeedFail();
-        });
+          if (list && list.length) waitDeliver(list, 20);
+          else waitFail(30);
+        }).catch(() => waitFail(30));
       }, 3500);
     });
   }
@@ -2038,7 +3049,7 @@ viewEl.appendChild(body);}
     const srv = serverUsable();
     if (!srv || !/^https?:\/\//i.test(url)) return url;
     if (url.indexOf(srv + '/p/') === 0) return url;
-    return srv + '/p/' + url;
+    return xiesPageUrl(srv, url);
   }
   function loadEmbed(tab, url, keepSandbox) {
     const frame = tab.frame;
@@ -2069,8 +3080,8 @@ viewEl.appendChild(body);}
     try {
       // Match the page address the browser actually sends to YouTube as its referrer,
       // so YouTube never shows Error 153 on the main link or the backup link.
-      return String(window.location.origin || '') + '/';
-    } catch (e) { return 'https://t0uchgrass4102-pixel.github.io/'; }
+      return xiesOriginBase() + '/';
+    } catch (e) { return 'https://xies.org/'; }
   }
   function youtubeEmbedUrl(yt) {
     const params = new URLSearchParams();
@@ -2094,7 +3105,12 @@ viewEl.appendChild(body);}
     if (yt && yt.id) q.set('v', yt.id);
     if (yt && yt.list) q.set('list', yt.list);
     if (yt && yt.start) q.set('start', yt.start);
-    return 'https://t0uchgrass4102-pixel.github.io/ai/yt.html?' + q.toString();
+    try {
+      const list = [];
+      healthyServers().concat(DEFAULT_SERVERS).forEach((s) => { if (s && list.indexOf(s) < 0) list.push(s); });
+      if (list.length) q.set('srv', list.slice(0, 2).join('|'));
+    } catch (e) {}
+    return xiesOriginBase() + '/ai/yt.html?' + q.toString();
   }
   function ytPlayerPage(yt) {
     return ytWrapUrl(yt);
@@ -2121,7 +3137,8 @@ viewEl.appendChild(body);}
       ads: blockAds,
       popups: blockPopups,
       cloak: cloaked,
-      rc: !!(rc && rc.cloak && rc.cloak.on)
+      rc: !!(rc && rc.cloak && rc.cloak.on),
+      cb: cbModeOn()
     };
     // Take off everything that can get in YouTube's way while you are on YouTube.
     blockAds = false;
@@ -2133,6 +3150,9 @@ viewEl.appendChild(body);}
         storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
       }
     } catch (e) {}
+    // Chromebook mode rewrites requests and headers, which can trip YouTube's embed security
+    // check, so it turns off too while you are on YouTube.
+    try { if (cbModeOn()) cbSetMode(false, true, 'YouTube'); } catch (e) {}
     adsBtn.setAttribute('aria-pressed', 'false');
     adsBtn.title = 'Ads let through on YouTube \u2014 turns back on after you leave';
     cloakBtn.textContent = 'Cloak';
@@ -2161,6 +3181,7 @@ viewEl.appendChild(body);}
         storageSet(RC_KEYS.cloak, JSON.stringify(rc.cloak));
       }
     } catch (e) {}
+    try { if (saved.cb && !cbModeOn()) cbSetMode(true, true, 'YouTube'); } catch (e) {}
     adsBtn.setAttribute('aria-pressed', blockAds ? 'true' : 'false');
     adsBtn.title = blockAds ? 'Ads blocked \u2014 tap to allow' : 'Ads allowed \u2014 tap to block';
     cloakBtn.textContent = cloaked ? 'Cloaked' : 'Cloak';
@@ -2235,17 +3256,24 @@ viewEl.appendChild(body);}
     const frame = tab.frame;
     frame.removeAttribute('srcdoc');
     frame.removeAttribute('src');
+    frame.removeAttribute('sandbox');
     frame.removeAttribute('allow');
     frame.removeAttribute('allowfullscreen');
     frame.removeAttribute('referrerpolicy');
     frame.allowFullscreen = false;
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.srcdoc = LOADING_DOC;
   }
 
+  // Chrome 146+ can leave a sandboxed iframe blank when srcdoc is set (Chromium 584841604),
+  // so srcdoc pages (YouTube hub, search, TikTok hub, loading and error pages) show in the
+  // tab frame without the sandbox attribute. Pages loaded from a real address (Xies Server
+  // /p/ pages, embeds) still get the sandbox in loadEmbed.
   function ensureSandboxFrame(tab) {
-    if (!tab.frame.hasAttribute('sandbox')) resetFrame(tab);
+    const frame = tab.frame;
+    if (frame.hasAttribute('sandbox')) frame.removeAttribute('sandbox');
+    if (frame.hasAttribute('src')) frame.removeAttribute('src');
+    if (!frame.hasAttribute('referrerpolicy')) frame.setAttribute('referrerpolicy', 'no-referrer');
   }
 
   function ytLoadingDoc(msg) {
@@ -2273,7 +3301,7 @@ viewEl.appendChild(body);}
     const list = bases.slice(skip || 0, (skip || 0) + 3);
     for (const b of list) {
       try {
-        const r = await xiesRawFetch(b + '/p/' + target, { cache: 'no-store' });
+        const r = await xiesRawFetch(xiesPageUrl(b, target), { cache: 'no-store' });
         if (!r.ok) continue;
         const html = await r.text();
         if (html.length > 5000) return html;
@@ -2414,7 +3442,7 @@ viewEl.appendChild(body);}
         '})();<\/script>';
     }
     if (cbOn) {
-      const srvPrefixes = healthyServers().map((srv) => srv + '/fetch?url=');
+      const srvPrefixes = healthyServers().map((srv) => srv + '/fetch?k=' + XIES_SERVER_KEY + '&url=');
       const rawPrefixes = ['https://proxy.cors.dev/', 'https://cors.eu.org/', 'https://test.cors.workers.dev/?', 'https://cors-anywhere.herokuapp.com/'];
       out += '<style>' + cbDefenseCss() + '</style>';
       out += '<script>(function(){' +
@@ -2575,7 +3603,7 @@ viewEl.appendChild(body);}
     const down = list.filter((s) => serverHealth[s] && !serverHealth[s].ok);
     if (up.length) {
       const fastest = up.slice().sort((a, b) => serverHealth[a].ms - serverHealth[b].ms)[0];
-      return up.length + ' of ' + list.length + ' free server' + (list.length === 1 ? '' : 's') + ' connected (' + fastest + ', ' + srvMs(serverHealth[fastest].ms) + ' ms). Pages and games use ' + (up.length === 1 ? 'it' : 'them') + ' first; if a server goes down Xies switches to the next one, then free relays.' + (down.length ? ' Down now: ' + down.join(', ') + '.' : '');
+      return up.length + ' of ' + list.length + ' free server' + (list.length === 1 ? '' : 's') + ' connected (' + srvMs(serverHealth[fastest].ms) + ' ms). Pages and games use ' + (up.length === 1 ? 'it' : 'them') + ' first; if a server goes down Xies switches to the next one, then free relays.' + (down.length ? ' Down now: ' + down.length + '.' : '');
     }
     return 'Your free server' + (list.length === 1 ? ' is' : 's are') + ' not answering right now. Xies is using free relays until a server comes back.';
   }
@@ -2614,7 +3642,7 @@ viewEl.appendChild(body);}
       const prev = serverHealth[srv];
       if (ok && prev && prev.ok && prev.ms && prev.ms < ms) ms = prev.ms;
       serverHealth[srv] = { ok: ok, ms: ms, at: Date.now() };
-      srvNoteChange('server:' + srv, list.length === 1 ? 'Your Xies Server' : ('Server ' + srv.replace(/^https:\/\//, '')), ok, ms);
+      srvNoteChange('server:' + srv, list.length === 1 ? 'Your Xies Server' : ('Xies Server ' + (list.indexOf(srv) + 1)), ok, ms);
       paintServerPill();
     }));
     serverChecking = false;
@@ -2699,9 +3727,10 @@ viewEl.appendChild(body);}
   }
   function serverRows() {
     const rows = [];
-    serverList().forEach((u) => {
+    const list = serverList();
+    list.forEach((u, i) => {
       const h = serverHealth[u];
-      rows.push({ label: serverList().length === 1 ? 'Your Xies Server' : ('Server ' + u.replace(/^https:\/\//, '')), sub: u, kind: 'server', ok: h ? h.ok : undefined, ms: h ? srvMs(h.ms) : 0 });
+      rows.push({ label: list.length === 1 ? 'Your Xies Server' : ('Xies Server ' + (i + 1)), sub: '', kind: 'server', ok: h ? h.ok : undefined, ms: h ? srvMs(h.ms) : 0 });
     });
     RELAY_CHECKS.forEach((r) => {
       const h = relayHealth[r.name];
@@ -2963,7 +3992,7 @@ viewEl.appendChild(body);}
       return winner.text;
     }
     const srvBuilders = healthyServers().slice().sort((a, b) => (serverHealth[a] ? serverHealth[a].ms : 9999) - (serverHealth[b] ? serverHealth[b].ms : 9999))
-      .map((srv) => (u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)));
+      .map((srv) => (u) => srv + '/fetch?' + (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)) + '&k=' + XIES_SERVER_KEY);
     let html = '';
     // Race the Xies Servers and the free relays together, so a page loads from whichever answers first.
     html = await raceBuilders(srvBuilders.concat(PROXIES.slice()));
@@ -2977,7 +4006,6 @@ viewEl.appendChild(body);}
     const id = nextId++;
     const frame = document.createElement('iframe');
     frame.className = 'frame';
-    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     frame.title = 'Web page';
     frame.srcdoc = LOADING_DOC;
@@ -3071,6 +4099,13 @@ viewEl.appendChild(body);}
     const prevTab = tabs.find((t) => t.id === activeId);
     if (prevTab && prevTab.id !== id && prevTab.ytOn) { prevTab.ytOn = false; ytLeaveYouTube(); }
     if (prevTab && prevTab.id !== id && prevTab.ttOn) { prevTab.ttOn = false; ttLeaveTikTok(); }
+    if (prevTab && prevTab.id !== id) {
+      // Pause videos in the tab you left so a Chromebook stays smooth and the old sound stops.
+      try {
+        const pd = prevTab.frame.contentDocument;
+        if (pd) pd.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch (e) {} });
+      } catch (e) {}
+    }
     activeId = id;
     tabs.forEach((t) => {
       const isActive = t.id === id;
@@ -3211,6 +4246,23 @@ viewEl.appendChild(body);}
       tab.ttOn = true;
       ttEnterTikTok();
       const prof = tiktokProfileOf(url);
+      let tpath = '/';
+      try { tpath = new URL(url).pathname || '/'; } catch (e) {}
+      if (!prof && tpath !== '/' && tpath !== '' && tpath !== '/index.html' && tpath.indexOf('/@') !== 0 && serverUsable()) {
+        // Login, For You, explore and the other real TikTok pages open the real TikTok inside Xies,
+        // so you can log in to your own account and watch your own popular For You.
+        tab.loading = false;
+        tab.title = 'TikTok';
+        tab.rawHtml = null;
+        tab.pageUrl = url;
+        tab.proxyTried = [];
+        tab.proxyGotReport = false;
+        loadProxiedPage(tab, url, seq);
+        renderTabs();
+        if (tab.id === activeId) activateTab(tab.id);
+        else syncChrome();
+        return;
+      }
       if (prof) {
         loadTikTokProfile(tab, prof, url, seq);
       } else {
@@ -3219,7 +4271,7 @@ viewEl.appendChild(body);}
         tab.pageUrl = url;
         tab.title = 'TikTok';
         ensureSandboxFrame(tab);
-        tab.frame.srcdoc = tiktokHubDoc(url);
+        tab.frame.srcdoc = tiktokHubDoc(url, seq);
         renderTabs();
         if (tab.id === activeId) activateTab(tab.id);
         else syncChrome();
@@ -3261,6 +4313,17 @@ viewEl.appendChild(body);}
       loadSearchPage(tab, url, sinfo);
       return;
     }
+
+    // Any other Google page (the Google home page, Maps, Drive and so on) opens straight
+    // from your device too, so Google never stops it on its robot check.
+    try {
+      const ghh = new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+      if (ghh === 'google.com' || ghh.endsWith('.google.com')) {
+        tab.title = 'Google';
+        loadGoogleDirect(tab, url);
+        return;
+      }
+    } catch (e) {}
 
     if (adoptPreloadedFrame(tab, url, seq)) return;
 
@@ -3318,6 +4381,7 @@ viewEl.appendChild(body);}
       renderTabs();
       if (tab.id === activeId) activateTab(tab.id);
       else syncChrome();
+      watchBlankPage(tab, seq, url);
       return;
     }
 
@@ -3353,20 +4417,28 @@ viewEl.appendChild(body);}
     }
     tried.push(next);
     tab.proxyGotReport = false;
-    const target = next + '/p/' + url;
+    const target = xiesPageUrl(next, url);
     loadEmbed(tab, target, true);
     let loaded = false;
+    const tryNext = () => {
+      if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
+      if (String(tab.frame.getAttribute('src') || '') !== target) return;
+      loadProxiedPage(tab, url, seq);
+    };
     try {
       tab.frame.addEventListener('load', () => {
         try { if (String(tab.frame.src) === target) loaded = true; } catch (e) {}
+        if (!loaded) return;
+        // A real page that loaded from the Xies Server reports back through its own script.
+        // An error page from the server (Bad gateway, a block page) never reports, so Xies
+        // moves on to the next server instead of stopping on the error page.
+        setTimeout(tryNext, 1600);
       }, { once: true });
     } catch (e) {}
     setTimeout(() => {
       if (tab.loadSeq !== seq || !tabs.includes(tab) || tab.proxyGotReport) return;
-      // The page itself loaded from this Xies Server: no need to try the next one.
-      if (loaded) { tab.proxyGotReport = true; return; }
+      if (String(tab.frame.getAttribute('src') || '') !== target) return;
       // This Xies Server did not answer in time: retry automatically on the next one before any error shows.
-      tab.proxyGotReport = false;
       loadProxiedPage(tab, url, seq);
     }, cbModeOn() ? 4500 : 5500);
     return true;
@@ -3406,6 +4478,7 @@ viewEl.appendChild(body);}
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
+    watchBlankPage(tab, seq, url);
   }
   function showLoadError(tab, url, seq, err) {
     if (tab.loadSeq !== seq || !tabs.includes(tab)) return;
@@ -3431,17 +4504,20 @@ viewEl.appendChild(body);}
         if (tab.blankRetriedFor === url) return;
         tab.blankRetriedFor = url;
         const srvPage = serverUsable();
-        if (srvPage) {
+        if (srvPage && (tab.frame.getAttribute('src') || '').indexOf(srvPage + '/p/') === 0) {
+          // The Xies Server page came up blank: try the free relays' copy of the page.
+          proxiedFallback(tab, url, seq);
+        } else if (srvPage) {
           tab.loading = false;
           renderTabs();
-          loadEmbed(tab, srvPage + '/p/' + url, true);
+          loadEmbed(tab, xiesPageUrl(srvPage, url), true);
           if (tab.id === activeId) activateTab(tab.id);
           else syncChrome();
         } else {
           loadUrl(tab, url);
         }
       } catch (e) {}
-    }, 5500);
+    }, 4200);
   }
 
   function shouldOpenDirect(url) {
@@ -3490,7 +4566,7 @@ viewEl.appendChild(body);}
       '.start{background:radial-gradient(760px 480px at 50% -12%, #2b1443 0%, #130a21 48%, #07060d 100%);padding:44px 16px 40px}' +
       'body.has-bg .start{background:linear-gradient(180deg,rgba(27,13,48,.93),rgba(8,5,16,.96));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}' +
       '.start-inner{max-width:820px}' +
-      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("https://t0uchgrass4102-pixel.github.io/ai/fonts/greatvibes.ttf") format("truetype")}' +
+      '@font-face{font-family:"Xies Script";font-style:normal;font-weight:400;font-display:swap;src:url("/ai/fonts/greatvibes.ttf") format("truetype")}' +
       '.start-logo{margin-top:7vh;font-family:"Xies Script","Snell Roundhand","Brush Script MT","Segoe Script","Lucida Handwriting",cursive;font-style:normal;font-weight:700;font-size:clamp(3.8rem,12.5vw,7.2rem);line-height:1.12;letter-spacing:0;color:#f7e8ff;text-shadow:0 0 18px rgba(232,121,249,.9),0 0 48px rgba(168,85,247,.75),0 0 100px rgba(124,58,237,.6);padding-bottom:.14em}' +
       '.start-sub,.guest-chip{display:none!important}' +
       '.xies-start-search{display:flex;align-items:center;gap:12px;width:100%;max-width:620px;height:62px;margin:14px auto 36px;padding:0 22px;border-radius:22px;background:linear-gradient(180deg,rgba(56,34,92,.9),rgba(24,15,44,.92));border:1px solid rgba(192,132,252,.4);box-shadow:0 16px 44px rgba(76,29,149,.4),inset 0 1px 0 rgba(255,255,255,.09)}' +
@@ -3518,7 +4594,9 @@ viewEl.appendChild(body);}
       '.tile.done .tile-bar i{width:100%;opacity:1;animation:none;transition:width .16s linear}' +
       '@keyframes tileBarMove{from{transform:translateX(-45%)}to{transform:translateX(260%)}}' +
       '#xiesPreloadHost{position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;opacity:0;pointer-events:none;z-index:-1}' +
-      '.xies-preload-frame{position:fixed;left:-9999px;top:0;width:414px;height:760px;border:0;visibility:hidden;opacity:0;pointer-events:none}' +
+      // Preloaded pages live right in the Xies page from the start: a frame that is moved in the
+      // page starts loading again, so opening a preloaded tile only shows its frame instead.
+      '.xies-preload-frame{position:absolute;left:0;top:0;width:100%;height:100%;border:0;visibility:hidden;opacity:0;pointer-events:none;z-index:0}' +
       '.recent-head{margin:26px 0 10px;text-align:left;font-size:.7rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#b39ddb}' +
       '#recentTiles{margin-top:0}' +
       '.start-note{color:#b9a3d6;font-size:.72rem;margin:24px auto 0;max-width:420px}' +
@@ -3572,7 +4650,7 @@ viewEl.appendChild(body);}
     ];
     const out = base.slice();
     const srv = serverUsable();
-    if (srv) base.forEach((u) => out.push(srv + '/fetch?url=' + encodeURIComponent(u)));
+    if (srv) base.forEach((u) => out.push(xiesFetchUrl(srv, u)));
     return out;
   }
   function addAppCover(el, rawUrl, placeholder) {
@@ -3584,7 +4662,9 @@ viewEl.appendChild(body);}
       const img = document.createElement('img');
       img.className = 'app-cover';
       img.alt = '';
-      img.loading = 'eager';
+      // On a Chromebook the covers around the screen (the Games hub, movies and the rest) only
+      // load when they scroll in, so opening them stays as quick as on a phone.
+      try { img.loading = cbModeOn() ? 'lazy' : 'eager'; } catch (e) { img.loading = 'eager'; }
       img.decoding = 'async';
       img.referrerPolicy = 'no-referrer';
       img.addEventListener('load', () => {
@@ -3666,6 +4746,22 @@ viewEl.appendChild(body);}
         openMusic(true);
         return;
       }
+      if (item.action === 'games') {
+        openGames(true);
+        return;
+      }
+      if (item.action === 'movies') {
+        openMovies(true);
+        return;
+      }
+      if (item.action === 'sound') {
+        openSound(true);
+        return;
+      }
+      if (item.action === 'ai') {
+        openFreeMilkAI();
+        return;
+      }
       const tab = activeTab();
       if (!tab || !item.url) return;
       tileBarState(item.url, 'loading');
@@ -3737,7 +4833,7 @@ viewEl.appendChild(body);}
   const preloadQueued = {};
   let preloadRunning = 0;
   const PRELOAD_WORKERS = 2;
-  const PRELOAD_MAX = 6;
+  const PRELOAD_MAX = 8;
   const preloadHostEl = document.createElement('div');
   preloadHostEl.id = 'xiesPreloadHost';
   document.body.appendChild(preloadHostEl);
@@ -3749,6 +4845,7 @@ viewEl.appendChild(body);}
     if (parseYouTube(url) || parseYouTubeHome(url) || parseYouTubeResults(url)) return false;
     if (parseTikTok(url) || isTikTokUrl(url)) return false;
     if (parseTwitch(url) || parseKick(url) || parseArchiveMovie(url)) return false;
+    try { if (xiesMaintFor(url)) return false; } catch (e) {}
     return true;
   }
   function removePreload(key) {
@@ -3816,6 +4913,7 @@ viewEl.appendChild(body);}
       }
       const frame = document.createElement('iframe');
       frame.className = 'xies-preload-frame';
+      frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-pointer-lock allow-orientation-lock allow-presentation allow-storage-access-by-user-activation');
       frame.setAttribute('title', 'Preloaded page');
       frame.setAttribute('tabindex', '-1');
       frame.setAttribute('aria-hidden', 'true');
@@ -3827,6 +4925,23 @@ viewEl.appendChild(body);}
       preloadFrames.set(job.key, item);
       preloadQueued[job.key] = 'done';
       let finished = false;
+      let reportTimer = null;
+      const markReady = () => {
+        if (preloadFrames.get(job.key) !== item) return;
+        if (reportTimer) { clearTimeout(reportTimer); reportTimer = null; }
+        if (item.state === 'ready') return;
+        item.state = 'ready';
+        tilePrefetchAt[job.key] = Date.now();
+        tileBarState(job.url, 'done');
+      };
+      item.onReport = markReady;
+      const drop = () => {
+        if (preloadFrames.get(job.key) !== item) return;
+        removePreload(job.key);
+        preloadQueued[job.key] = '';
+        tileBarState(job.url, 'fail');
+        setTimeout(runTilePrefetch, 160);
+      };
       const finish = (ok) => {
         if (finished) return;
         finished = true;
@@ -3836,21 +4951,21 @@ viewEl.appendChild(body);}
           setTimeout(runTilePrefetch, 120);
           return;
         }
-        if (ok) {
-          item.state = 'ready';
-          tilePrefetchAt[job.key] = Date.now();
-          tileBarState(job.url, 'done');
-        } else {
-          removePreload(job.key);
-          preloadQueued[job.key] = '';
-          tileBarState(job.url, 'fail');
-        }
+        if (!ok) { drop(); return; }
+        item.loaded = true;
+        if (item.state === 'ready') { setTimeout(runTilePrefetch, 160); return; }
+        // A page that loaded from the Xies Server reports back through its own script, so only a
+        // real page is marked ready. An error page or a block page never reports and is dropped,
+        // so tapping the tile loads it again the normal way instead of opening the error.
+        reportTimer = setTimeout(() => { if (item.state !== 'ready') drop(); }, 1800);
         setTimeout(runTilePrefetch, 160);
       };
       frame.addEventListener('load', () => finish(true));
       const timer = setTimeout(() => finish(false), cbModeOn() ? 9000 : 11000);
-      frame.src = srv + '/p/' + job.url;
-      preloadHostEl.appendChild(frame);
+      frame.src = xiesPageUrl(srv, job.url);
+      // The frame lives in the page from the start, so opening it never moves it in the page
+      // (a moved iframe starts loading again) and the page that was preloaded stays loaded.
+      viewportEl.appendChild(frame);
     }
   }
   function claimPreloadedFrame(url) {
@@ -3859,32 +4974,44 @@ viewEl.appendChild(body);}
     if (!item) return null;
     preloadFrames.delete(key);
     preloadQueued[key] = '';
-    if (item.state !== 'ready') {
-      if (item.iframe.parentNode) item.iframe.parentNode.removeChild(item.iframe);
-      setTimeout(runTilePrefetch, 80);
-      return null;
-    }
+    if (!item.iframe || !item.iframe.parentNode) return null;
+    // A page that is still loading is handed over as it is: it keeps loading in the tab, so
+    // tapping an app never loads it again from the start.
     return item;
   }
   function adoptPreloadedFrame(tab, url, seq) {
     const item = claimPreloadedFrame(url);
     if (!item) return false;
     const frame = item.iframe;
+    const ready = item.state === 'ready' || item.loaded === true;
     frame.className = 'frame';
     frame.removeAttribute('title');
     frame.removeAttribute('tabindex');
     frame.removeAttribute('aria-hidden');
     const old = tab.frame;
     if (old && old !== frame && old.parentNode) old.parentNode.removeChild(old);
-    viewportEl.appendChild(frame);
+    // The preloaded frame already lives in the page, so it is shown where it is and the page
+    // that was preloaded stays loaded (moving a frame would load it again from the start).
+    if (frame.parentNode !== viewportEl) viewportEl.appendChild(frame);
     tab.frame = frame;
-    tab.loading = false;
+    tab.loading = !ready;
     tab.rawHtml = null;
     tab.title = item.title || siteHostOf(url) || 'Page';
     tab.pageUrl = url;
-    tab.proxyGotReport = true;
+    tab.proxyGotReport = item.state === 'ready';
     tab.proxyTried = (item.servers || []).slice();
     tileBarState(url, 'done');
+    if (!ready) {
+      try {
+        frame.addEventListener('load', () => {
+          if (tab.frame !== frame) return;
+          tab.loading = false;
+          renderTabs();
+          if (tab.id === activeId) syncChrome();
+          setTimeout(runTilePrefetch, 120);
+        }, { once: true });
+      } catch (e) {}
+    }
     renderTabs();
     if (tab.id === activeId) activateTab(tab.id);
     else syncChrome();
@@ -3904,9 +5031,18 @@ viewEl.appendChild(body);}
     recentSites().slice(0, 3).forEach((s) => add(s.url));
     let added = 0;
     QUICK_LINKS.forEach((item) => {
-      if (added >= 2 || !item.url || item.action) return;
+      if (added >= 8 || !item.url || item.action) return;
       if (add(item.url)) added++;
     });
+    // Warm the YouTube hub list and the TikTok feed too, so they open already fully loaded.
+    try {
+      if (!ytCache.has('trend:')) ytVideos('').catch(() => {});
+    } catch (e) {}
+    try {
+      if (typeof tiktokFeedList === 'function' && (!ttFeedCache || Date.now() - ttFeedCache.t > 120000)) {
+        tiktokFeedList('').catch(() => {});
+      }
+    } catch (e) {}
   }
   let homePrefetchAt = 0;
   function homePrefetchSoon() {
@@ -4057,7 +5193,7 @@ viewEl.appendChild(body);}
       (checked
         ? 'Live check from this device: loaded through relay: ' + (ok.join(', ') || 'none') + '; failed: ' + (fail.join(', ') || 'none') + '.'
         : 'Last recheck from the owner\'s phone network (2026-12-19): loaded through relay: ' + (ok.join(', ') || 'none') + '; failed: ' + (fail.join(', ') || 'none') + '; not checked: ' + (unknown.join(', ') || 'none') + '.') +
-      ' To fix Xies websites: use Fix Xies, turn on the free Xies Server in Settings (school networks can block free relays), reload Xies, clear the page cache, and try the sites again.';
+      ' To fix Xies websites: use Fix Xies, reload Xies, clear the page cache, and try the sites again (school networks can block free relays, and the built-in Xies Servers get around that).';
   }
   function xiesFixContext() {
     return '\n\nXies websites for fixing: ' + siteReportText();
@@ -4286,8 +5422,11 @@ viewEl.appendChild(body);}
         if (item && item.iframe && item.iframe.contentWindow === e.source) {
           if (data.type === 'proxy-url') {
             if (typeof data.title === 'string' && data.title.trim()) item.title = data.title.trim().slice(0, 80);
-            item.state = 'ready';
-            tileBarState(item.url, 'done');
+            if (typeof item.onReport === 'function') item.onReport();
+            else {
+              item.state = 'ready';
+              tileBarState(item.url, 'done');
+            }
           }
           return;
         }
@@ -4315,7 +5454,7 @@ viewEl.appendChild(body);}
         tab.loading = false;
         tab.rawHtml = null;
         const srvG = serverUsable();
-        loadEmbed(tab, srvG ? srvG + '/p/' + u : 'https://proxy.cors.dev/' + u, true);
+        loadEmbed(tab, srvG ? xiesPageUrl(srvG, u) : 'https://proxy.cors.dev/' + u, true);
         renderTabs();
         syncChrome();
       }
@@ -4467,6 +5606,7 @@ viewEl.appendChild(body);}
     // Re-render pages already loaded, using the cached copy instead of refetching
     tabs.forEach((t) => {
       if (t.rawHtml && t.pageUrl && !t.loading) {
+        ensureSandboxFrame(t);
         t.frame.srcdoc = prepareHtml(t.rawHtml, t.pageUrl, blockAds, blockPopups);
       }
     });
@@ -4519,6 +5659,13 @@ viewEl.appendChild(body);}
       maxTokens: 1200,
       temperature: 0.35,
       waitFactor: 1.6
+    },
+    super: {
+      label: 'Super',
+      models: AI_MODELS,
+      maxTokens: 2200,
+      temperature: 0.3,
+      waitFactor: 2.2
     }
   };
   const AI_TIMES = {
@@ -4528,8 +5675,8 @@ viewEl.appendChild(body);}
   };
 
   function aiStrengthKey() {
-    const v = storageGet('xies_ai_strength') || 'balanced';
-    return AI_STRENGTHS[v] ? v : 'balanced';
+    const v = storageGet('xies_ai_strength') || 'super';
+    return AI_STRENGTHS[v] ? v : 'super';
   }
 
   function aiTimeKey() {
@@ -4564,14 +5711,14 @@ viewEl.appendChild(body);}
 
   function aiStatusText() {
     const p = aiPlan();
-    if (aiMaintOn()) return 'AI \u00b7 maintenance (unavailable)';
-    if (fmMode && fmOnMaintenance()) return 'FreeMilk AI \u00b7 maintenance (owners only)';
+    if (aiMaintOn() && !aiOwnerNow()) return 'AI \u00b7 maintenance (unavailable)';
+    if (fmMode && fmOnMaintenance() && !aiOwnerNow()) return 'FreeMilk AI \u00b7 maintenance (owners only)';
     if (!fmMode) {
       const k = typeof akActive === 'function' ? akActive() : null;
       if (k) return 'Your key \u00b7 ' + (k.name || k.provider) + ' \u00b7 ' + String(k.model).slice(0, 30);
     }
-    if (p.dev) return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Developer \u00b7 unlimited, runs until you stop it';
-    return (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
+    if (p.dev) return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Developer \u00b7 unlimited, runs until you stop it';
+    return (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Unlimited \u00b7 ' + p.strengthLabel + ' \u00b7 up to ' + p.waitSec + 's';
   }
 
   function syncAiTuning() {
@@ -4590,8 +5737,8 @@ viewEl.appendChild(body);}
   }
 
   function aiScreenStrengthKey() {
-    const v = storageGet('xies_ai_screen_strength') || 'balanced';
-    return AI_STRENGTHS[v] ? v : 'balanced';
+    const v = storageGet('xies_ai_screen_strength') || 'super';
+    return AI_STRENGTHS[v] ? v : 'super';
   }
 
   function aiScreenTimeKey() {
@@ -4663,7 +5810,7 @@ viewEl.appendChild(body);}
   function xiesSelfCheck() {
     let engine = 'bing';
     try { engine = storageGet('xies_search_engine') || 'bing'; } catch (e) {}
-    return 'server ' + (serverBase() ? 'on (' + serverBase() + ')' : 'not set') +
+    return 'server ' + (serverBase() ? 'on' : 'not set') +
       ', search engine ' + engine +
       ', internet ' + (navigator.onLine ? 'online' : 'offline') +
       ', JavaScript loaded.';
@@ -4673,11 +5820,12 @@ viewEl.appendChild(body);}
     return storageGet('xies_ai_maintenance') === '1';
   }
   function aiMaintBlocked() {
+    if (aiOwnerNow()) return false;
     return aiMaintOn() || (fmMode && typeof fmOnMaintenance === 'function' && fmOnMaintenance());
   }
   function aiMaintMessage() {
-    if (aiMaintOn()) return 'Xies AI is on maintenance right now. The AI is unavailable for now, so please try again later.';
-    return 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Xies AI instead, or add your own API key in Settings \u2192 AI API keys.';
+    if (aiMaintOn()) return 'Super AI is on maintenance right now. The AI is unavailable for now, so please try again later.';
+    return 'FreeMilk AI is on maintenance right now. Only owner emails can use it. Use Super AI instead, or add your own API key in Settings \u2192 AI API keys.';
   }
 
   function setAiMode(fm) {
@@ -4685,8 +5833,8 @@ viewEl.appendChild(body);}
     aiPanel.classList.toggle('fm', fmMode);
     aiPanel.classList.toggle('maint', aiMaintOn());
     aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
-    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
-    if (aiInput) aiInput.placeholder = aiMaintOn() ? 'AI is on maintenance right now' : (fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask about homework or this page\u2026');
+    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Super AI';
+    if (aiInput) aiInput.placeholder = aiMaintOn() ? 'AI is on maintenance right now' : (fmMode ? (fmOnMaintenance() ? 'FreeMilk AI is on maintenance right now' : 'Tell FreeMilk AI what to fix\u2026') : 'Ask Super AI about homework or this page\u2026');
     if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
     updateAiContext();
     if (aiFoot && !aiBusy && aiCooldownUntil <= Date.now()) aiFoot.textContent = aiStatusText();
@@ -4730,7 +5878,7 @@ viewEl.appendChild(body);}
     aiPanel.classList.toggle('fm', fmMode);
     aiPanel.classList.toggle('maint', aiMaintOn());
     aiPanel.classList.toggle('fm-maint', !aiMaintOn() && fmMode && fmOnMaintenance());
-    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Xies AI';
+    if (aiTitle) aiTitle.textContent = fmMode ? 'FreeMilk AI' : 'Super AI';
     if (aiSend) aiSend.disabled = aiMaintBlocked() || aiBusy || aiCooldownUntil > Date.now();
     if (!open) aiScreenMode = false;
     if (open) {
@@ -4754,13 +5902,13 @@ viewEl.appendChild(body);}
       if (aiMaintOn()) {
         strong.textContent = 'AI is on maintenance';
         welcome.appendChild(strong);
-        welcome.appendChild(document.createTextNode('Xies AI and FreeMilk AI are on maintenance right now, so the AI is unavailable. Please try again later.'));
+        welcome.appendChild(document.createTextNode('Super AI and FreeMilk AI are on maintenance right now, so the AI is unavailable. Please try again later.'));
       } else if (fmMode && fmOnMaintenance()) {
         strong.textContent = 'FreeMilk AI is on maintenance';
         welcome.appendChild(strong);
-        welcome.appendChild(document.createTextNode('FreeMilk AI is on maintenance right now and is only open to the owner emails. You can still use Xies AI, or add your own API key in Settings \u2192 AI API keys to use your own model.'));
+        welcome.appendChild(document.createTextNode('FreeMilk AI is on maintenance right now and is only open to the owner emails. You can still use Super AI, or add your own API key in Settings \u2192 AI API keys to use your own model.'));
       } else {
-        strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Xies AI.';
+        strong.textContent = fmMode ? 'FreeMilk AI' : 'Hi, I\u2019m Super AI.';
         welcome.appendChild(strong);
         welcome.appendChild(document.createTextNode(
           fmMode
@@ -4776,7 +5924,7 @@ viewEl.appendChild(body);}
         div.textContent = m.role === 'assistant' ? safeWords(m.content) : m.content;
         if (m.image) {
           const img = document.createElement('img');
-          img.alt = m.imageAlt || 'Xies AI image';
+          img.alt = m.imageAlt || 'Super AI image';
           img.loading = 'lazy';
           img.style.cssText = 'display:block;max-width:100%;border-radius:12px;margin-top:8px;background:rgba(255,255,255,.06)';
           img.src = m.image;
@@ -4975,7 +6123,6 @@ viewEl.appendChild(body);}
     const prevFrame = document.createElement('iframe');
     prevFrame.id = 'wsPreviewFrame';
     prevFrame.className = 'ws-preview-frame';
-    prevFrame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups');
     prevFrame.setAttribute('title', 'Code preview');
     const prevNote = document.createElement('div');
     prevNote.id = 'wsPreviewNote';
@@ -5366,7 +6513,7 @@ viewEl.appendChild(body);}
       aiSend.disabled = aiBusy;
       return;
     }
-    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + aiPlan().strengthLabel + ' \u00b7 retry in ' + left + 's';
+    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 ' + aiPlan().strengthLabel + ' \u00b7 retry in ' + left + 's';
     aiSend.disabled = true;
   }
 
@@ -5417,8 +6564,8 @@ viewEl.appendChild(body);}
     const used = dailyUsed();
     const has = dailyHasKey();
     if (aiOwnerNow()) return 'Developer email: unlimited AI \u2014 it runs for as long as you want until you stop it. ' + used + ' AI request' + (used === 1 ? '' : 's') + ' today.';
-    const head = has ? 'Personal API key is saved on this device. ' : 'Xies AI is completely free \u2014 no key and no account needed. ';
-    if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 no daily limit, free forever.';
+    const head = has ? 'Personal API key is saved on this device. ' : 'Super AI is completely free \u2014 no key and no account needed. ';
+    if (!max) return head + used + ' AI request' + (used === 1 ? '' : 's') + ' today \u00b7 unlimited AI, free forever \u2014 no limit, no key and no account.';
     const left = Math.max(0, max - used);
     let s = head + left + ' of ' + max + ' AI requests left today. Resets at midnight.';
     if (left <= 0) s += ' Daily limit reached \u2014 AI requests are stopped until midnight.';
@@ -5504,7 +6651,7 @@ viewEl.appendChild(body);}
     textAttempts.push({ url: pollGet, model: 'openai-fast', kind: 'text' });
     try {
       healthyServers().slice(0, 2).forEach((srv) => {
-        textAttempts.push({ url: srv + '/p/https://text.pollinations.ai/' + flatQ + '?model=openai-fast', model: 'openai-fast', kind: 'text' });
+        textAttempts.push({ url: xiesPageUrl(srv, 'https://text.pollinations.ai/' + flatQ + '?model=openai-fast'), model: 'openai-fast', kind: 'text' });
       });
     } catch (e) {}
     ['https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='].forEach((r) => {
@@ -5676,7 +6823,7 @@ viewEl.appendChild(body);}
   function aiImageServe(url) {
     try {
       const srv = serverUsable();
-      if (srv) return srv + '/fetch?url=' + encodeURIComponent(url);
+      if (srv) return xiesFetchUrl(srv, url);
     } catch (e) {}
     return url;
   }
@@ -5711,7 +6858,7 @@ viewEl.appendChild(body);}
     try {
       const srv = serverUsable();
       const tries = [];
-      if (srv) tries.push(srv + '/fetch?url=' + encodeURIComponent(direct));
+      if (srv) tries.push(xiesFetchUrl(srv, direct));
       tries.push(direct);
       // The free picture service makes one free image every 45 seconds. When it says how long
       // to wait, wait and try again by itself so Make image really makes the picture.
@@ -5744,7 +6891,7 @@ viewEl.appendChild(body);}
               content: 'Here is your picture of \u201c' + typed + '\u201d.',
               image: url,
               imageDirect: direct,
-              imageAlt: 'Xies AI image of ' + typed
+              imageAlt: 'Super AI image of ' + typed
             });
             aiRender();
             shown = true;
@@ -5820,9 +6967,9 @@ viewEl.appendChild(body);}
         'Give short numbered steps that a learner can try. Mention the Fix Xies panel, Reload Xies, Clear page cache, Turn server off, or Settings when they fit. ' +
         'Never claim you changed the website yourself; only explain how to fix it.\n\nXies status: ' + xiesSelfCheck() +
         (ctx.url ? '\nCurrent tab: ' + ctx.title + '\nURL: ' + ctx.url : '\nCurrent tab: start page') + xiesFixContext()
-      : 'You are Xies AI, a calm, mid-level study helper for a learner. ' +
-        'Help with homework, explain ideas step by step, check work, make short practice questions and give simple examples. ' +
-        'Keep replies clear and fairly short. Do not pretend to have browsed the live web. ' +
+      : 'You are Super AI, a powerful study helper for a learner. ' +
+        'Think the whole question through first, then answer it: explain ideas step by step, check your work, show every step clearly, give simple examples and short practice questions, and finish every part of the question. ' +
+        'Keep replies clear, correct and school-safe. Do not pretend to have browsed the live web. ' +
         'If page text is provided, use it when useful and say when you are unsure. ' +
         'Do not ask for personal details.' +
         (ctx.text
@@ -5836,7 +6983,7 @@ viewEl.appendChild(body);}
       .forEach((m) => apiMessages.push({ role: m.role, content: m.content.slice(0, 1100) }));
 
     const plan = aiPlan();
-    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 thinking\u2026 up to ' + plan.waitSec + 's';
+    aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 ' + plan.strengthLabel + ' \u00b7 thinking\u2026 up to ' + plan.waitSec + 's';
     dailyUse();
     try {
       const result = await aiRequest(apiMessages, plan.models, {
@@ -5966,7 +7113,7 @@ viewEl.appendChild(body);}
     const head = document.createElement('div');
     head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#111c33;border-bottom:1px solid #22304a;font-size:.74rem;font-weight:800';
     const ttl = document.createElement('span');
-    ttl.textContent = 'Xies AI \u00b7 seeing your screen';
+    ttl.textContent = 'Super AI \u00b7 seeing your screen';
     const stop = document.createElement('button');
     stop.type = 'button';
     stop.textContent = 'Stop';
@@ -6004,7 +7151,7 @@ viewEl.appendChild(body);}
       const image = await xiesMiniFrame();
       const sPlan = aiScreenPlan();
       dailyUse();
-      const sys = 'You are Xies AI, a calm study helper, looking at the user\u2019s screen while they share it. ' +
+      const sys = 'You are Super AI, a powerful study helper, looking at the user\u2019s screen while they share it. ' +
         'Read the screen and answer the question about it with one short, clear, school-safe answer first, then at most two short steps if needed. ' +
         'Never write links or ask for personal details.' +
         (sPlan.strength === 'deep' ? ' Read every detail on the screen carefully before answering.' : '');
@@ -6098,7 +7245,7 @@ viewEl.appendChild(body);}
 
       const ctx = aiTabContext();
       const sPlan = aiScreenPlan();
-      const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Xies AI, a calm study helper. ') +
+      const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Super AI, a powerful study helper. ') +
         'The user shared a screenshot of their screen. ' +
         'Read what is on screen and help with schoolwork, homework, or the app they are using. ' +
         'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
@@ -6115,7 +7262,7 @@ viewEl.appendChild(body);}
         }
       ];
       dailyUse();
-      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
+      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
       const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], {
         forceFree: true,
         timeoutMs: sPlan.timeoutMs,
@@ -6194,7 +7341,7 @@ viewEl.appendChild(body);}
     aiRender();
     const ctx = aiTabContext();
     const sPlan = aiScreenPlan();
-    const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Xies AI, a calm study helper. ') +
+    const sys = (fmMode ? 'You are FreeMilk AI, the safe website-fixer built into Xies. ' : 'You are Super AI, a powerful study helper. ') +
       'The user shared a screenshot. ' +
       'Read what is on it and help with schoolwork, homework, or the app they are using. ' +
       'If it is unclear, say what you can see and ask one short question. Keep it clear and not too long.' +
@@ -6212,7 +7359,7 @@ viewEl.appendChild(body);}
     ];
     try {
       dailyUse();
-      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Free AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
+      aiFoot.textContent = (fmMode ? 'FreeMilk AI' : 'Super AI') + ' \u00b7 Screen help \u00b7 ' + sPlan.strengthLabel + ' \u00b7 reading\u2026 up to ' + sPlan.waitSec + 's';
       const result = await aiRequest(apiMessages, ['Qwen2.5-VL-72B-Instruct', 'qwen3-vl-30b-a3b'], {
         forceFree: true,
         timeoutMs: sPlan.timeoutMs,
@@ -6469,6 +7616,8 @@ viewEl.appendChild(body);}
     if (open) {
       if (aiOpen) aiSetOpen(false);
       if (settingsOpen) openSettings(false);
+      const sp = quizEl('studyPanel');
+      if (sp && sp.classList.contains('show')) { sp.classList.remove('show'); sp.setAttribute('aria-hidden', 'true'); }
     }
     panel.classList.toggle('show', !!open);
     panel.setAttribute('aria-hidden', open ? 'false' : 'true');
@@ -6572,6 +7721,229 @@ viewEl.appendChild(body);}
     quizSetGame(quizGame);
     quizRenderHistory();
     quizPaintFoot();
+  })();
+
+  // ===== Study timer with break reminders =====
+  const STUDY_CFG_KEY = 'xies_study_cfg';
+  const STUDY_DAY_KEY = 'xies_study_day';
+  let stuMode = 'focus';
+  let stuRunning = false;
+  let stuLeft = 25 * 60000;
+  let stuEndsAt = 0;
+  let stuTick = null;
+  let stuAudio = null;
+  let stuCfg = { focus: 25, brk: 5 };
+  function stuEl(id) { return document.getElementById(id); }
+  function stuReadCfg() {
+    try {
+      const o = JSON.parse(storageGet(STUDY_CFG_KEY) || 'null');
+      if (o && typeof o === 'object') {
+        const f = Number(o.focus) || 0;
+        const b = Number(o.brk) || 0;
+        stuCfg = { focus: f >= 1 && f <= 180 ? f : 25, brk: b >= 1 && b <= 60 ? b : 5 };
+      }
+    } catch (e) {}
+  }
+  function stuSaveCfg() {
+    try { storageSet(STUDY_CFG_KEY, JSON.stringify(stuCfg)); } catch (e) {}
+  }
+  function stuDayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function stuTodayRead() {
+    try {
+      const o = JSON.parse(storageGet(STUDY_DAY_KEY) || 'null');
+      if (o && o.d === stuDayKey()) return Math.max(0, Number(o.n) || 0);
+    } catch (e) {}
+    return 0;
+  }
+  function stuTodaySave(n) {
+    try { storageSet(STUDY_DAY_KEY, JSON.stringify({ d: stuDayKey(), n: Math.max(0, Number(n) || 0) })); } catch (e) {}
+  }
+  function stuFmt(ms) {
+    const s = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+  function stuChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!stuAudio) stuAudio = new Ctx();
+      const ctx = stuAudio;
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      const now = ctx.currentTime;
+      // A gentle three-note chime made right inside Xies (no sound files, nothing outside).
+      [[523.25, 0], [659.25, 0.18], [783.99, 0.36]].forEach((pair) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = pair[0];
+        const at = now + pair[1];
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.8);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + 0.85);
+      });
+    } catch (e) {}
+  }
+  function stuPhaseMs(mode) { return (mode === 'break' ? stuCfg.brk : stuCfg.focus) * 60000; }
+  function stuPaint() {
+    const modeEl = stuEl('studyMode');
+    const timeEl = stuEl('studyTime');
+    const barEl = stuEl('studyBar');
+    const fill = stuEl('studyBarFill');
+    const startBtn = stuEl('studyStart');
+    const pauseBtn = stuEl('studyPause');
+    const todayEl = stuEl('studyToday');
+    const total = Math.max(1, stuPhaseMs(stuMode));
+    const left = stuRunning ? Math.max(0, stuEndsAt - Date.now()) : Math.max(0, stuLeft);
+    if (modeEl) {
+      modeEl.textContent = stuMode === 'break' ? ('Break' + (stuRunning ? '' : ' \u00b7 paused')) : (stuRunning ? 'Focus' : (stuLeft < total - 500 ? 'Focus \u00b7 paused' : 'Focus \u00b7 ready'));
+      modeEl.classList.toggle('break', stuMode === 'break');
+    }
+    if (timeEl) timeEl.textContent = stuFmt(left);
+    if (fill) fill.style.width = Math.max(0, Math.min(100, 100 - (left / total) * 100)) + '%';
+    if (barEl) barEl.classList.toggle('break', stuMode === 'break');
+    if (startBtn) {
+      startBtn.textContent = stuRunning ? 'Running\u2026' : (stuLeft < total - 500 ? 'Resume' : 'Start');
+      startBtn.disabled = stuRunning;
+    }
+    if (pauseBtn) pauseBtn.disabled = !stuRunning;
+    if (todayEl) todayEl.textContent = 'Focus sessions finished today: ' + stuTodayRead();
+  }
+  function stuStopTick() {
+    if (stuTick) { clearInterval(stuTick); stuTick = null; }
+  }
+  function stuStep() {
+    if (!stuRunning) return;
+    const left = stuEndsAt - Date.now();
+    if (left > 0) { stuLeft = left; stuPaint(); return; }
+    stuNextPhase();
+  }
+  function stuNextPhase() {
+    const noteEl = stuEl('studyNote');
+    if (stuMode === 'focus') {
+      stuTodaySave(stuTodayRead() + 1);
+      stuChime();
+      stuMode = 'break';
+      stuLeft = stuPhaseMs('break');
+      stuEndsAt = Date.now() + stuLeft;
+      stuRunning = true;
+      if (noteEl) noteEl.textContent = 'Focus finished \u2014 take a break. Xies will chime again when the break ends.';
+      stuPaint();
+      return;
+    }
+    stuChime();
+    stuMode = 'focus';
+    stuLeft = stuPhaseMs('focus');
+    stuEndsAt = Date.now() + stuLeft;
+    stuRunning = true;
+    if (noteEl) noteEl.textContent = 'Break over \u2014 back to focus. Keep going, you have got this.';
+    stuPaint();
+  }
+  function stuStart() {
+    if (stuRunning) return;
+    if (stuLeft <= 500) stuLeft = stuPhaseMs(stuMode);
+    stuEndsAt = Date.now() + stuLeft;
+    stuRunning = true;
+    const noteEl = stuEl('studyNote');
+    if (noteEl) noteEl.textContent = stuMode === 'break' ? 'Break time \u2014 stand up and stretch.' : 'Focus time \u2014 the timer keeps going even if you close this panel.';
+    stuStopTick();
+    stuTick = setInterval(stuStep, 250);
+    stuPaint();
+  }
+  function stuPause() {
+    if (!stuRunning) return;
+    stuLeft = Math.max(0, stuEndsAt - Date.now());
+    stuRunning = false;
+    stuStopTick();
+    const noteEl = stuEl('studyNote');
+    if (noteEl) noteEl.textContent = 'Paused. Tap Resume to keep going.';
+    stuPaint();
+  }
+  function stuReset() {
+    stuRunning = false;
+    stuStopTick();
+    stuMode = 'focus';
+    stuLeft = stuPhaseMs('focus');
+    const noteEl = stuEl('studyNote');
+    if (noteEl) noteEl.textContent = 'Reset. Pick your focus and break time, then tap Start.';
+    stuPaint();
+  }
+  function stuSetLengths() {
+    const fSel = stuEl('studyFocus');
+    const bSel = stuEl('studyBreak');
+    const f = Number(fSel && fSel.value) || 25;
+    const b = Number(bSel && bSel.value) || 5;
+    stuCfg = { focus: f >= 1 && f <= 180 ? f : 25, brk: b >= 1 && b <= 60 ? b : 5 };
+    stuSaveCfg();
+    if (!stuRunning) {
+      stuLeft = stuPhaseMs(stuMode);
+      stuPaint();
+    }
+  }
+  function stuOpen(open) {
+    const panel = stuEl('studyPanel');
+    if (!panel) return;
+    if (open) {
+      if (aiOpen) aiSetOpen(false);
+      if (settingsOpen) openSettings(false);
+      const qp = quizEl('quizPanel');
+      if (qp && qp.classList.contains('show')) openQuizPanel(false);
+    }
+    panel.classList.toggle('show', !!open);
+    panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) stuPaint();
+  }
+  (function stuInit() {
+    stuReadCfg();
+    stuMode = 'focus';
+    stuLeft = stuPhaseMs('focus');
+    const fSel = stuEl('studyFocus');
+    const bSel = stuEl('studyBreak');
+    const ensureOpt = (sel, val) => {
+      if (!sel) return;
+      if (!Array.from(sel.options).some((o) => Number(o.value) === val)) {
+        const o = document.createElement('option');
+        o.value = String(val);
+        o.textContent = val + ' minutes';
+        sel.appendChild(o);
+      }
+      sel.value = String(val);
+    };
+    ensureOpt(fSel, stuCfg.focus);
+    ensureOpt(bSel, stuCfg.brk);
+    if (fSel) fSel.addEventListener('change', stuSetLengths);
+    if (bSel) bSel.addEventListener('change', stuSetLengths);
+    const btn = stuEl('studyBtn');
+    if (btn) btn.addEventListener('click', () => stuOpen(true));
+    const closeBtn = stuEl('studyClose');
+    if (closeBtn) closeBtn.addEventListener('click', () => stuOpen(false));
+    const panel = stuEl('studyPanel');
+    if (panel) panel.addEventListener('click', (e) => { if (e.target === panel) stuOpen(false); });
+    const startBtn = stuEl('studyStart');
+    if (startBtn) startBtn.addEventListener('click', () => stuStart());
+    const pauseBtn = stuEl('studyPause');
+    if (pauseBtn) pauseBtn.addEventListener('click', () => stuPause());
+    const resetBtn = stuEl('studyReset');
+    if (resetBtn) resetBtn.addEventListener('click', () => stuReset());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && panel && panel.classList.contains('show')) {
+        e.preventDefault();
+        stuOpen(false);
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (stuRunning) stuStep(); else stuPaint();
+    });
+    // Refresh the sessions count when a new day starts while Xies is still open.
+    setInterval(() => { try { if (document.visibilityState !== 'hidden') stuPaint(); } catch (e) {} }, 60000);
+    stuPaint();
   })();
 
   function syncSettings() {
@@ -8340,7 +9712,7 @@ viewEl.appendChild(body);}
     if (!srv) return Promise.reject(new Error('no server'));
     const dz = 'https://api.deezer.com/search?q=' + encodeURIComponent(q) + '&limit=30';
     const it = 'https://itunes.apple.com/search?media=music&entity=song&limit=30&term=' + encodeURIComponent(q);
-    const get = (u) => fetch(srv + '/fetch?url=' + encodeURIComponent(u), { cache: 'no-store' }).then((r) => {
+    const get = (u) => fetch(xiesFetchUrl(srv, u), { cache: 'no-store' }).then((r) => {
       if (!r.ok) throw new Error('bad');
       return r.json();
     });
@@ -8781,11 +10153,13 @@ viewEl.appendChild(body);}
   function prefetchQuickLinks() {
     const run = () => {
       if (navigator.connection && navigator.connection.saveData) return;
-      QUICK_LINKS.slice(0, 4).forEach((item) => {
+      QUICK_LINKS.forEach((item) => {
+        if (!item.url || item.action) return;
         if (pageCache.has(item.url)) return;
+        if (!/^https:\/\//i.test(item.url)) return;
         fetchViaProxy(item.url).then((html) => {
           pageCache.set(item.url, html);
-          if (pageCache.size > 24) pageCache.delete(pageCache.keys().next().value);
+          if (pageCache.size > 30) pageCache.delete(pageCache.keys().next().value);
         }).catch(() => {});
       });
     };
@@ -8797,6 +10171,39 @@ viewEl.appendChild(body);}
   }
 
   const UPDATE_LOG = [
+    { v: 'v175', n: 'Xies 175 gives Xies a clean white dashboard look \u2014 white top bar, tabs and address bar, soft gray panels, dark text and the orange X, keeping every tile, the search bar, games, movies, cheats and the AI. The start search bar turns white too, so nothing looks half dark and half light.' },
+    { v: 'v174', n: 'Xies 174 locks every Xies Server so only Xies can use it \u2014 each request carries the Xies key or comes from Xies itself, so nobody else can use the free servers as their own proxy or spend their daily requests, and anyone else gets a tidy "private server" page. Xies now lives at xies.org (no username in the link), and the AI is unlimited with no daily cap (any old 40-a-day limit saved on your device is cleared, and developer emails always keep unlimited AI even during maintenance). Developer tools get click-to-block: click someone\'s email in Joined, Accounts or Email access, click it once more to confirm (or wait 4 seconds) and they are blocked \u2014 no typing needed. The game sites (Poki, CrazyGames, Blooket, Gimkit, Kahoot, Chess, Slither.io, 1v1.LOL) are back in the tiles and ElWeb is added too. The top bar, tabs, tiles and buttons get a clean glassy finish with calm micro-animations and clear focus rings.' },
+    { v: 'v173', n: 'Xies 173 makes pages open faster: the server now keeps each rewritten page for a minute in Cloudflare\'s cache (a game page for a day), so the second time you open YouTube History, Twitch, Instagram or a game it comes straight from the cache instead of fetching the whole site again. A page can be up to a minute old \u2014 tap reload for a fresh one. The server file (server/worker.js) carries the change \u2014 paste it in Cloudflare once to turn it on.' },
+    { v: 'v172', n: 'Xies 172 fixes the errors and the Chromebook glitches. On a Chromebook every animation now plays once and rests instead of a loop restarting thousands of times a second, so the loading bars and the drifting background no longer flicker and the Chromebook stays calm; cards are never skipped while you scroll, so the page no longer jumps. The server now keeps each site\'s own referrer and origin, so sites that check where a request came from (like FNAF\'s game) are answered instead of "not authorized", and sites that ask for a consent banner (like Twitch) get a quiet answer instead of "__tcfapi is not a function". A site script that fails with a plain object no longer shows as an error.' },
+    { v: 'v171', n: 'Xies 171 keeps messages working when one way is blocked: a message from Developer tools shows on this device at once, and if the normal send is blocked it is sent again a second way so every other device still gets it instantly. Everything from 170 stays: the Chromebook stays as smooth as a phone and the Dev command box, Flash and Confetti are in Developer tools.' },
+    { v: 'v170', n: 'Xies 170 makes a Chromebook as smooth as an iPad or a phone and adds more Developer tools. On a Chromebook the covers around the screen (the Games hub, Movies and every other card) only load when they scroll in and the Games and Movies cards only draw when they scroll into view, on top of the preloaded pages from 169 that stay loaded. Developer tools add a Dev command box that runs at once (help, status, lock, reload, maint on/off, chromebook on/off, msg everyone <text>, msg <email> <text>, flash <text>, confetti, blacklist <email>, clear cache, whoami), a Flash to everyone (a big message across everyone\'s Xies) and Confetti. Messages from Developer tools show instantly on this device and in every Xies tab here, and the live message still reaches other devices right away. The server file (server/worker.js) now keeps each site\'s own address path, so YouTube, Twitch, Poki games and Instagram find their own page \u2014 paste it in Cloudflare once to turn it on.' },
+    { v: 'v169', n: 'Xies 169 fixes preloading so a preloaded tile really opens already loaded: the preloaded page now stays in the Xies page from the start (a frame that is moved in the page starts loading all over again), so tapping a preloaded tile shows the page at once instead of loading it again. A preload only counts as ready when the page itself answers, so an error page from a server is thrown away and tapping the tile loads the real page through the next server or the free relays. A page that loads an error page from a server also tries the next server right away instead of stopping on the error.' },
+    { v: 'v168', n: 'Xies 168 fixes the live cards in the new YouTube hub: a live stream no longer shows -1 as its date or -1 for its views \u2014 it shows its real viewers and no date, the way YouTube does, while every other card keeps its views and date. Everything from 167 stays: YouTube\'s dark home look, the guide buttons (Home, Shorts, Subscriptions, History, Playlists, Watch later, Liked videos, Downloads, Live, Gaming, Podcasts, More from YouTube, Report history, Settings, Help) and the topic chips all work inside Xies, and it stays light on a Chromebook.' },
+    { v: 'v167', n: 'Xies 167 gives YouTube its real look inside Xies: the YouTube hub now looks and works like YouTube\'s own home page — the dark YouTube look with the top bar (guide button, YouTube logo, search bar with the mic, Create, Notifications and your avatar), the left guide (Home, Shorts, Subscriptions, You with History, Playlists, Watch later, Liked videos and Downloads, Explore with Live, Gaming and Podcasts, More from YouTube, Report history, Settings and Help) and the topic chips at the top (All, Gaming, Music, Dhar Mann, Storytelling, Mixes, Shelters, Secondary schools, Field goals, Indie pop music, Seasons, Live, Podcasts, News and Comedy). Every guide button opens that page on YouTube inside Xies, every chip searches YouTube right in the hub, and every video card (big picture, length, channel letter, title, channel and views with the date) plays the video inside Xies. On a Chromebook the hub stays light: 12 cards at a time, pictures only load as you scroll, and no animations or shadows.' },
+    { v: 'v166', n: 'Xies 166 makes Chromebook mode lighter and smoother: the every-4-second Chromebook check (Linewize, page markers and the browser check) no longer runs while Chromebook mode is already on, so a Chromebook stops re-checking every few seconds and spends that time on pages, videos and games \u2014 as smooth as Xies on a phone. Everything from the big 165 update stays: the blank-page watch on every page, the tab-switch video pause, the lighter Chromebook CSS, Super AI with the Super thinking level and all the real games.' },
+    { v: 'v165', n: 'Xies 165 is the big Chromebook update. Every fetched page now watches itself for a blank page (all sites, not just YouTube) and retries through the Xies Server and then the free relays before it can stay blank. On a Chromebook, switching tabs pauses the old tab\u2019s videos so the sound stops and the Chromebook keeps up, and Chromebook mode turns off heavy animations, transitions and fixed backgrounds so Xies runs as smooth as on a phone. Super AI: Xies AI is now Super AI with a new Super thinking level (the biggest answer budget and the longest, most careful thinking, now the default) and rebuilt prompts that think the whole question through, check the work and show every step. The Games hub adds 11 real popular games \u2014 Subway Surfers, Temple Run 2, Crossy Road, Stickman Hook, Moto X3M, Basketball Stars, Drift Hunters, 8 Ball Pool, Retro Bowl, Snow Rider 3D and Gartic Phone \u2014 all real games that open through the Xies Servers.' },
+    { v: 'v164', n: 'Xies 164 makes videos play and every site load on a Chromebook: every video and cover now tries each Xies Server in turn, then the free relays and the site itself, so when the fastest server or the school Wi-Fi blocks a site (YouTube, TikTok, Roblox and every game) the next one plays it. YouTube\'s player in Xies now falls back to the YouTube player through the Xies Server when YouTube itself is blocked and never answers in 6 seconds, trying both servers. The dead test.cors.workers.dev relay (which answered every request with a CORS error) is gone, so a Chromebook no longer turns Chromebook mode on after two failed requests.' },
+    { v: 'v163', n: 'Xies 163 fixes blank pages on newer Chrome and Chromebooks: Chrome 146 and later can leave a sandboxed iframe blank when srcdoc is set again (a Chrome bug, Chromium 584841604), which made the YouTube hub (and search results, the TikTok hub, loading and error pages) come up as just the background on a real Chromebook. Those srcdoc pages now show in the tab frame without the sandbox attribute, so YouTube opens with its trending list and search right away, while pages loaded from a real address (Xies Server /p/ pages, embeds, videos) keep their sandbox. The coding workspace preview also shows without the sandbox so Run never comes up blank.' },
+    { v: 'v162', n: 'Xies 162 locks the A code and makes the codes clear: the daily codes are now only B, C, D and F — B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day (no Re-cloak or Looper) and F is view only for 1 day (no AI, no Re-cloak or Looper). A is locked: typing an A code is no longer valid, and only developer emails get everything unlimited. Developer tools now open only for the developer email — the daily secret number still gives everything unlimited to any email, but never Developer tools. The join screen lists what each code gives in plain words and Developer tools shows only the B, C, D, F codes today.' },
+    { v: 'v161', n: 'Xies 161 redoes the access codes: A is everything unlimited (until you stop it), B is everything for 1 year with a little limit, C is limited for 1 week, D is very limited for 1 day, E is limited for 30 days and F is view only for 1 day with no AI (you can see the site, but Re-cloak, Looper and AI are locked). Developer stays with developer emails only: a non-developer email that enters the A code gets everything unlimited but never Developer tools.' },
+    { v: 'v160', n: 'Xies 160 goes back to fast: the v158 Chromebook limits are scrapped, so the home screen preloads up to 8 apps again two at a time (3 recent sites + 8 quick links), the quick links warm in the background again and the YouTube and TikTok feeds warm at home again; TikTok For You loads the next video, its covers and its counts right away again. TikTok For You also never waits for the slowest creator page anymore: it opens with the first 6 creator pages that answer within 3 seconds and only asks the two Xies Servers and the public relay, so opening TikTok is quick again. The study timer and the instant Developer tools messages stay.' },
+    { v: 'v159', n: 'Xies 159 adds the Study timer: tap Study in the top bar, pick a focus length and a break length (25 and 5 minutes by default), then Start, Pause or Reset and watch the countdown in big text with a progress bar. When focus ends a gentle chime plays and the timer switches to a break, then back to focus when the break ends; focus sessions finished today are counted on this device, the timer keeps running if you close the panel, and everything stays inside Xies with no account and no sound files. Developer tools now sends messages with no delay: owner messages arrive instantly on a live connection (the 30 second check stays as a backup), and Developer tools also has Test instant message, Copy access report and a recent messages sent list.' },
+    { v: 'v158', n: 'Xies 158 makes Chromebook mode much smoother: on a Chromebook the home screen preloads fewer apps (4 at most, one at a time, 2 recent sites and 4 quick links), the quick links warm up one by one in the background instead of all at once, and the big TikTok feed warm is skipped until you open TikTok. In TikTok For You the covers now lazy-load, only the next video\'s metadata loads ahead (the full next video waits until you scroll to it), and a video\'s like, comment, bookmark and share counts are read only after you stay on that video, cancelling the last one when you keep scrolling.' },
+    { v: 'v157', n: 'Xies 157 adds a real QR code to TikTok\'s Log in screen: the Log in sheet in TikTok now shows a QR code you scan with your phone camera or the TikTok app to open TikTok\'s log in and sign in with your own account, then come back and save your @username so Xies keeps your likes, follows and place in For You. The QR code is drawn right inside Xies (no outside QR website) and stays available offline.' },
+    { v: 'v156', n: 'Xies 156 makes TikTok For You popular and different every time, and lets you log in to your own TikTok: For You now mixes the biggest accounts (The Rock, MrBeast, Khaby Lame, Selena Gomez, Taylor Swift and the rest), picks them in a different order and starts each creator\'s videos at a different spot every time you open it (the old small-creator feed is dropped). The Log in screen now has a Log in to TikTok button that opens TikTok\'s real log in inside Xies, so after you sign in TikTok opens your own For You, Profile has Open real TikTok, and any other TikTok page (like tiktok.com/foryou or tiktok.com/login) opens the real TikTok through the Xies Servers.' },
+    { v: 'v155', n: 'Xies 155 fixes Watch @user so any creator\'s videos really play right away: the creator\'s videos are put into the feed before the creator view opens, so tapping Watch @user on any @username or tiktok.com/@username link shows their videos (and Follow @user adds them to Following and your feed).' },
+    { v: 'v154', n: 'Xies 154 lets you go on any creator in TikTok For You: type any @username or paste a tiktok.com/@username link in Search and tap Watch @user to play that creator\'s videos right in the hub, Follow @user follows any creator and their videos join your feed, and Following now loads videos from every creator you follow instead of only the built-in list.' },
+    { v: 'v153', n: 'Xies 153 makes the TikTok For You videos start playing right away: a video that is just starting to load now waits for its load to begin before it plays, so it plays instead of staying paused on the first frame.' },
+    { v: 'v152', n: 'Xies 152 makes TikTok For You a real mix of creators: Xies reads ten creator pages at once and takes one video from each creator in turn (loading more creators as you scroll), so For You is not one account\'s videos, and each video only loads when it comes into view so it plays smoothly. The Xies Server section is gone from Settings and server addresses no longer show anywhere (the server list now says Xies Server 1, 2\u2026), so nobody can just copy the servers.' },
+    { v: 'v151', n: 'Xies 151 makes TikTok For You fill in right away: the For You page now waits until the new TikTok page is ready before the videos go in, so opening TikTok no longer stays on Loading videos until you reload (and the retry always runs even if the page was still loading). The real TikTok like, comment, bookmark and share counts still fill in as each video comes into view.' },
+    { v: 'v150', n: 'Xies 150 fills in the real TikTok counts on the For You feed: as each video comes into view, Xies reads that video\'s TikTok page through the Xies Servers, so the like, comment, bookmark and share buttons show the same numbers as TikTok.' },
+    { v: 'v149', n: 'Xies 149 gives TikTok its real For You look: TikTok\'s own dark desktop layout with the sidebar (Search, For You, Shop, Explore, Following, Short dramas, LIVE, Upload, Profile, More) and a full-height For You video feed that shows the creator, Follow button, caption and sound, the like, comment, save and share buttons, up and down arrows to jump between videos, and a play bar with play/pause, time, a seek bar, mute, CC and full screen. On smaller screens the For You/Following top bar and the Home/Search/Profile bar stay.' },
+    { v: 'v148', n: 'Xies 148 gets around Google\'s "unusual traffic" robot check: Google treats the Xies Servers as a robot, so Google searches and Google pages now load straight from your own device like a normal Chromebook request (a Google search uses Google\'s igu=1 page, which is made for frames), so you get real Google results and the reCAPTCHA is on google.com where it works.' },
+    { v: 'v147', n: 'Xies 147 keeps preloaded pages in the same sandbox as normal pages: a page that was preloaded before you tapped it (like Roblox) can no longer send the whole Xies window away, so Roblox stays inside its tab.' },
+    { v: 'v146', n: 'Xies 146 sends Roblox back to roblox.com: the Roblox tile, typing roblox and the Games hub Roblox card now open roblox.com again through the Xies Servers, so you can log in and play the games on Roblox instead of being sent to now.gg, which does not work. Pages still stay in their sandbox, so Roblox cannot send the whole Xies window away.' },
+    { v: 'v145', n: 'Xies 145 turns off everything that can cause YouTube errors while you are on YouTube, and turns it all back on when you leave. Going on YouTube now also turns off Chromebook mode (its request and header rewriting can trip YouTube\'s embed security check), on top of ad blocking, popup blocking, Cloak and ReCloak, and Chromebook mode no longer switches itself back on while you are on YouTube; the moment you leave YouTube (another page, another tab, closing the tab or Home) they all come back exactly as they were.' },
+    { v: 'v144', n: 'Xies 144 is the Preload update: Xies now loads your apps before you tap them. The home screen preloads up to eight app tiles and your recent sites in the background, warms the YouTube hub list and the TikTok feed, and keeps the pages loaded — tapping an app opens it already loaded, and a page that is still loading keeps loading in the tab instead of starting over, so the loading screens and retries for apps that are already loaded are gone.' },
+    { v: 'v143', n: 'Xies 143 fixes the Google robot check page for good: if you land on Google\'s "unusual traffic" /sorry page, Xies reads the search it was checking and opens the clean Xies results page (with DuckDuckGo and Bing results when Google blocks the Xies Servers), and a Google search link with extra bits or a trailing slash still opens the results page.' },
     { v: 'v142', n: 'Xies 142 makes pages load again, faster and with a backup: every page now races the Xies Servers and the free relays together so it loads from whichever answers first, a page that has already loaded from a Xies Server no longer waits and retries needlessly, and the wait per server is shorter, so pages, YouTube, TikTok and games open instead of staying blank.' },
     { v: 'v141', n: 'Xies 141 makes search work even when the engine itself is blocked: if Google (or Bing or DuckDuckGo) cannot be fetched at all, Xies now still asks the other search engines and shows their results in the clean Xies results page instead of an error.' },
     { v: 'v140', n: 'Xies 140 makes the Google search fix work with the Xies Servers on: search pages now always open the clean Xies results page (Google, Bing, DuckDuckGo or Brave), so Google results are read and shown there, and when Google sends its unusual traffic robot check Xies shows DuckDuckGo and Bing results instead of the broken reCAPTCHA page.' },
@@ -8971,7 +10378,7 @@ viewEl.appendChild(body);}
     { id: 'eaglercraft', name: 'Eaglercraft', tag: 'Play Minecraft in your browser · official 1.8.8', art: 'EC', c1: '#3b1d6e', c2: '#16a34a', kind: 'eaglercraft', url: 'https://eaglercraft.com/play' },
     { id: 'minecraft-classic', name: 'Minecraft Classic', tag: 'Official browser Classic · Mojang', art: 'MC', c1: '#2e1065', c2: '#16a34a', kind: 'url', url: 'https://classic.minecraft.net/', maint: 'Minecraft Classic is getting fixed and will be back very soon.' },
     { id: 'minecraft-java', name: 'Minecraft: Java Edition', tag: 'MinecraftWeb launcher 26.3 · play in browser', art: 'MCJ', c1: '#3b1d6e', c2: '#16a34a', kind: 'url', url: 'https://minecraftweb.pages.dev/', maint: 'Minecraft: Java Edition is getting fixed and will be back very soon.' },
-    { id: 'roblox', name: 'Roblox', tag: 'Real Roblox in the browser · now.gg', art: 'RBX', c1: '#3b0764', c2: '#e2231a', kind: 'url', url: 'https://now.gg/games/roblox-mini-games.html' },
+    { id: 'roblox', name: 'Roblox', tag: 'Real Roblox · log in and play', art: 'RBX', c1: '#3b0764', c2: '#e2231a', kind: 'url', url: 'https://www.roblox.com/' },
     { id: 'brookhaven', name: 'Brookhaven RP', tag: 'Roblox roleplay in the browser · now.gg', art: 'BRK', c1: '#312e81', c2: '#f472b6', kind: 'url', url: 'https://now.gg/apps/mini-games-rb/19905/Brookhaven.html' },
     { id: 'bloxd', name: 'Bloxd.io', tag: 'Voxel sandbox · play with friends', art: 'BLX', c1: '#3b0764', c2: '#16a34a', kind: 'url', url: 'https://bloxd.io/' },
     { id: 'slither', name: 'Slither.io', tag: 'Multiplayer snake · play now', art: 'SL', c1: '#14532d', c2: '#84cc16', kind: 'url', url: 'https://slither.io/' },
@@ -8992,7 +10399,18 @@ viewEl.appendChild(body);}
     { id: 'pacman', name: 'Pac-Man', tag: 'Arcade classic · HTML5', art: 'PAC', c1: '#1e1b4b', c2: '#facc15', kind: 'url', url: 'https://pacman.platzh1rsch.ch/' },
     { id: 'wordle', name: 'Wordle', tag: 'Guess the word · New York Times', art: 'WD', c1: '#14532d', c2: '#22c55e', kind: 'url', url: 'https://www.nytimes.com/games/wordle/index.html' },
     { id: 'chesscom', name: 'Chess.com', tag: 'Play chess vs the computer · free', art: 'CC', c1: '#14532d', c2: '#84cc16', kind: 'url', url: 'https://www.chess.com/play/computer' },
-    { id: 'lichess', name: 'Chess', tag: 'Lichess · free online chess', art: 'CHS', c1: '#1f2937', c2: '#e5e7eb', kind: 'url', url: 'https://lichess.org/' }
+    { id: 'lichess', name: 'Chess', tag: 'Lichess · free online chess', art: 'CHS', c1: '#1f2937', c2: '#e5e7eb', kind: 'url', url: 'https://lichess.org/' },
+    { id: 'subway-surfers', name: 'Subway Surfers', tag: 'Endless runner · official Poki game', art: 'SUB', c1: '#0c4a6e', c2: '#f59e0b', kind: 'url', url: 'https://poki.com/en/g/subway-surfers' },
+    { id: 'temple-run-2', name: 'Temple Run 2', tag: 'Endless runner · official Poki game', art: 'TR2', c1: '#14532d', c2: '#f59e0b', kind: 'url', url: 'https://poki.com/en/g/temple-run-2' },
+    { id: 'crossy-road', name: 'Crossy Road', tag: 'Arcade hopper · official Poki game', art: 'XRD', c1: '#3b0764', c2: '#84cc16', kind: 'url', url: 'https://poki.com/en/g/crossy-road' },
+    { id: 'stickman-hook', name: 'Stickman Hook', tag: 'Swing runner · official Poki game', art: 'STK', c1: '#1e3a8a', c2: '#f472b6', kind: 'url', url: 'https://poki.com/en/g/stickman-hook' },
+    { id: 'moto-x3m', name: 'Moto X3M', tag: 'Bike racing · official Poki game', art: 'MX3', c1: '#7c2d12', c2: '#facc15', kind: 'url', url: 'https://poki.com/en/g/moto-x3m' },
+    { id: 'basketball-stars', name: 'Basketball Stars', tag: 'Basketball · official Poki game', art: 'BKS', c1: '#78350f', c2: '#f97316', kind: 'url', url: 'https://poki.com/en/g/basketball-stars' },
+    { id: 'drift-hunters', name: 'Drift Hunters', tag: 'Car drifting · official Poki game', art: 'DH', c1: '#1e1b4b', c2: '#f43f5e', kind: 'url', url: 'https://poki.com/en/g/drift-hunters' },
+    { id: '8-ball-pool', name: '8 Ball Pool', tag: 'Pool · official Poki game', art: '8BP', c1: '#14532d', c2: '#facc15', kind: 'url', url: 'https://poki.com/en/g/8-ball-pool' },
+    { id: 'retro-bowl', name: 'Retro Bowl', tag: 'Football · official Poki game', art: 'RBL', c1: '#1e293b', c2: '#ef4444', kind: 'url', url: 'https://poki.com/en/g/retro-bowl' },
+    { id: 'snow-rider-3d', name: 'Snow Rider 3D', tag: 'Sledding · official Poki game', art: 'SR3', c1: '#0c4a6e', c2: '#e0f2fe', kind: 'url', url: 'https://poki.com/en/g/snow-rider-3d' },
+    { id: 'gartic-phone', name: 'Gartic Phone', tag: 'Drawing telephone game · multiplayer', art: 'GP', c1: '#312e81', c2: '#f472b6', kind: 'url', url: 'https://garticphone.com/' }
   ];
   let gamesHubOn = false;
   function gamesHubStyle() {
@@ -9035,7 +10453,6 @@ viewEl.appendChild(body);}
   }
   function paintGamesCloud() {
     const on = gamesCloudOn();
-    const host = gameServerHost();
     if (ghCloud) {
       ghCloud.setAttribute('aria-pressed', on ? 'true' : 'false');
       ghCloud.setAttribute('aria-label', 'Cloud loading ' + (on ? 'on' : 'off') + ', click to turn it ' + (on ? 'off' : 'on'));
@@ -9044,9 +10461,7 @@ viewEl.appendChild(body);}
       if (lbl) lbl.textContent = on ? 'Cloud on' : 'Cloud off';
     }
     if (ghNote) ghNote.textContent = on
-      ? (host
-        ? 'Cloud on \u00b7 every game opens the real game through the Xies Server (' + host + ') \u00b7 tap Cloud to turn it off'
-        : 'Cloud on \u00b7 every game opens the real game through the Xies Server as soon as it answers \u00b7 tap Cloud to turn it off')
+      ? 'Cloud on \u00b7 every game opens the real game through the Xies Server as soon as it answers \u00b7 tap Cloud to turn it off'
       : 'Cloud off \u00b7 every game opens the real game through the free relay \u00b7 tap Cloud to turn it back on';
   }
   function renderGames(query) {
@@ -9123,7 +10538,7 @@ viewEl.appendChild(body);}
     try { return new URL(s).hostname; } catch (e) { return s; }
   }
   function gameQuery(u) {
-    return cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u);
+    return (cbModeOn() ? 'e=' + cbModeB64(u) : 'url=' + encodeURIComponent(u)) + '&k=' + XIES_SERVER_KEY;
   }
   function gameLoadList(g) {
     const list = [];
@@ -9141,10 +10556,10 @@ viewEl.appendChild(body);}
     const ordered = [srv].concat(srvs.filter((s) => s !== srv));
     if (fast) {
       // Through the Xies Servers first so every asset loads through the servers; cached /game is the backup.
-      urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+      urls.forEach((u) => ordered.forEach((s) => add(xiesPageUrl(s, u))));
       urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
     } else {
-      urls.forEach((u) => ordered.forEach((s) => add(s + '/p/' + u)));
+      urls.forEach((u) => ordered.forEach((s) => add(xiesPageUrl(s, u))));
       urls.forEach((u) => add(srv + '/game?' + gameQuery(u)));
     }
     urls.forEach((u) => add('https://proxy.cors.dev/' + u));
@@ -9878,8 +11293,26 @@ viewEl.appendChild(body);}
   const MH_SAFE = ' AND -title:(sex OR erotic OR nude OR xxx OR porn OR publicvideos OR batch OR "stock footage" OR "stock clips" OR trailer OR teaser) AND -subject:(sex OR erotic OR nude OR xxx OR porn OR "stock footage" OR "stock clips")';
   function serverUrlFor(url) {
     if (xiesFetchPatched) return url || '';
-    const srv = serverUsable();
-    return srv ? srv + '/fetch?url=' + encodeURIComponent(url) : '';
+    const srv = serverUsable() || serverBase();
+    return srv ? xiesFetchUrl(srv, url) : '';
+  }
+  // Every video and cover picture tries each Xies Server, then the free relays and the site itself,
+  // so it still plays when the fastest server is blocked, slow or the school Wi-Fi blocks the site.
+  function mediaCandidates(url) {
+    if (!url || !/^https?:\/\//i.test(String(url))) return url ? [url] : [];
+    const out = [];
+    const add = (u) => { if (u && out.indexOf(u) < 0) out.push(u); };
+    try {
+      healthyServers().forEach((s) => add(xiesFetchUrl(s, url)));
+      DEFAULT_SERVERS.forEach((s) => add(xiesFetchUrl(s, url)));
+    } catch (e) {}
+    try {
+      add('https://proxy.cors.dev/' + url);
+      add('https://api.allorigins.win/raw?url=' + encodeURIComponent(url));
+      add('https://cors.eu.org/' + url);
+    } catch (e) {}
+    add(url);
+    return out;
   }
   let moviesHubOn = false;
   let mhSeq = 0;
@@ -10605,6 +12038,8 @@ viewEl.appendChild(body);}
 
   // ===== ReCloak, looper, daily access and Developer tools =====
   const RC_SEED = 'XIES-FREEMILK-RECLOAK-2026';
+  // One permanent owner code (enter it with your email to unlock everything, any day).
+  const RC_OWNER_CODE = 'ELWLD5HLMY5QTPE';
   const RC_OWNER_EMAILS = [
     'mymythosss@gmail.com',
     'rb386401@princetonisd.net',
@@ -10624,14 +12059,14 @@ viewEl.appendChild(body);}
     custom: null
   };
   const RC_TIERS = {
-    A: { label: 'Everything \u00b7 1 day', days: 1, all: true },
-    B: { label: 'Everything \u00b7 7 days', days: 7, all: true },
-    C: { label: 'Everything \u00b7 1 hour', hours: 1, all: true },
-    D: { label: 'AI only \u00b7 1 day', days: 1, all: false },
-    E: { label: 'Everything \u00b7 30 days', days: 30, all: true },
-    F: { label: 'Everything \u00b7 1 year', days: 365, all: true }
+    A: { label: 'Locked · everything unlimited (developer emails only)', days: 0, all: true },
+    B: { label: 'Everything for 1 year · a little limited · no dev tools', days: 365, all: true },
+    C: { label: 'Limited for 1 week · no dev tools', days: 7, all: true },
+    D: { label: 'Very limited for 1 day · no Re-cloak or Looper', days: 1, all: false },
+    E: { label: 'Limited for 30 days', days: 30, all: true },
+    F: { label: 'View only for 1 day · no AI, no Re-cloak or Looper', days: 1, all: false, ai: false }
   };
-  const RC_TIER_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const RC_TIER_LETTERS = ['B', 'C', 'D', 'F'];
   const RC_DAY_MS = 86400000;
   const RC_KEYS = {
     cloak: 'xies_rc_cloak',
@@ -10738,6 +12173,14 @@ viewEl.appendChild(body);}
   const rcDevMsgAll = rcEl('devMsgAll');
   const rcDevMsgAllSend = rcEl('devMsgAllSend');
   const rcDevMsgNote = rcEl('devMsgNote');
+  const rcDevMsgTest = rcEl('devMsgTest');
+  const rcDevCmd = rcEl('devCmd');
+  const rcDevCmdRun = rcEl('devCmdRun');
+  const rcDevCmdNote = rcEl('devCmdNote');
+  const rcDevFlash = rcEl('devFlashText');
+  const rcDevFlashSend = rcEl('devFlashSend');
+  const rcDevConfetti = rcEl('devConfetti');
+  const rcDevCopyReport = rcEl('devCopyReport');
   const rcDevBlacklistEmail = rcEl('devBlacklistEmail');
   const rcDevBlacklistTier = rcEl('devBlacklistTier');
   const rcDevBlacklistAdd = rcEl('devBlacklistAdd');
@@ -10763,14 +12206,24 @@ viewEl.appendChild(body);}
   function rcDailyNumber(d) {
     return String(100000 + (rcHash32(RC_SEED + '|' + rcDayStr(d)) % 900000));
   }
+  // Instant codes: a new code is made on the spot and changes every 5 minutes (never the
+  // same code all day) but gives the same access: B, C, D and F.
+  function rcInstantNumber(ms) {
+    const t = new Date(typeof ms === 'number' ? ms : Date.now());
+    const slot = t.getUTCFullYear() + '-' + t.getUTCMonth() + '-' + t.getUTCDate() + '-' + t.getUTCHours() + '-' + Math.floor(t.getUTCMinutes() / 5);
+    return String(100000 + (rcHash32(RC_SEED + '|now|' + slot) % 900000));
+  }
   function rcCheckCode(raw) {
     const s = String(raw || '').trim().toUpperCase().replace(/[\s\-_.]+/g, '');
     if (!s) return null;
     const today = rcDailyNumber();
     const yest = rcDailyNumber(new Date(Date.now() - RC_DAY_MS));
-    if (s === today || s === yest) return { owner: true, tier: 'A' };
-    const m = s.match(/^(\d{6})([A-F])$/);
-    if (!m || (m[1] !== today && m[1] !== yest)) return null;
+    const nowNum = rcInstantNumber();
+    const prevNum = rcInstantNumber(Date.now() - 5 * 60 * 1000);
+    if (s === RC_OWNER_CODE) return { owner: true, tier: 'A' };
+    if (s === today || s === yest || s === nowNum || s === prevNum) return { owner: true, tier: 'A' };
+    const m = s.match(/^(\d{6})([BCDF])$/);
+    if (!m || (m[1] !== today && m[1] !== yest && m[1] !== nowNum && m[1] !== prevNum)) return null;
     return { owner: false, tier: m[2], day: m[1] === today ? 'today' : 'yesterday' };
   }
   function rcOwnerEmails() {
@@ -10972,22 +12425,97 @@ viewEl.appendChild(body);}
   function xiesMsgSeenSet(t) {
     try { storageSet('xies_msg_seen', String(t)); } catch (e) {}
   }
-  async function xiesSendMessage(to, text) {
+  let xiesMsgEcho = { k: '', at: 0 };
+  function xiesMsgKind(text) {
+    const t = String(text || '');
+    if (t.indexOf('flash~') === 0) return { kind: 'flash', text: t.slice(6) };
+    if (t.indexOf('confetti~') === 0) return { kind: 'confetti', text: '' };
+    return { kind: 'banner', text: t };
+  }
+  function xiesShowFlash(text) {
+    try {
+      let box = document.getElementById('xiesFlash');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'xiesFlash';
+        box.style.cssText = 'position:fixed;inset:0;z-index:2147483601;display:grid;place-items:center;padding:24px;background:rgba(8,5,18,.88);color:#fff;font:800 clamp(1.5rem,6vw,3.4rem)/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center;cursor:pointer;overflow-wrap:anywhere';
+        box.addEventListener('click', () => { try { box.remove(); } catch (e) {} });
+        (document.body || document.documentElement).appendChild(box);
+      }
+      box.textContent = String(text || '');
+      if (window.__xiesFlashT) clearTimeout(window.__xiesFlashT);
+      window.__xiesFlashT = setTimeout(() => { try { box.remove(); } catch (e) {} }, 6000);
+    } catch (e) {}
+  }
+  function xiesShowConfetti() {
+    try {
+      const host = document.createElement('div');
+      host.id = 'xiesConfetti';
+      host.style.cssText = 'position:fixed;inset:0;z-index:2147483599;pointer-events:none;overflow:hidden';
+      if (!document.getElementById('xiesConfettiCss')) {
+        const st = document.createElement('style');
+        st.id = 'xiesConfettiCss';
+        st.textContent = '@keyframes xiesFall{to{transform:translateY(112vh) rotate(720deg);opacity:.25}}';
+        document.head.appendChild(st);
+      }
+      const colors = ['#a855f7', '#f472b6', '#fde047', '#38bdf8', '#34d399', '#fb923c'];
+      for (let i = 0; i < 60; i++) {
+        const p = document.createElement('i');
+        p.style.cssText = 'position:absolute;top:-20px;left:' + (Math.random() * 100).toFixed(1) + '%;width:10px;height:14px;border-radius:2px;background:' + colors[i % colors.length] + ';opacity:.95';
+        p.style.setProperty('animation', 'xiesFall ' + (1.6 + Math.random() * 1.4).toFixed(2) + 's linear ' + (Math.random() * 0.5).toFixed(2) + 's forwards', 'important');
+        p.style.setProperty('transform', 'rotate(' + Math.floor(Math.random() * 360) + 'deg)', 'important');
+        host.appendChild(p);
+      }
+      (document.body || document.documentElement).appendChild(host);
+      setTimeout(() => { try { host.remove(); } catch (e) {} }, 3600);
+    } catch (e) {}
+  }
+  function xiesApplyMessage(to, text, local) {
+    const me = rcEmail();
+    if (to !== 'all' && to !== me) return;
+    const k = xiesMsgKind(text);
+    const echo = to + '|' + String(text || '');
+    if (!local && xiesMsgEcho.k === echo && Date.now() - xiesMsgEcho.at < 12000) return;
+    if (local) xiesMsgEcho = { k: echo, at: Date.now() };
+    if (k.kind === 'confetti') xiesShowConfetti();
+    else if (k.kind === 'flash') xiesShowFlash(k.text);
+    else if (k.text) xiesShowMessage(k.text);
+  }
+  async function xiesSendMessage(to, text, kind) {
     const msg = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
     const target = String(to || 'all').trim().toLowerCase() || 'all';
-    if (!msg) return false;
+    const k = kind === 'flash' ? 'flash' : kind === 'confetti' ? 'confetti' : '';
+    if (!msg && k !== 'confetti') return false;
+    const wire = k === 'confetti' ? 'confetti~' : (k === 'flash' ? 'flash~' : '') + msg;
+    // It shows on this device the moment it is sent and in every other Xies tab here, with no wait.
+    try { xiesApplyMessage(target, wire, true); } catch (e) {}
+    try { storageSet('xies_msg_local', JSON.stringify({ to: target, text: wire, at: Date.now() })); } catch (e) {}
     let ok = false;
     try {
-      const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', body: target + '|' + msg });
+      const r = await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', body: target + '|' + wire });
       ok = r.ok;
     } catch (e) {}
+    if (!ok) {
+      // If the normal send is blocked, a no-CORS send still delivers the message to other devices.
+      try {
+        await fetch('https://ntfy.sh/' + XIES_MSG_TOPIC, { method: 'POST', mode: 'no-cors', body: target + '|' + wire });
+        ok = true;
+      } catch (e) {}
+    }
     try {
       const list = JSON.parse(storageGet('xies_msg_sent') || '[]');
-      list.unshift({ to: target, text: msg, at: Date.now(), ok: ok });
+      list.unshift({ to: target, text: wire, at: Date.now(), ok: ok });
       storageSet('xies_msg_sent', JSON.stringify(list.slice(0, 12)));
     } catch (e) {}
     return ok;
   }
+  window.addEventListener('storage', (e) => {
+    try {
+      if (!e || e.key !== 'xies_msg_local' || !e.newValue) return;
+      const d = JSON.parse(e.newValue);
+      if (d && d.to && d.text) xiesApplyMessage(String(d.to), String(d.text), false);
+    } catch (err) {}
+  });
   function xiesShowMessage(text) {
     try {
       let box = document.getElementById('xiesMsgBanner');
@@ -11025,6 +12553,7 @@ viewEl.appendChild(body);}
         const txt = await r.text();
         let newest = since;
         let last = null;
+        let lastTo = 'all';
         String(txt || '').split(/\n+/).forEach((line) => {
           if (!line || line.charAt(0) !== '{') return;
           try {
@@ -11038,14 +12567,51 @@ viewEl.appendChild(body);}
             if (to !== 'all' && to !== me) return;
             if (t && t <= since) return;
             last = text;
+            lastTo = to;
             if (t > newest) newest = t;
           } catch (e) {}
         });
         if (newest > since) xiesMsgSeenSet(newest);
-        if (last) xiesShowMessage(last);
+        if (last) xiesApplyMessage(lastTo, last, false);
       }
     } catch (e) {}
     xiesMsgChecking = false;
+  }
+  function xiesMsgFromEvent(ev) {
+    const me = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(me)) return;
+    const t = Number(ev && ev.time ? ev.time : 0) * 1000;
+    const raw = String((ev && ev.message) || '');
+    const cut = raw.indexOf('|');
+    const to = cut > 0 ? raw.slice(0, cut).trim().toLowerCase() : 'all';
+    const text = cut > 0 ? raw.slice(cut + 1).trim() : raw.trim();
+    if (!text) return;
+    if (to !== 'all' && to !== me) return;
+    const since = xiesMsgSeenGet();
+    if (t && t <= since) return;
+    if (t) xiesMsgSeenSet(t);
+    xiesApplyMessage(to, text, false);
+  }
+  let xiesMsgES = null;
+  function xiesMsgLiveNote(on) {
+    const el = rcEl('devLiveNote');
+    if (el) el.textContent = on ? 'Live messages: on \u2014 messages from the owner show right away, with no delay.' : 'Live messages: reconnecting\u2026 messages still arrive within 30 seconds.';
+  }
+  function xiesMsgStreamStart() {
+    if (!('EventSource' in window)) return;
+    try {
+      if (xiesMsgES && xiesMsgES.readyState !== 2) return;
+      if (xiesMsgES) { try { xiesMsgES.close(); } catch (e) {} }
+      xiesMsgES = new EventSource('https://ntfy.sh/' + XIES_MSG_TOPIC + '/sse');
+      xiesMsgES.onopen = () => xiesMsgLiveNote(true);
+      xiesMsgES.onerror = () => xiesMsgLiveNote(xiesMsgES && xiesMsgES.readyState === 1);
+      xiesMsgES.onmessage = (e) => {
+        try {
+          const ev = JSON.parse(e.data || '{}');
+          if (ev && ev.event === 'message') xiesMsgFromEvent(ev);
+        } catch (err) {}
+      };
+    } catch (e) { xiesMsgES = null; }
   }
   function rcRenderJoined() {
     if (!rcDevJoined) return;
@@ -11067,6 +12633,7 @@ viewEl.appendChild(body);}
       const email = document.createElement('span');
       email.style.cssText = 'flex:1 1 100%;font-weight:700;overflow-wrap:anywhere';
       email.textContent = p.email;
+      rcMakeBlockClickable(email, p.email);
       const dot = document.createElement('span');
       dot.textContent = online ? 'Online' : 'Offline';
       dot.style.cssText = 'flex:0 0 auto;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (online ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
@@ -11094,14 +12661,21 @@ viewEl.appendChild(body);}
         send.disabled = true;
         const ok = await xiesSendMessage(p.email, text);
         send.disabled = false;
-        if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? ('Message sent to ' + p.email + ' \u2014 it shows on their next Xies check.') : ('Could not send to ' + p.email + ' right now. Try again.');
+        if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? ('Message sent to ' + p.email + ' \u2014 it shows on their Xies right away.') : ('Could not send to ' + p.email + ' right now. Try again.');
         if (ok) msg.value = '';
       });
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.className = 'rc-tiny';
+      blockBtn.textContent = 'Block';
+      blockBtn.title = 'Block ' + p.email + ' from Xies';
+      blockBtn.addEventListener('click', () => rcBlockConfirm(p.email, blockBtn));
       row.appendChild(email);
       row.appendChild(dot);
       row.appendChild(info);
       row.appendChild(msg);
       row.appendChild(send);
+      row.appendChild(blockBtn);
       rcDevJoined.appendChild(row);
     });
   }
@@ -11118,17 +12692,239 @@ viewEl.appendChild(body);}
       if (rcDevMsgNote) rcDevMsgNote.textContent = 'Type a message for everyone first.';
       return;
     }
+    if (rcDevMsgNote) rcDevMsgNote.textContent = 'Sent \u2014 it shows on everyone\'s Xies right now.';
     rcDevMsgAllSend.disabled = true;
     const ok = await xiesSendMessage('all', text);
     rcDevMsgAllSend.disabled = false;
-    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it shows on their next Xies check.' : 'Could not send right now. Try again.';
-    if (ok && rcDevMsgAll) rcDevMsgAll.value = '';
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Message sent to everyone \u2014 it showed instantly and every other device gets it live.' : 'It showed on this device; sending to other devices failed. Try again.';
+    if (rcDevMsgAll) rcDevMsgAll.value = '';
+    rcRenderSent();
   });
+  if (rcDevMsgTest) rcDevMsgTest.addEventListener('click', async () => {
+    const me = rcEmail();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(me)) {
+      if (rcDevMsgNote) rcDevMsgNote.textContent = 'Join with your email first, then test a message to yourself.';
+      return;
+    }
+    if (rcDevMsgNote) rcDevMsgNote.textContent = 'Test message shown on this device right now.';
+    rcDevMsgTest.disabled = true;
+    const ok = await xiesSendMessage(me, 'Test message from Developer tools \u2014 it shows right away.');
+    rcDevMsgTest.disabled = false;
+    if (rcDevMsgNote) rcDevMsgNote.textContent = ok ? 'Test message sent \u2014 it showed instantly on this device.' : 'It showed on this device; sending to other devices failed. Try again.';
+    rcRenderSent();
+  });
+  function rcDevNote2(text) {
+    try {
+      const t = String(text || '');
+      if (rcDevCmdNote) rcDevCmdNote.textContent = t;
+      if (rcDevMsgNote) rcDevMsgNote.textContent = t;
+    } catch (e) {}
+  }
+  const RC_COMMANDS = [
+    ['help', 'Show every command'],
+    ['status', 'Xies version, who joined, who is online, AI maintenance, blacklist, Chromebook mode and the server'],
+    ['lock', 'Lock Developer tools'],
+    ['reload', 'Reload Xies'],
+    ['maint on', 'Turn AI maintenance on'],
+    ['maint off', 'Turn AI maintenance off'],
+    ['chromebook on', 'Turn Chromebook mode on'],
+    ['chromebook off', 'Turn Chromebook mode off'],
+    ['msg everyone <text>', 'Message everyone right now'],
+    ['msg <email> <text>', 'Message one person right now'],
+    ['flash <text>', 'Show a big flash across everyone\'s Xies'],
+    ['confetti', 'Send confetti to everyone'],
+    ['blacklist <email>', 'Blacklist an email instantly'],
+    ['clear cache', 'Forget every saved page and preloaded page'],
+    ['whoami', 'Your email and access']
+  ];
+  function rcDevStatusLine() {
+    const accs = rcReadAccounts();
+    let online = 0;
+    accs.forEach((p) => { if (Date.now() - (Number(p.acceptedAt) || 0) < 180000) online++; });
+    let bl = 0;
+    try { bl = (rcReadBlacklist() || []).length; } catch (e) { bl = 0; }
+    let ver = '';
+    try { ver = UPDATE_LOG && UPDATE_LOG[0] ? UPDATE_LOG[0].v : ''; } catch (e) { ver = ''; }
+    let srv = '';
+    try { srv = serverUsable() || (serverBase() ? serverBase() + ' (not answering yet)' : 'no server set'); } catch (e) { srv = ''; }
+    return 'Xies ' + (ver || '') + ' \u00b7 AI maintenance ' + (aiMaintOn() ? 'on' : 'off') + ' \u00b7 Chromebook mode ' + (cbModeOn() ? 'on' : 'off') + ' \u00b7 joined ' + accs.length + ' \u00b7 online ' + online + ' \u00b7 blacklisted ' + bl + ' \u00b7 server: ' + srv;
+  }
+  async function rcDevRunCmd() {
+    const raw = String((rcDevCmd && rcDevCmd.value) || '').trim();
+    if (!raw) { rcDevNote2('Type a command first. Try: help'); return; }
+    const sp = raw.indexOf(' ');
+    const name = (sp < 0 ? raw : raw.slice(0, sp)).toLowerCase();
+    const rest = sp < 0 ? '' : raw.slice(sp + 1).trim();
+    const low = rest.toLowerCase();
+    if (name === 'help' || name === '?') {
+      rcDevNote2('Commands: ' + RC_COMMANDS.map((c) => c[0]).join(' \u00b7 '));
+      return;
+    }
+    if (name === 'status') { rcDevNote2(rcDevStatusLine()); return; }
+    if (name === 'whoami') {
+      const me = rcEmail();
+      const a = rcGetAccess();
+      rcDevNote2('You: ' + (me || 'not joined') + ' \u00b7 ' + (rcIsOwnerEmail(me) ? 'developer' : 'normal') + ' \u00b7 ' + (a ? a.tier : 'no code') + ' \u00b7 ' + (a && a.label ? a.label : ''));
+      return;
+    }
+    if (name === 'lock') {
+      rc.devUnlocked = false;
+      try { sessionStorage.removeItem(RC_KEYS.dev); } catch (e) {}
+      openDevTools(false);
+      if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !rcIsOwnerEmail(rcEmail()));
+      rcDevNote2('Developer tools locked.');
+      return;
+    }
+    if (name === 'reload') { rcDevNote2('Reloading Xies\u2026'); setTimeout(() => { try { location.reload(); } catch (e) {} }, 120); return; }
+    if (name === 'maint') {
+      const on = low !== 'off' && low !== '0' && low !== 'false';
+      storageSet('xies_ai_maintenance', on ? '1' : '0');
+      if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
+      setAiMode(fmMode);
+      if (aiOpen) aiRender();
+      if (aiFoot) aiFoot.textContent = aiStatusText();
+      rcDevNote2('AI maintenance ' + (on ? 'on' : 'off') + '.');
+      return;
+    }
+    if (name === 'chromebook' || name === 'cb') {
+      const on = low !== 'off' && low !== '0' && low !== 'false';
+      cbSetMode(on);
+      rcDevNote2('Chromebook mode ' + (on ? 'on' : 'off') + '.');
+      return;
+    }
+    if (name === 'clear' || name === 'cache') {
+      try { pageCache.clear(); } catch (e) {}
+      try { fastCache.clear(); } catch (e) {}
+      try { Array.from(preloadFrames.keys()).forEach((k) => removePreload(k)); } catch (e) {}
+      rcDevNote2('Saved pages and preloaded pages cleared.');
+      return;
+    }
+    if (name === 'blacklist') {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(low)) { rcDevNote2('Type a full email: blacklist name@school.org'); return; }
+      rcBlacklistNow(low);
+      rcDevNote2('Blacklisted ' + low + ' instantly.');
+      return;
+    }
+    if (name === 'confetti') {
+      const ok = await xiesSendMessage('all', 'Confetti!', 'confetti');
+      rcDevNote2(ok ? 'Confetti sent \u2014 it shows right now.' : 'Confetti showed on this device; other devices did not get it.');
+      rcRenderSent();
+      return;
+    }
+    if (name === 'flash') {
+      if (!rest) { rcDevNote2('Type the flash text: flash Hello everyone'); return; }
+      const ok = await xiesSendMessage('all', rest, 'flash');
+      rcDevNote2(ok ? 'Flash sent \u2014 it shows across everyone\'s Xies right now.' : 'Flash showed on this device; other devices did not get it.');
+      rcRenderSent();
+      return;
+    }
+    if (name === 'msg' || name === 'message') {
+      if (!rest) { rcDevNote2('Type a message: msg everyone Hello, or msg name@school.org Hello'); return; }
+      let to = 'all';
+      let text = rest;
+      const m = rest.match(/^(\S+)\s+([\s\S]+)$/);
+      if (m) {
+        const first = m[1].toLowerCase();
+        if (first === 'everyone' || first === 'all') { to = 'all'; text = m[2]; }
+        else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(first)) { to = first; text = m[2]; }
+      }
+      if (!text.trim()) { rcDevNote2('Type the message text after the person.'); return; }
+      const ok = await xiesSendMessage(to, text);
+      rcDevNote2(ok ? ('Message sent to ' + (to === 'all' ? 'everyone' : to) + ' \u2014 it shows right now.') : 'It showed on this device; other devices did not get it.');
+      rcRenderSent();
+      return;
+    }
+    rcDevNote2('Unknown command "' + name + '". Try: help');
+  }
+  if (rcDevCmdRun) rcDevCmdRun.addEventListener('click', () => { rcDevRunCmd().catch(() => {}); });
+  if (rcDevCmd) rcDevCmd.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      rcDevRunCmd().catch(() => {});
+    }
+  });
+  if (rcDevFlashSend) rcDevFlashSend.addEventListener('click', async () => {
+    const text = String((rcDevFlash && rcDevFlash.value) || '').trim();
+    if (!text) { rcDevNote2('Type the flash text first.'); return; }
+    if (rcDevFlash) rcDevFlash.value = '';
+    const ok = await xiesSendMessage('all', text, 'flash');
+    rcDevNote2(ok ? 'Flash sent \u2014 it shows across everyone\'s Xies right now.' : 'Flash showed on this device; other devices did not get it.');
+    rcRenderSent();
+  });
+  if (rcDevConfetti) rcDevConfetti.addEventListener('click', async () => {
+    const ok = await xiesSendMessage('all', 'Confetti!', 'confetti');
+    rcDevNote2(ok ? 'Confetti sent \u2014 it shows right now.' : 'Confetti showed on this device; other devices did not get it.');
+    rcRenderSent();
+  });
+  if (rcDevCopyReport) rcDevCopyReport.addEventListener('click', async () => {
+    const lines = [];
+    lines.push('Xies Developer tools report');
+    lines.push('When: ' + new Date().toLocaleString());
+    const accs = rcReadAccounts();
+    const people = rcReadPeople();
+    let bl = [];
+    try { bl = rcReadBlacklist() || []; } catch (e) { bl = []; }
+    lines.push('People who joined: ' + accs.length);
+    lines.push('Assigned emails: ' + people.length);
+    lines.push('Blacklisted emails: ' + (Array.isArray(bl) ? bl.length : 0));
+    lines.push('AI maintenance: ' + (aiMaintOn() ? 'on' : 'off'));
+    lines.push('Email access:');
+    if (!people.length) lines.push('  (none)');
+    people.slice(0, 60).forEach((x) => lines.push('  ' + x.email + ' \u00b7 ' + (x.tier || 'A') + (Number(x.days) ? ' \u00b7 extra ' + x.days + ' day' + (Number(x.days) === 1 ? '' : 's') : '') + (x.stopped ? ' \u00b7 stopped' : '')));
+    const report = lines.join('\n');
+    let done = false;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(report); done = true; }
+    } catch (e) { done = false; }
+    if (!done) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = report;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, report.length);
+        done = document.execCommand('copy');
+        ta.remove();
+      } catch (e) { done = false; }
+    }
+    if (rcDevMsgNote) rcDevMsgNote.textContent = done ? 'Access report copied to your clipboard.' : 'Could not copy the report right now.';
+  });
+  function rcRenderSent() {
+    const box = rcEl('devSent');
+    if (!box) return;
+    box.textContent = '';
+    let list = [];
+    try { list = JSON.parse(storageGet('xies_msg_sent') || '[]'); } catch (e) {}
+    if (!Array.isArray(list) || !list.length) return;
+    const head = document.createElement('p');
+    head.className = 'review-note';
+    head.style.marginTop = '8px';
+    head.textContent = 'Recent messages sent from this device:';
+    box.appendChild(head);
+    list.slice(0, 5).forEach((m) => {
+      const row = document.createElement('div');
+      row.className = 'rc-personrow';
+      const to = document.createElement('span');
+      to.style.cssText = 'flex:1;min-width:0;overflow-wrap:anywhere';
+      to.textContent = (m.to === 'all' ? 'Everyone' : m.to) + ': ' + (String(m.text || '').indexOf('flash~') === 0 ? '\u26a1 ' + String(m.text).slice(6) : String(m.text || '').indexOf('confetti~') === 0 ? '\ud83c\udf89 Confetti' : String(m.text || ''));
+      const st = document.createElement('span');
+      st.className = 'review-note';
+      st.style.margin = '0';
+      st.textContent = (m.ok ? 'sent' : 'failed') + ' \u00b7 ' + xiesAgo(m.at);
+      row.appendChild(to);
+      row.appendChild(st);
+      box.appendChild(row);
+    });
+  }
   setInterval(xiesPresenceTick, 45000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') xiesPresenceTick(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { xiesPresenceTick(); xiesMsgStreamStart(); try { xiesCheckMessages(); } catch (e) {} } });
   setTimeout(xiesPresenceTick, 4000);
   setInterval(() => { try { if (document.visibilityState !== 'hidden') xiesCheckMessages(); } catch (e) {} }, 30000);
   setTimeout(xiesCheckMessages, 3000);
+  xiesMsgStreamStart();
+  try { rcRenderSent(); } catch (e) {}
   function rcRenderAccounts() {
     if (!rcDevAccounts) return;
     rcDevAccounts.textContent = '';
@@ -11145,14 +12941,22 @@ viewEl.appendChild(body);}
       row.className = 'rc-personrow';
       const email = document.createElement('span');
       email.textContent = p.email;
+      rcMakeBlockClickable(email, p.email);
       const tag = document.createElement('span');
       tag.textContent = p.dev ? 'Developer' : 'Normal';
       tag.style.cssText = 'flex:0 0 auto;min-width:0;padding:3px 8px;border-radius:999px;font-size:.64rem;font-weight:700;' + (p.dev ? 'background:#dcfce7;color:#166534;' : 'background:#1e293b;color:#cbd5e1;');
       const info = document.createElement('span');
       info.textContent = (p.tier ? p.tier + ' · ' : '') + (p.acceptedAt ? new Date(p.acceptedAt).toLocaleString() : '');
+      const blockBtn = document.createElement('button');
+      blockBtn.type = 'button';
+      blockBtn.className = 'rc-tiny';
+      blockBtn.textContent = 'Block';
+      blockBtn.title = 'Block ' + p.email + ' from Xies';
+      blockBtn.addEventListener('click', () => rcBlockConfirm(p.email, blockBtn));
       row.appendChild(email);
       row.appendChild(tag);
       row.appendChild(info);
+      row.appendChild(blockBtn);
       rcDevAccounts.appendChild(row);
     });
   }
@@ -11241,6 +13045,40 @@ viewEl.appendChild(body);}
       });
     } catch (e) {}
   }
+  // Clicking someone's email blocks it. The first click arms it and asks for one more
+  // click (within 4 seconds), so nobody gets blocked by accident.
+  let rcBlockArm = null;
+  function rcBlockConfirm(email, el) {
+    const em = String(email || '').trim().toLowerCase();
+    if (!em) return;
+    const now = Date.now();
+    if (rcBlockArm && rcBlockArm.email === em && now - rcBlockArm.at < 4000) {
+      rcBlockArm = null;
+      rcBlacklistNow(em);
+      return;
+    }
+    rcBlockArm = { email: em, at: now };
+    if (rcDevNote) rcDevNote.textContent = 'Click ' + em + ' again to block it \u2014 or wait 4 seconds to cancel.';
+    if (el) {
+      el.style.color = '#fca5a5';
+      setTimeout(() => { try { el.style.color = ''; } catch (e) {} }, 4000);
+    }
+    setTimeout(() => { if (rcBlockArm && rcBlockArm.email === em && rcBlockArm.at === now) rcBlockArm = null; }, 4100);
+  }
+  function rcMakeBlockClickable(el, email) {
+    try {
+      el.style.cursor = 'pointer';
+      el.title = 'Click to block ' + email;
+      el.setAttribute('role', 'button');
+      el.tabIndex = 0;
+      el.addEventListener('click', (e) => { try { e.preventDefault(); e.stopPropagation(); } catch (err) {} rcBlockConfirm(email, el); });
+      el.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        try { e.preventDefault(); } catch (err) {}
+        rcBlockConfirm(email, el);
+      });
+    } catch (e) {}
+  }
   function rcBlacklistNow(raw) {
     const parts = String(raw || '').split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
     if (!parts.length) { if (rcDevNote) rcDevNote.textContent = 'Type an email address first.'; return 0; }
@@ -11301,7 +13139,7 @@ viewEl.appendChild(body);}
         rcSaveBlacklist(rcReadBlacklist().filter((e) => e !== email));
         rcServerBlacklistPush(email);
         const code = rcNewRejoinCode();
-        const tier = RC_TIERS[rcDevBlacklistTier && rcDevBlacklistTier.value] ? rcDevBlacklistTier.value : 'A';
+        const tier = RC_TIERS[rcDevBlacklistTier && rcDevBlacklistTier.value] ? rcDevBlacklistTier.value : 'B';
         const entries = rcReadRejoin().filter((x) => String(x.email).toLowerCase() !== email);
         entries.unshift({ email: email, code: code, tier: tier, at: Date.now() });
         rcSaveRejoin(entries);
@@ -11460,8 +13298,9 @@ viewEl.appendChild(body);}
     const canDev = !!ownerMail;
     if (rcDevRow) rcDevRow.classList.toggle('rc-hidden', !canDev);
     if (!canDev && rcPanelIsOpen(rcDevPanel)) openDevTools(false);
-    const all = !!RC_TIERS[a.tier].all;
-    const note = all ? '' : 'D code gives AI only. Re-cloak and Looper are locked.';
+    const tierInfo = RC_TIERS[a.tier] || RC_TIERS.A;
+    const all = !!tierInfo.all;
+    const note = all ? '' : (a.tier === 'F' ? 'F code is view only: no AI, and Re-cloak and Looper are locked.' : 'D code is very limited: Re-cloak and Looper are locked.');
     rcSetDisabled(rcRecloakBtn, !all, note);
     rcSetDisabled(rcLooperBtn, !all, note);
     rcSetDisabled(rcExploreRecloak, !all, note);
@@ -11470,6 +13309,9 @@ viewEl.appendChild(body);}
       if (rcPanelIsOpen(rcRecloakPanel)) openRecloak(false);
       if (rcPanelIsOpen(rcLooperPanel)) openLooperPanel(false);
     }
+    const aiOk = tierInfo.ai !== false;
+    try { rcSetDisabled(aiBtn, !aiOk, 'F code is view only: AI is turned off for F codes.'); } catch (e) {}
+    if (!aiOk) { try { if (aiOpen) aiSetOpen(false); } catch (e) {} }
     rcLoopRefresh();
   }
   function rcCopy(text, noteEl) {
@@ -11495,7 +13337,7 @@ viewEl.appendChild(body);}
   }
   let rcPeopleQuery = '';
   function rcSavePersonEdit(email, tier, days) {
-    const t = RC_TIERS[tier] ? tier : 'A';
+    const t = RC_TIERS[tier] ? tier : 'B';
     const d = Math.max(0, Math.round(Number(days) || 0));
     const list = rcReadPeople().map((p) => {
       if (String(p.email).toLowerCase() !== email) return p;
@@ -11539,6 +13381,7 @@ viewEl.appendChild(body);}
       const email = document.createElement('span');
       email.style.cssText = 'flex:1 1 100%;font-weight:700;overflow-wrap:anywhere';
       email.textContent = p.email;
+      rcMakeBlockClickable(email, p.email);
       const sel = document.createElement('select');
       sel.className = 'rc-tiny';
       sel.title = 'Access level';
@@ -11573,7 +13416,7 @@ viewEl.appendChild(body);}
       block.className = 'rc-tiny';
       block.textContent = 'Block';
       block.title = 'Instantly block ' + p.email + ' from the app';
-      block.addEventListener('click', () => rcBlacklistNow(p.email));
+      block.addEventListener('click', () => rcBlockConfirm(p.email, block));
       const stop = document.createElement('button');
       stop.type = 'button';
       stop.className = 'rc-tiny';
@@ -11601,13 +13444,18 @@ viewEl.appendChild(body);}
   });
   function rcRenderDev() {
     if (!rcDevPanel) return;
-    const num = rcDailyNumber();
+    const num = rcInstantNumber();
     if (rcDevToday) rcDevToday.textContent = num;
-    if (rcDevDate) rcDevDate.textContent = 'Today is ' + rcDayStr() + ' · resets every day at midnight. Only the owner and FreeMilk AI know this number.';
+    if (rcDevDate) rcDevDate.textContent = 'Codes are made instantly: they change every 5 minutes (never the same code all day) and give the same access. Only the owner and FreeMilk AI know the new code.';
     if (rcDevOwner) rcDevOwner.textContent = 'Owner emails: ' + rcOwnerEmails().join(', ') + '.';
     if (devAiMaint) devAiMaint.textContent = 'AI maintenance: ' + (aiMaintOn() ? 'ON \u2014 turn off' : 'OFF \u2014 turn on');
     if (rcDevCodes) {
       rcDevCodes.textContent = '';
+      const head = document.createElement('div');
+      head.className = 'review-note';
+      head.style.margin = '4px 0 6px';
+      head.textContent = 'Daily codes today: B, C, D and F only (A is locked). Developer tools open for developer emails only.';
+      rcDevCodes.appendChild(head);
       RC_TIER_LETTERS.forEach((letter) => {
         const code = num + letter;
         const row = document.createElement('div');
@@ -11764,20 +13612,21 @@ viewEl.appendChild(body);}
     if (codeText) {
       const code = rcCheckCode(codeText);
       if (!code) {
-        rcJoinMsg.textContent = "That code isn't valid today. Codes change at midnight.";
+        rcJoinMsg.textContent = "That code isn't valid right now. Codes change every 5 minutes (B, C, D and F) \u2014 ask the owner for the new one.";
         rcJoinCodeInput.focus();
         return;
       }
       if (code.owner) {
         rcJoinCodeInput.value = '';
-        rcOpenOwner(email, 'Owner secret number');
+        if (rcIsOwnerEmail(email)) rcOpenOwner(email, 'Owner secret number');
+        else rcGrantAccess('A', 'number', 'Owner secret number', 0);
         return;
       }
       rcGrantAccess(code.tier, 'code', code.tier + ' code', 0);
       rcJoinCodeInput.value = '';
       return;
     }
-    rcJoinMsg.textContent = "Enter today's activation code to join, or ask the owner to add your email.";
+    rcJoinMsg.textContent = "Enter today's activation code (B, C, D or F) to join, or ask the owner to add your email.";
     rcJoinCodeInput.focus();
   }
   function rcLockDevice() {
@@ -11945,7 +13794,7 @@ viewEl.appendChild(body);}
       rcOpenOwner(email, '');
       return;
     }
-    if (raw.toUpperCase() === rcDailyNumber()) {
+    if (raw.toUpperCase() === rcDailyNumber() || raw.toUpperCase() === rcInstantNumber() || raw.toUpperCase() === rcInstantNumber(Date.now() - 5 * 60 * 1000) || raw.toUpperCase().replace(/[\s\-_.]+/g, '') === RC_OWNER_CODE) {
       if (!rcIsOwnerEmail(email)) {
         rcDevGateMsg.textContent = 'Only the owner emails can see the codes and edit Xies: mymythosss@gmail.com, rb386401@princetonisd.net, sj320624@princetonisd.net and t0uchgrass4102@gmail.com.';
         rcDevGateInput.focus();
@@ -12213,7 +14062,7 @@ viewEl.appendChild(body);}
     if (akNote) {
       const activeCfg = akActive();
       if (!list.length) akNote.textContent = 'No API keys saved yet. Free AI is used.';
-      else if (activeCfg) akNote.textContent = 'Xies AI is using ' + (activeCfg.name || 'your key') + ' with ' + activeCfg.model + '. FreeMilk AI still uses the free AI (owner emails only).';
+      else if (activeCfg) akNote.textContent = 'Super AI is using ' + (activeCfg.name || 'your key') + ' with ' + activeCfg.model + '. FreeMilk AI still uses the free AI (owner emails only).';
       else akNote.textContent = 'Saved keys: ' + list.length + '. No key is active, so Free AI is used.';
     }
   }
@@ -12404,8 +14253,12 @@ viewEl.appendChild(body);}
     });
     css += '#block-page,.block-page,.blocker-overlay,.block-overlay,.screen-shade,#screen-shade,#blocker,.blocker{display:none!important}';
     // Chromebook smooth: no heavy blur and no smooth scrolling, so pages, games, YouTube,
-    // TikTok and the AI scroll and draw smoother on a Chromebook.
-    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}';
+    // TikTok and the AI scroll and draw smoother on a Chromebook. Every animation plays once
+    // and rests (no loops that restart thousands of times a second).
+    css += 'html{scroll-behavior:auto!important}*,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}';
+    // Chromebook calm: the moving loading bars stay still instead of looping, and every card is
+    // always drawn where it is, so nothing flickers or jumps while you scroll.
+    css += '.progress.on::before{animation:none!important;transform:none!important}.tile.loading .tile-bar i{animation:none!important;transform:none!important}';
     return css;
   }
   function cbPlayAnim(auto, reason) {
@@ -12429,7 +14282,7 @@ viewEl.appendChild(body);}
     let st = document.getElementById('cb-defense');
     if (cbModeOn()) {
       if (!st) { st = document.createElement('style'); st.id = 'cb-defense'; document.head.appendChild(st); }
-      st.textContent = cbDefenseCss() + 'body.has-bg{animation:none!important}';
+      st.textContent = cbDefenseCss() + 'body.has-bg{animation:none!important;background-attachment:scroll!important}';
       document.documentElement.classList.add('cb-on');
     } else if (st) {
       st.remove();
@@ -12473,19 +14326,23 @@ viewEl.appendChild(body);}
   let cbBlockedSeen = 0;
   function cbAutoEnable(reason) {
     if (cbModeOn()) return;
+    if (ytOff) return;
     if (storageGet('xies_cb_manual') === '0') return;
     if (!cbIsChromebook()) return;
     if (cbAutoTimer) return;
     cbAutoTimer = setTimeout(() => {
       cbAutoTimer = null;
-      if (cbModeOn() || storageGet('xies_cb_manual') === '0' || !cbIsChromebook()) return;
+      if (ytOff || cbModeOn() || storageGet('xies_cb_manual') === '0' || !cbIsChromebook()) return;
       cbSetMode(true, true, reason);
       if (cbBtn) cbBtn.title = 'Chromebook mode on (' + reason + ')';
     }, 700);
   }
   function cbAutoCheck() {
+    // While Chromebook mode is already on there is nothing to detect, so the check stays off
+    // and a Chromebook spends its time on pages, videos and games instead (as smooth as a phone).
+    if (ytOff || cbModeOn()) return;
     if (cbLinewizeMarkers()) { cbAutoEnable('Linewize detected'); return; }
-    if (cbIsChromebook() && !cbModeOn() && storageGet('xies_cb_manual') !== '0') cbAutoEnable('Chromebook detected');
+    if (cbIsChromebook() && storageGet('xies_cb_manual') !== '0') cbAutoEnable('Chromebook detected');
   }
   let cbNetFails = 0;
   try {
@@ -12537,6 +14394,15 @@ viewEl.appendChild(body);}
       storageSet('xies_ai_maint_ver', '94');
       if (typeof aiRender === 'function') aiRender();
       if (typeof setAiMode === 'function') setAiMode(fmMode);
+    }
+  } catch (e) {}
+  // Xies 174: unlimited AI. Clear the old 40-a-day free limit saved by older versions, so
+  // everyone gets unlimited AI (a limit typed in Settings from now on still applies).
+  try {
+    if (storageGet('xies_daily_ver') !== '174') {
+      if (String(storageGet('xies_daily_limit') || '').trim() === '40') storageSet('xies_daily_limit', '');
+      storageSet('xies_daily_ver', '174');
+      paintDailyNote();
     }
   } catch (e) {}
   if (setCbMode) setCbMode.addEventListener('click', () => cbSetMode(!cbModeOn()));
@@ -12997,7 +14863,7 @@ viewEl.appendChild(body);}
     const plan = aiPlan();
     if (!cheatRun) cheatRun = { lines: [], timer: null };
     if (btn) { btn.disabled = true; btn.textContent = 'Thinking\u2026'; }
-    cheatLog('Asking the real Xies AI (' + plan.strengthLabel + ')\u2026');
+    cheatLog('Asking the real Super AI (' + plan.strengthLabel + ')\u2026');
     dailyUse();
     const sys = 'You are Xies Cheats, a fast answer helper for school quiz games like Kahoot, Gimkit and Blooket. ' +
       'Give ONE short school-safe answer to the quiz question, at most 6 words, with no explanation. ' +
@@ -13326,8 +15192,8 @@ viewEl.appendChild(body);}
     document.head.appendChild(st);
   })();
   // ===== Move my Xies between the main link and the backup link =====
-  const XIES_MAIN_URL = 'https://t0uchgrass4102-pixel.github.io/ai/';
-  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/t0uchgrass4102-pixel.github.io/ai/';
+  const XIES_MAIN_URL = 'https://xies.org/ai/';
+  const XIES_BACKUP_URL = 'https://xies-backup.t0uchgrass-4102.workers.dev/p/' + XIES_PAGE_PATH + 'https://t0uchgrass4102-pixel.github.io/ai/';
   function xiesOtherLink() {
     const h = String(location.hostname || '').toLowerCase();
     return h.indexOf('workers.dev') >= 0 ? XIES_MAIN_URL : XIES_BACKUP_URL;
@@ -13416,7 +15282,7 @@ viewEl.appendChild(body);}
   async function xiesDownloadBackup() {
     const note = document.getElementById('xiesDownloadNote');
     const btn = document.getElementById('xiesDownloadBtn');
-    const base = 'https://t0uchgrass4102-pixel.github.io/ai/';
+    const base = XIES_MAIN_URL;
     if (btn) { btn.disabled = true; btn.textContent = 'Packing Xies\u2026'; }
     if (note) note.textContent = 'Packing the Xies app and its font into one file\u2026';
     try {
