@@ -108,13 +108,13 @@ def _init_forest():
     base *= (1.0 - 0.52 * smoothstep(0.76, 1.0, NY))[..., None]
 
     mask = np.zeros((H, W), np.float32)
-    for depth, width, occ, count in ((0.0, 7, 0.42, 9), (0.5, 13, 0.78, 7), (1.0, 24, 0.96, 5)):
+    for depth, width, occ, count in ((0.0, 7, 0.42, 7), (0.5, 13, 0.78, 6), (1.0, 24, 0.96, 4)):
         for _ in range(count):
             cx = rng.uniform(-0.04, 1.04) * W
             wpx = width * rng.uniform(0.6, 1.5)
             lean = rng.uniform(-0.05, 0.05) * W
             ph = rng.uniform(0.0, 6.28)
-            wob = wpx * (0.34 * np.sin(NY * 3.1 + ph) + 0.14 * np.sin(NY * 8.3 + ph * 2.0))
+            wob = wpx * (0.44 * np.sin(NY * 3.1 + ph) + 0.20 * np.sin(NY * 8.3 + ph * 2.0))
             taper = 0.72 + 0.55 * NY
             dx = np.abs(PX - (cx + lean * (NY - 0.5) + wob))
             ww = wpx * taper
@@ -123,6 +123,16 @@ def _init_forest():
             mask = np.maximum(mask, m * occ)
     canopy = np.clip(noise(W, H, 5, 7, rng) * 1.4 - 0.35, 0.0, 1.0) * smoothstep(0.28, 0.0, NY) * 0.62
     mask = np.clip(np.maximum(mask, canopy), 0.0, 1.0)
+
+    # soft foliage clumps hanging in the haze: breaks up the vertical trunks
+    frng = np.random.default_rng(1102)
+    foliage = np.zeros((H, W), np.float32)
+    for _ in range(74):
+        add_gauss(foliage, frng.uniform(0.0, 1.0) * W, frng.uniform(0.0, 0.60) * H,
+                  frng.uniform(26.0, 88.0), (1.0, 1.0, 1.0), frng.uniform(0.25, 0.90))
+    foliage = np.clip(foliage, 0.0, 1.0) * (0.60 + 0.40 * NY)
+    foliage_col = (np.array([0.070, 0.064, 0.030], np.float32)
+                   + np.exp(-(R / 0.50) ** 2)[..., None] * np.array([0.50, 0.34, 0.13], np.float32))
 
     trunk_col = np.array([0.055, 0.045, 0.030], np.float32)
     rim = np.exp(-(R / 0.30) ** 2)[..., None] * np.array([0.62, 0.38, 0.15], np.float32)
@@ -140,7 +150,8 @@ def _init_forest():
         rng.uniform(0, W, n_b), rng.uniform(0, H, n_b), rng.uniform(9, 22, n_b),
         rng.uniform(0, 6.28, n_b), rng.uniform(0.03, 0.075, n_b),
     ], axis=1).astype(np.float32)
-    return dict(base=base, mask=mask, trunk=trunk, fog=fog, R=R, TH=TH, motes=motes, bokeh=bokeh)
+    return dict(base=base, mask=mask, trunk=trunk, fog=fog, R=R, TH=TH, motes=motes, bokeh=bokeh,
+                foliage=foliage, foliage_col=foliage_col)
 
 
 def scene_forest(u, t):
@@ -161,6 +172,9 @@ def scene_forest(u, t):
 
     fog = np.roll(c["fog"], shift=(int(-t * 5.0) % H, int(t * 11.0) % W), axis=(0, 1))
     img += (fog * (0.30 + 0.35 * NY) * 0.30)[..., None] * np.array([1.0, 0.70, 0.36], np.float32)
+
+    fm = (c["foliage"] * 0.80)[..., None]
+    img = img * (1.0 - fm) + c["foliage_col"] * fm
 
     m = c["mask"][..., None]
     img = img * (1.0 - m) + c["trunk"] * m
@@ -302,18 +316,22 @@ def _init_city():
 
     gy = np.arange(H, dtype=np.int32)[:, None]
     gx = np.arange(W, dtype=np.int32)[None, :]
-    cell = ((gy % 14) < 7) & ((gx % 11) < 5)
-    lit_small = (rng.random((H // 14 + 1, W // 11 + 1)) < 0.30).astype(np.float32)
-    lit_up = np.kron(lit_small, np.ones((14, 11), np.float32))[:H, :W]
-    brt = np.kron(rng.uniform(0.35, 0.95, lit_small.shape).astype(np.float32), np.ones((14, 11), np.float32))[:H, :W]
+    cell = ((gy % 18) < 10) & ((gx % 14) < 6)
+    lit_small = (rng.random((H // 18 + 1, W // 14 + 1)) < 0.34).astype(np.float32)
+    lit_up = np.kron(lit_small, np.ones((18, 14), np.float32))[:H, :W]
+    brt = np.kron(rng.uniform(0.45, 1.0, lit_small.shape).astype(np.float32), np.ones((18, 14), np.float32))[:H, :W]
     win = (cell & (lit_up > 0.5) & (far_mask > 0.5) & (near_mask < 0.5)).astype(np.float32) * brt
 
     g = smoothstep(0.0, y_st, NY)[..., None]
-    base = (np.array([0.045, 0.050, 0.090], np.float32) * (1.0 - g)
-            + np.array([0.115, 0.095, 0.135], np.float32) * g)
-    base = base * (1.0 - far_mask[..., None]) + np.array([0.075, 0.082, 0.120], np.float32) * far_mask[..., None]
-    base = base * (1.0 - near_mask[..., None]) + np.array([0.030, 0.034, 0.050], np.float32) * near_mask[..., None]
-    base += (win * 0.90)[..., None] * np.array([1.0, 0.70, 0.36], np.float32)
+    base = (np.array([0.050, 0.055, 0.098], np.float32) * (1.0 - g)
+            + np.array([0.130, 0.105, 0.150], np.float32) * g)
+    base = base * (1.0 - far_mask[..., None]) + np.array([0.088, 0.095, 0.138], np.float32) * far_mask[..., None]
+    base = base * (1.0 - near_mask[..., None]) + np.array([0.038, 0.042, 0.062], np.float32) * near_mask[..., None]
+    rim_far = np.clip(far_mask - np.roll(far_mask, 4, axis=0), 0.0, 1.0)
+    rim_near = np.clip(near_mask - np.roll(near_mask, 4, axis=0), 0.0, 1.0)
+    base += (rim_far * 0.35)[..., None] * np.array([0.30, 0.38, 0.62], np.float32)
+    base += (rim_near * 0.30)[..., None] * np.array([0.22, 0.30, 0.52], np.float32)
+    base += (win * 1.10)[..., None] * np.array([1.0, 0.70, 0.36], np.float32)
     road_w = smoothstep(y_st - 0.004, y_st + 0.004, NY)
     base = base * (1.0 - road_w[..., None]) + np.array([0.024, 0.028, 0.042], np.float32) * road_w[..., None]
 
@@ -670,6 +688,11 @@ def _init_finish():
     fy = (np.arange(FH, dtype=np.float32) / (FH - 1) - 0.46)[:, None]
     rr = np.sqrt((fx / 0.62) ** 2 + (fy / 0.56) ** 2)
     vig = (1.0 - 0.46 * smoothstep(0.42, 1.05, rr)).astype(np.float32)
+    # gentle darkening behind the text band so the overlay stays readable
+    yn = (np.arange(FH, dtype=np.float32) / (FH - 1))[:, None]
+    xn = (np.arange(FW, dtype=np.float32) / (FW - 1))[None, :]
+    band = smoothstep(0.25, 0.37, yn) * smoothstep(0.67, 0.55, yn) * smoothstep(0.58, 0.14, np.abs(xn - 0.5))
+    vig *= (1.0 - 0.24 * band).astype(np.float32)
     rng = np.random.default_rng(5505)
     grain = [rng.standard_normal((FH, FW), dtype=np.float32) for _ in range(4)]
     return vig, grain
