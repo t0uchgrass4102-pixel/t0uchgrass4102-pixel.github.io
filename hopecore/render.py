@@ -835,7 +835,7 @@ def render_video(out_path, wav_path, workers):
         "ffmpeg", "-y", "-loglevel", "error", "-stats",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{FW}x{FH}", "-r", str(FPS), "-i", "-",
         "-i", str(wav_path),
-        "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-level", "4.2",
         "-x264-params", "keyint=120:min-keyint=30:ref=4",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",

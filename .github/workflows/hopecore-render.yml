@@ -84,5 +84,6 @@ jobs:
             echo "No render changes to commit"
           else
             git commit -m "Render hopecore short output [hopecore-render]"
+            git pull --rebase origin main
             git push
           fi
