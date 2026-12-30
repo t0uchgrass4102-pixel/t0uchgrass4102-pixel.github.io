@@ -147,7 +147,7 @@ def synthesise(duration=DURATION, verbose=True, voices=None):
         ch = np.sin(2 * np.pi * f * ct) * np.exp(-ct / 0.16) * (0.10 + 0.05 * rng.random())
         put(ch, tm, pan=rng.uniform(-0.6, 0.6), buf=sfx)
 
-    out = bed + sfx * (0.9 + 0.4 * fk._smooth((tt - 5.4) / 0.3))
+    out = bed + sfx * (0.9 + 0.4 * fk._smooth((tt - 5.4) / 0.3))[:, None]
     out = np.tanh(out * 1.2) / 1.2
     fade = fk._smooth(tt / 0.08) * fk._smooth((duration - tt) / 0.25)
     out *= fade[:, None]
