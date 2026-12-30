@@ -552,29 +552,31 @@ def b5(arr, tl, t, B):
     bloom_t = 2.5
     if tl < bloom_t:
         u = tl / bloom_t
-        py = FH * (0.84 - 0.52 * (u ** 1.1))
-        blend_sprite(arr, B["pip_bright"], FW * 0.50, py, 0.58 + 0.30 * u)
-        fk.add_gauss(arr, FW * 0.50, py, 72.0 + 34.0 * u, (1.0, 0.84, 0.5), 0.5)
+        py = FH * (0.84 - 0.55 * (u ** 1.1))
+        blend_sprite(arr, B["pip_bright"], FW * 0.50, py, 0.58 + 0.26 * u)
+        fk.add_gauss(arr, FW * 0.50, py, 70.0 + 30.0 * u, (1.0, 0.84, 0.5), 0.5)
     else:
         dt = tl - bloom_t
-        fk.add_gauss(arr, FW * 0.50, FH * 0.32, 220.0 + 1100.0 * dt, (1.0, 0.92, 0.68), min(1.25, 0.30 + math.exp(-dt / 0.35) * 1.0))
-        if dt < 2.0:
-            ring_fx(arr, FW * 0.50, FH * 0.32, 90.0 + dt * 1500.0, 26.0, (1.0, 0.86, 0.55), max(0.0, 0.9 - dt * 0.5))
-            ring_fx(arr, FW * 0.50, FH * 0.32, 60.0 + dt * 950.0, 18.0, (0.72, 0.84, 1.0), max(0.0, 0.7 - dt * 0.5))
-        sc = 0.92 + 1.9 * ss(0.0, 1.2, dt)
-        alpha = 1.0 - ss(1.8, 3.6, dt)
+        bx, by = FW * 0.50, FH * 0.27
+        if dt < 1.6:
+            fl = math.exp(-dt / 0.28)
+            fk.add_gauss(arr, bx, by, 150.0 + 240.0 * dt, (1.0, 0.92, 0.68), 0.85 * fl)
+            ring_fx(arr, bx, by, 90.0 + dt * 880.0, 22.0, (1.0, 0.86, 0.55), max(0.0, 0.85 - dt * 0.55))
+            ring_fx(arr, bx, by, 60.0 + dt * 540.0, 16.0, (0.72, 0.84, 1.0), max(0.0, 0.62 - dt * 0.55))
+        sc = 0.90 + 1.0 * ss(0.0, 1.2, dt)
+        alpha = 1.0 - ss(1.9, 3.6, dt)
         if alpha > 0.01:
-            blend_sprite(arr, B["pip_happy"], FW * 0.50, FH * (0.32 - 0.02 * dt), sc, alpha=alpha)
-            fk.add_gauss(arr, FW * 0.50, FH * 0.32, 190.0, (1.0, 0.88, 0.6), 0.5 * alpha)
+            blend_sprite(arr, B["pip_happy"], bx, by - 6.0 * min(dt, 2.0), sc, alpha=alpha)
+            fk.add_gauss(arr, bx, by, 140.0, (1.0, 0.88, 0.6), 0.40 * alpha)
         for i in range(54):
             ang = (i * 2.399) % 6.283
             spd = 230.0 + (i % 8) * 120.0
             dist = spd * (1.0 - math.exp(-dt * 1.3)) / 1.3 * 1.9
-            x = FW * 0.50 + math.cos(ang) * dist
-            y = FH * 0.32 + math.sin(ang) * dist * 1.3
+            x = bx + math.cos(ang) * dist
+            y = by + math.sin(ang) * dist * 1.3
             a = max(0.0, 1.0 - dt / 2.8) * (0.55 + 0.45 * math.sin(t * 6.0 + i))
             if -20 < x < FW + 20 and -20 < y < FH + 20:
-                fk.add_gauss(arr, x, y, 7.0, (1.0, 0.90, 0.62), 0.52 * max(0.0, a))
+                fk.add_gauss(arr, x, y, 6.5, (1.0, 0.90, 0.62), 0.46 * max(0.0, a))
     return arr
 
 
@@ -584,8 +586,8 @@ def b6(arr, tl, t, B):
     sx, sy = FW * 0.50, FH * 0.215
     pulse = 0.86 + 0.14 * math.sin(t * 2.2)
     wink = 1.0 - 0.72 * math.exp(-((tl - 3.4) ** 2) / 0.035)
-    blend_sprite(arr, B["pip_happy"], sx, sy, 0.82 * pulse * wink)
-    fk.add_gauss(arr, sx, sy, 150.0 * pulse, (1.0, 0.86, 0.55), 0.52 * wink * (0.55 + 0.45 * ss(0.0, 2.0, tl)))
+    blend_sprite(arr, B["pip_happy"], sx, sy, 0.82 * pulse * wink, alpha=ss(0.0, 0.55, tl))
+    fk.add_gauss(arr, sx, sy, 150.0 * pulse, (1.0, 0.86, 0.55), 0.50 * wink * ss(0.0, 0.55, tl))
     for i in range(14):
         ang = i * 2.399 + t * 0.25
         rr = 150.0 + 26.0 * math.sin(t * 1.3 + i * 1.7)
@@ -643,7 +645,7 @@ def render_stills(out_dir, max_side=960):
     prev = Path(out_dir) / "preview"
     prev.mkdir(parents=True, exist_ok=True)
     keys = [("star1-hook", 0.7), ("star2-pip", 5.0), ("star3-sad", 12.5),
-            ("star4-release", 19.4), ("star5-bloom", 24.4), ("star6-sky", 29.5)]
+            ("star4-release", 19.9), ("star5-bloom", 24.2), ("star6-sky", 29.5)]
     for name, t in keys:
         f = int(round(t * FPS))
         t0 = time.time()
