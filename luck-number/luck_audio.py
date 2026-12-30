@@ -26,6 +26,12 @@ SNEEZE_T = 5.42
 BOOM_T = 5.78
 
 
+def _fft_filter(x, fn):
+    nn = len(x)
+    f = np.fft.rfftfreq(nn, 1.0 / SR)
+    return np.fft.irfft(np.fft.rfft(x) * fn(f), nn)
+
+
 def _kick(rng, gain=1.0):
     n = int(0.22 * SR)
     t = np.arange(n) / SR
@@ -125,7 +131,7 @@ def synthesise(duration=DURATION, verbose=True, voices=None):
     # crowd gasp: filtered noise swell with wavering formant
     gn = int(1.5 * SR)
     gt = np.arange(gn) / SR
-    gnz = fk._fft_filter(rng.standard_normal(gn), lambda f: (f / (f + 380.0)) * (1900.0 / (f + 1900.0)) * 3.0)
+    gnz = _fft_filter(rng.standard_normal(gn), lambda f: (f / (f + 380.0)) * (1900.0 / (f + 1900.0)) * 3.0)
     genv = (np.minimum(gt / 0.10, 1.0)) * np.exp(-np.maximum(0.0, gt - 0.18) / 0.55)
     gasp = gnz * genv * (0.85 + 0.15 * np.sin(2 * np.pi * 5.2 * gt)) * 0.55
     put(np.stack([gasp, np.roll(gasp, 53)], axis=1), BOOM_T + 0.10, buf=sfx)
