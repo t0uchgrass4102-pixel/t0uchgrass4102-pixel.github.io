@@ -8,6 +8,7 @@ synthesised too: whooshes, thunder, chain clanks, impact booms and chirps.
 """
 import math
 import wave
+from pathlib import Path
 
 import numpy as np
 
@@ -96,7 +97,69 @@ def _sfx(dry, rng):
     _boom(dry, rng, 31.32, 1.6, 0.55, 90.0, 40.0)
 
 
-def synthesise(duration=DURATION, verbose=True):
+def _read_wav(path, max_len):
+    try:
+        with wave.open(str(path), "rb") as w:
+            if w.getnchannels() != 2 or w.getframerate() != SR or w.getsampwidth() != 2:
+                return None
+            raw = w.readframes(w.getnframes())
+    except Exception:
+        return None
+    x = np.frombuffer(raw, "<i2").astype(np.float32).reshape(-1, 2) / 32768.0
+    rms = float(np.sqrt(np.mean(x ** 2))) + 1e-9
+    x = np.clip(x * (0.115 / rms), -0.98, 0.98)
+    f = min(int(0.01 * SR), len(x) // 2)
+    if f > 1:
+        x[:f] *= np.linspace(0.0, 1.0, f, dtype=np.float32)[:, None]
+        x[-f:] *= np.linspace(1.0, 0.0, f, dtype=np.float32)[:, None]
+    return x[:max_len]
+
+
+def _echo(seg, delay=0.13, fb=0.32):
+    d = int(delay * SR)
+    if d >= len(seg):
+        return seg
+    out = seg.copy()
+    out[d:] += seg[:-d] * fb
+    return out
+
+
+def _mix_voices(out, voices, verbose=True):
+    n = len(out)
+    speech = np.zeros_like(out)
+    duck = np.ones(n, np.float32)
+    used = 0
+    for v in voices:
+        path = Path(v["file"])
+        if not path.is_absolute():
+            path = Path(v.get("_dir", ".")) / v["file"]
+        clip = _read_wav(path, n)
+        if clip is None:
+            print(f"[voices] missing/unreadable {path}")
+            continue
+        i0 = int(round(float(v["t0"]) * SR))
+        if i0 >= n:
+            continue
+        seg = clip[: n - i0]
+        if v.get("speaker") == "WARDEN":
+            seg = _echo(seg, 0.14, 0.34)
+            seg = seg * 1.12
+        speech[i0:i0 + len(seg)] += seg
+        i1 = min(n, i0 + len(seg))
+        duck[max(0, i0 - int(0.05 * SR)): min(n, i1 + int(0.08 * SR))] = 0.40
+        used += 1
+    if used == 0:
+        return out
+    win = max(1, int(0.16 * SR))
+    duck = np.convolve(duck, np.ones(win, np.float32) / win, mode="same").astype(np.float32)
+    out = out * duck[:, None] + speech
+    out *= 0.92 / (np.max(np.abs(out)) + 1e-9)
+    if verbose:
+        print(f"[voices] mixed {used} spoken lines under the score (music ducked to 40%)")
+    return out
+
+
+def synthesise(duration=DURATION, verbose=True, voices=None):
     rng = np.random.default_rng(3131)
     n = int(round(duration * SR))
     tt = np.arange(n) / SR
@@ -184,6 +247,8 @@ def synthesise(duration=DURATION, verbose=True):
         rms_hit = float(np.sqrt(np.mean(out[i0:i1] ** 2)))
         print(f"[audio] {duration:.1f}s stereo {SR}Hz | peak {np.max(np.abs(out)):.3f} | rms {rms:.4f} | "
               f"rms@ambush {rms_hit:.4f} ({20 * math.log10(rms_hit / (rms + 1e-9)):+.1f} dB vs avg)")
+    if voices:
+        out = _mix_voices(out, voices, verbose)
     return out
 
 

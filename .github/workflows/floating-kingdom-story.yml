@@ -29,9 +29,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
-          python3 -m pip install --quiet --upgrade numpy pillow
+          python3 -m pip install --quiet --upgrade numpy pillow edge-tts
           python3 -c "import numpy, PIL; print('numpy', numpy.__version__, 'pillow', PIL.__version__)"
           ffmpeg -version | head -n 1
+
+      - name: Generate character voices
+        run: |
+          python3 floating-kingdom/story_voices.py --out floating-kingdom/out/voices || true
+          ls -la floating-kingdom/out/voices || true
 
       - name: Render
         run: |

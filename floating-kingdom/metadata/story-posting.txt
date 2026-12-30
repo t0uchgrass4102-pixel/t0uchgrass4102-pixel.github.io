@@ -5,5 +5,5 @@ Suggested posting text for the "Iron Boots" story short (40 s, 1080x1920, 30 fps
   Hashtags: #3danimation #pixarstyle #floatingislands #storytime #fantasy #pov #shorts #fyp
 
 Notes:
-- On-screen bold captions already carry every narrator line and all dialogue; if you want spoken voices, use the lines in story-script.md with separate voices for Narrator, Leo, Maya and the Warden in ElevenLabs.
-- Keep the original sound (the rendered score + SFX), upload at highest quality, visibility Public, category People & Blogs (YouTube) / Entertainment (TikTok).
+- Spoken voices are now baked in: the Narrator, Leo, Maya and the Warden each have their own voice, mixed under the score — the on-screen bold captions match the same lines word for word.
+- Keep the original sound (voices + score + SFX), upload at highest quality, visibility Public, category People & Blogs (YouTube) / Entertainment (TikTok).

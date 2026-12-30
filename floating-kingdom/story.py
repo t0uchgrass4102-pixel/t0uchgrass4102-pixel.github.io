@@ -17,6 +17,7 @@ builds the matching score and sound effects.
 """
 import argparse
 import importlib.util
+import json
 import math
 import multiprocessing
 import os
@@ -49,8 +50,8 @@ CAPTIONS = [
     (2.75, 4.95, "", "and if you take off your iron boots, you float away forever."),
     (5.25, 7.75, "", "Everyone learns to float-walk by age ten..."),
     (7.95, 10.85, "", "...except Leo, who is cursed to stay stuck to the ground."),
-    (11.25, 13.95, "MAYA", "Leo, don't go near the island edge! The Warden is hunting unchained floaters today!"),
-    (14.15, 16.90, "LEO", "I'm not scared of him, Maya. Nothing can pull me off the ground anyway."),
+    (11.15, 14.20, "MAYA", "Leo, don't go near the island edge! The Warden is hunting unchained floaters today!"),
+    (14.35, 16.95, "LEO", "I'm not scared of him, Maya. Nothing can pull me off the ground anyway."),
     (17.20, 20.10, "", "Until the Warden attacked the island—and shattered everyone's iron anchors."),
     (20.35, 23.70, "WARDEN", "Rise into the void, little islanders!"),
     (24.20, 27.15, "MAYA", "Leo, help! My boots broke—I'm drifting past the cloud layer!"),
@@ -766,8 +767,24 @@ def main():
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    voices = []
+    vdir = out_dir / "voices"
+    manifest = vdir / "manifest.json"
+    if manifest.exists():
+        try:
+            voices = json.loads(manifest.read_text(encoding="utf-8"))
+            for v in voices:
+                v["_dir"] = str(vdir)
+        except Exception as exc:
+            print("[voices] could not read manifest:", exc)
+            voices = []
+    if voices:
+        print(f"[voices] {len(voices)} spoken lines found in {vdir}")
+    else:
+        print("[voices] none found; rendering music + captions only")
+
     wav_path = out_dir / "story_soundtrack.wav"
-    story_audio.write_wav(wav_path, story_audio.synthesise())
+    story_audio.write_wav(wav_path, story_audio.synthesise(voices=voices or None))
     print(f"[audio] wrote {wav_path}")
 
     if args.full:

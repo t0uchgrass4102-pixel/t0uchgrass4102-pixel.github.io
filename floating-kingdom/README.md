@@ -11,6 +11,10 @@ sails, golden dust motes, god-rays and warm golden-hour light.
 - `audio.py` synthesises the matching 8-second fantasy ambience (pads, harp arpeggio, bells, airy
   riser timed to the tilt-up, sub swell) — no samples.
 - `prompt.txt` is the original prompt; `metadata/` has a suggested caption.
+- `story.py` renders the 40-second six-scene "Iron Boots" story short with pop-up captions;
+  `story_voices.py` generates a spoken line per character with edge-tts (Narrator, Leo, Maya,
+  Warden — each a different neural voice, auto-fitted to its time slot, mixed under the score by
+  `story_audio.py`).
 
 `python3 floating-kingdom/render.py --stills` writes four key stills plus the soundtrack;
 `--full` renders `out/floating-kingdom.mp4` (1080x1920, 30 fps, 8.0 s, 240 frames).
