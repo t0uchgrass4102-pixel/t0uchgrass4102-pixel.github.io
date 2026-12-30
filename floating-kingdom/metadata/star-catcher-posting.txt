@@ -1,0 +1,30 @@
+STAR CATCHER — TikTok-first posting package (34 s, 1080x1920, 30 fps)
+
+Why it's built for the algorithm
+- Hook lands inside the first 0.5 s: a star is already falling on frame one, with a bold yellow hook line.
+- 12 cuts / caption changes, roughly one every 2-3 s; captions sit in the centre-safe zone.
+- Loopable: the last frames settle back onto the opening composition, so replays feel seamless (watch-time loop).
+- Satisfying payoff at 0:23 (the bloom) and comment-bait end card: "which one would you keep?"
+- Spoken narration + burned-in captions + music = sound-on and sound-off viewers both keep watching.
+
+Pick one title / hook (A/B test over your first posts):
+  A) every night a star falls out of the sky… and nobody has ever caught one
+  B) he caught a falling star (then had to let it go)
+  C) the only kid who ever caught a star
+
+Caption:
+  he caught a falling star… then had to do the hardest thing 🥹✨
+  #starcatcher #shorts #animation #tinyworlds #wholesome #pov #fyp #storytime
+
+Pinned comment:
+  which star would you keep? tell me and I'll draw it in part 2
+
+Cover frame: floating-kingdom/out/preview/star2-pip.jpg (Milo holding Pip — brightest first-frame)
+Or use the bloom frame star5-bloom.jpg for maximum contrast.
+
+Posting settings:
+- Visibility Public, "Upload in HD" / high-quality upload ON, allow comments + remix/reposts (comments drive the ask in the pinned comment).
+- Keep the original sound. No watermark.
+- Best first-post windows: 7-9pm local on Thu-Sun (test and check your own analytics after 48h).
+
+Series bait (for part 2): "what Milo does with the first star that falls tomorrow" — end-card text already sets it up.
