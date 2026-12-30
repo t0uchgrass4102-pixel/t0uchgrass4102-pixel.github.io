@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>My videos</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 16px 48px;
+    background: #0b1020; color: #f2f4ff;
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 22px; margin: 4px 0 18px; letter-spacing: .2px; }
+  .card {
+    background: #141b33; border: 1px solid #26315a; border-radius: 18px;
+    padding: 14px; margin: 0 0 20px; max-width: 560px; margin-inline: auto;
+  }
+  .card h2 { font-size: 17px; margin: 0 0 4px; }
+  .meta { color: #9aa7cf; font-size: 13px; margin: 0 0 12px; }
+  video {
+    width: 100%; height: auto; display: block; border-radius: 12px;
+    background: #05070f; aspect-ratio: 9 / 16; max-height: 70vh;
+    object-fit: contain;
+  }
+  .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  a.btn {
+    flex: 1 1 140px; text-align: center; text-decoration: none;
+    background: #2b6cff; color: #fff; font-weight: 600;
+    padding: 12px 14px; border-radius: 12px;
+  }
+  a.btn.ghost { background: #1d2648; color: #cfd8ff; }
+  .hint { color: #9aa7cf; font-size: 13px; max-width: 560px; margin: 0 auto 22px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>My videos</h1>
+<p class="hint">Tap play, or download and post from Photos. If a video stays black here, open this page in Safari.</p>
+
+<div class="card">
+  <h2>Iron Boots — floating-island story</h2>
+  <p class="meta">40 s · 1080x1920 · 30 fps · with score and on-screen dialogue</p>
+  <video controls playsinline preload="metadata"
+         poster="floating-kingdom/out/preview/story4-ambush.jpg"
+         src="floating-kingdom/out/iron-boots-story.mp4"></video>
+  <div class="row">
+    <a class="btn" href="floating-kingdom/out/iron-boots-story.mp4" download>Download MP4</a>
+    <a class="btn ghost" href="floating-kingdom/metadata/story-posting.txt">Posting text</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Floating Kingdom — POV shot</h2>
+  <p class="meta">8 s · 1080x1920 · 30 fps · hands lift off a balcony, camera tilts up to the floating islands</p>
+  <video controls playsinline preload="metadata"
+         poster="floating-kingdom/out/preview/key4-vista.jpg"
+         src="floating-kingdom/out/floating-kingdom.mp4"></video>
+  <div class="row">
+    <a class="btn" href="floating-kingdom/out/floating-kingdom.mp4" download>Download MP4</a>
+    <a class="btn ghost" href="floating-kingdom/metadata/suggested-caption.txt">Caption</a>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Make It in This World — hopecore short</h2>
+  <p class="meta">18 s · 1080x1920 · 60 fps · forest, ocean, rainy city, shooting star</p>
+  <video controls playsinline preload="metadata"
+         poster="hopecore/out/preview/scene2.jpg"
+         src="hopecore/out/make-it-in-this-world.mp4"></video>
+  <div class="row">
+    <a class="btn" href="hopecore/out/make-it-in-this-world.mp4" download>Download MP4</a>
+    <a class="btn ghost" href="hopecore/metadata/publishing-settings.md">Posting checklist</a>
+  </div>
+</div>
+</body>
+</html>
