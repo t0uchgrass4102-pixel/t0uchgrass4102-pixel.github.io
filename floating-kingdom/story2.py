@@ -177,20 +177,21 @@ def _draw_milo(pen, cx, fy, pose):
     if pose == "cradle":
         for side in (-1, 1):
             sx_ = cx + side * 58
-            hx_ = cx + side * 26
-            hy_ = fy - 300
-            pen.line([(sx_, sh_y), (hx_, hy_)], fk.A(top_d, 0.98), 37)
-            pen.line([(sx_, sh_y), (hx_, hy_)], fk.A(top, 0.99), 32)
+            ex, ey = cx + side * 94, fy - 314
+            hx_, hy_ = cx + side * 40, fy - 296
+            pen.line([(sx_, fy - 360), (ex, ey), (hx_, hy_)], fk.A(top_d, 0.98), 37)
+            pen.line([(sx_, fy - 360), (ex, ey), (hx_, hy_)], fk.A(top, 0.99), 32)
             pen.circle(hx_, hy_, 19, fk.A(sk_s, 0.99))
             pen.circle(hx_, hy_, 16, fk.A(skin, 0.99))
             pen.circle(hx_ - 4, hy_ - 5, 6, fk.A(hi, 0.5))
     else:
-        cfg = {"look": ((22, 22), 96), "catch": ((158, 162), 96), "sad": ((12, 12), 96),
-               "climb": ((166, 38), 96), "release": ((146, 152), 100)}[pose]
-        (a_l, a_r), ln = cfg
+        cfg = {"look": ((22, 22), 96, fy - 360), "sad": ((12, 12), 96, fy - 360),
+               "climb": ((166, 38), 96, fy - 360), "catch": ((150, 154), 112, fy - 386),
+               "release": ((156, 158), 116, fy - 388)}[pose]
+        (a_l, a_r), ln, sh_y = cfg
         for side, a in ((-1, a_l), (1, a_r)):
             rad = math.radians(a)
-            sx_ = cx + side * 58
+            sx_ = cx + side * 62
             hx_ = sx_ + side * math.sin(rad) * ln
             hy_ = sh_y + math.cos(rad) * ln
             pen.line([(sx_, sh_y), (hx_, hy_)], fk.A(top_d, 0.98), 37)
@@ -278,6 +279,8 @@ def _pip(mood):
 
 def _make_ledge(rng):
     Wl, Hl = 1160, 560
+    grass_d, grass_m, grass_l = (30, 86, 72), (46, 112, 84), (74, 148, 104)
+    rock_d, rock_m, rock_l = (34, 30, 56), (50, 44, 76), (72, 64, 102)
 
     def fn(pen, w, h):
         cx, top = w / 2.0, 150.0
@@ -285,23 +288,23 @@ def _make_ledge(rng):
                (cx - w * 0.04, top + 510), (cx + w * 0.14, top + 430), (cx + w * 0.36, top + 250),
                (cx + w * 0.50, top + 90), (cx + w * 0.44, top + 30), (cx + w * 0.2, top + 60),
                (cx - w * 0.2, top + 60)]
-        pen.poly(pts, fk.a_of("rock_d", 0.0, 0.98))
+        pen.poly(pts, fk.A(rock_d, 0.98))
         pen.poly([(cx - w * 0.42, top + 40), (cx - w * 0.2, top + 250), (cx + w * 0.02, top + 480),
                   (cx + w * 0.10, top + 300), (cx + w * 0.2, top + 80), (cx - w * 0.1, top + 70)],
-                 fk.a_of("rock_m", 0.0, 0.85))
+                 fk.A(rock_m, 0.85))
         pen.poly([(cx - w * 0.46, top + 20), (cx - w * 0.30, top + 150), (cx - w * 0.16, top + 80),
-                  (cx - w * 0.24, top + 20)], fk.a_of("rock_l", 0.0, 0.55))
-        pen.ellipse(cx, top + 24, w * 0.50, 88, fk.a_of("grass_d", 0.0, 0.99))
-        pen.ellipse(cx, top, w * 0.48, 80, fk.a_of("grass_m", 0.0, 0.98))
-        pen.ellipse(cx - w * 0.06, top - 16, w * 0.30, 44, fk.a_of("grass_l", 0.0, 0.8))
+                  (cx - w * 0.24, top + 20)], fk.A(rock_l, 0.55))
+        pen.ellipse(cx, top + 24, w * 0.50, 88, fk.A(grass_d, 0.99))
+        pen.ellipse(cx, top, w * 0.48, 80, fk.A(grass_m, 0.98))
+        pen.ellipse(cx - w * 0.06, top - 16, w * 0.30, 44, fk.A(grass_l, 0.75))
         for _ in range(26):
             gx = cx + float(rng.uniform(-0.44, 0.44)) * w
             gy = top + 50 + float(rng.uniform(-10, 14)) - abs(gx - cx) * 0.06
-            pen.circle(gx, gy, float(rng.uniform(5, 15)), fk.a_of("grass_d", 0.0, 0.8))
-        for _ in range(14):
+            pen.circle(gx, gy, float(rng.uniform(5, 15)), fk.A((24, 70, 62), 0.8))
+        for _ in range(9):
             pen.circle(cx + float(rng.uniform(-0.4, 0.4)) * w, top + float(rng.uniform(-30, 30)),
-                       float(rng.uniform(2.5, 5.0)),
-                       fk.a_of(str(rng.choice(["flower_a", "flower_b", "flower_c"])), 0.0, 0.9))
+                       float(rng.uniform(2.5, 4.5)),
+                       fk.a_of(str(rng.choice(["flower_a", "flower_b", "flower_c"])), 0.0, 0.75))
     return fk.make_sprite(Wl, Hl, fn)
 
 
@@ -480,11 +483,11 @@ def b1(arr, tl, t, B):
         blend_sprite(arr, B["milo_look"], FW * 0.47, milo_y, 0.95)
         u = tl / catch_t
         e = u ** 1.5
-        tx, ty = FW * 0.47, FH * 0.645
+        tx, ty = FW * 0.47, FH * 0.685
         sx = FW * (0.86 - 0.39 * e)
-        sy = FH * (0.06 + 0.585 * e)
+        sy = FH * (0.06 + 0.625 * e)
         e0 = max(0.0, e - 0.17)
-        streak_fx(arr, FW * (0.86 - 0.39 * e0), FH * (0.06 + 0.585 * e0), sx, sy, 9.0, (1.0, 0.90, 0.62), 0.95)
+        streak_fx(arr, FW * (0.86 - 0.39 * e0), FH * (0.06 + 0.625 * e0), sx, sy, 9.0, (1.0, 0.90, 0.62), 0.95)
         fk.add_gauss(arr, sx, sy, 20.0, (1.0, 0.96, 0.76), 1.15)
         fk.add_gauss(arr, sx, sy, 50.0, (1.0, 0.82, 0.48), 0.35)
         _ = tx, ty
@@ -493,10 +496,10 @@ def b1(arr, tl, t, B):
         blend_sprite(arr, B["milo_cradle"], FW * 0.47, milo_y + 2.0 * math.sin(t * 1.6), 0.95)
         fl = math.exp(-dt / 0.16)
         if dt < 1.2:
-            ring_fx(arr, FW * 0.47, FH * 0.635, 50.0 + dt * 520.0, 18.0, (1.0, 0.90, 0.62), 0.9 * (1.0 - dt / 1.2))
-        fk.add_gauss(arr, FW * 0.47, FH * 0.64, 160.0, (1.0, 0.88, 0.6), 0.75 * fl)
+            ring_fx(arr, FW * 0.47, FH * 0.678, 50.0 + dt * 520.0, 18.0, (1.0, 0.90, 0.62), 0.9 * (1.0 - dt / 1.2))
+        fk.add_gauss(arr, FW * 0.47, FH * 0.68, 160.0, (1.0, 0.88, 0.6), 0.75 * fl)
         pip = B["pip_happy"] if dt < 0.38 else B["pip_bright"]
-        py = FH * 0.662 + 4.0 * math.sin(t * 2.2)
+        py = FH * 0.688 + 4.0 * math.sin(t * 2.2)
         blend_sprite(arr, pip, FW * 0.465, py, 0.52)
         fk.add_gauss(arr, FW * 0.465, py, 62.0, (1.0, 0.84, 0.5), 0.42 + 0.1 * math.sin(t * 3.0))
     return arr
@@ -505,9 +508,9 @@ def b1(arr, tl, t, B):
 def b2(arr, tl, t, B):
     blend_sprite(arr, B["milo_cradle"], FW * 0.47, FH * 0.70 + 2.0 * math.sin(t * 1.5), 1.75)
     pip = B["pip_happy"] if (tl % 1.7) < 0.55 else B["pip_bright"]
-    px = FW * 0.465 + 5.0 * math.sin(t * 1.4)
-    py = FH * 0.675 + 8.0 * math.sin(t * 2.1)
-    blend_sprite(arr, pip, px, py, 1.02)
+    px = FW * 0.465 + 4.0 * math.sin(t * 1.4)
+    py = FH * 0.687 + 7.0 * math.sin(t * 2.1)
+    blend_sprite(arr, pip, px, py, 0.90)
     fk.add_gauss(arr, px, py, 140.0, (1.0, 0.84, 0.5), 0.44 + 0.12 * math.sin(t * 2.6))
     fk.add_gauss(arr, px, py + 40.0, 210.0, (1.0, 0.80, 0.46), 0.20)
     return arr
@@ -518,8 +521,8 @@ def b3(arr, tl, t, B):
     blend_sprite(arr, B["milo_sad"], FW * 0.47, FH * 0.70 + 2.0 * math.sin(t * 1.4), 1.75)
     pip = B["pip_bright"] if tl < 1.1 else B["pip_dim"]
     px = FW * 0.462
-    py = FH * (0.675 - 0.030 * k) + 5.0 * math.sin(t * 1.8)
-    blend_sprite(arr, pip, px, py, 1.02 - 0.10 * k)
+    py = FH * (0.687 - 0.030 * k) + 5.0 * math.sin(t * 1.8)
+    blend_sprite(arr, pip, px, py, 0.90 - 0.10 * k)
     fk.add_gauss(arr, px, py, 130.0, (1.0, 0.84, 0.5), 0.44 - 0.30 * k)
     return arr
 
@@ -539,7 +542,7 @@ def b4(arr, tl, t, B):
     else:
         blend_sprite(arr, B["milo_release"], FW * 0.48, ly, 1.05)
         up = ss(rel_t, rel_t + 1.6, tl)
-        py = FH * (0.665 - 0.34 * up) + 5.0 * math.sin(t * 2.0)
+        py = FH * (0.625 - 0.31 * up) + 5.0 * math.sin(t * 2.0)
         blend_sprite(arr, B["pip_bright"], FW * 0.50, py, 0.55 + 0.14 * up)
         fk.add_gauss(arr, FW * 0.50, py, 70.0 + 26.0 * up, (1.0, 0.84, 0.5), 0.50)
     return arr
