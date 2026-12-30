@@ -33,7 +33,11 @@ def synthesise(duration=DURATION, verbose=True, voices=None):
     hz = fk.hz
 
     def mix(sig, at, pan=0.0):
-        fk._mix(dry, sig, at, pan)
+        if sig.ndim == 1 and abs(pan) > 1e-3:
+            gl = min(1.0, 0.5 * (1.0 - pan) + 0.35)
+            gr = min(1.0, 0.5 * (1.0 + pan) + 0.35)
+            sig = np.stack([sig * gl, sig * gr], axis=1)
+        fk._mix(dry, sig, at)
 
     # pads following the scene table: D | Bm7 | Gmaj7 | A | Bm | G | D(add9)
     chords = [
