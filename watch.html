@@ -21,20 +21,12 @@
   }
   .card h2 { font-size: 17px; margin: 0 0 4px; }
   .meta { color: #9aa7cf; font-size: 13px; margin: 0 0 12px; }
-  a.stage {
-    width: 100%; display: block; border-radius: 12px; background: #05070f;
-    aspect-ratio: 9 / 16; max-height: 66vh; overflow: hidden; position: relative;
-    text-decoration: none;
+  .stage {
+    display: block; width: 100%; border-radius: 12px; background: #05070f;
+    overflow: hidden; text-decoration: none; line-height: 0;
   }
-  a.stage img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  a.stage .play {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    color: #fff; font-size: 34px; text-shadow: 0 4px 18px rgba(0,0,0,.55);
-  }
-  a.stage .play span {
-    width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    background: rgba(10, 14, 30, .55); border: 2px solid rgba(255,255,255,.7); padding-left: 6px;
-  }
+  .stage img { width: 100%; height: auto; display: block; }
+  .tag { color: #9aa7cf; font-size: 12px; margin: 8px 2px 0; }
   .row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
   a.btn {
     flex: 1 1 130px; text-align: center; text-decoration: none;
@@ -46,17 +38,18 @@
 </head>
 <body>
 <h1>My videos</h1>
-<p class="hint">Tap <b>Play</b> to open the video in the player, or <b>Download MP4</b> to save it to Photos. Posting text is on each card.</p>
+<p class="hint">These previews play right here (silent). Tap <b>Play with sound</b> or <b>Download MP4</b> for the full video — if the player is blank in this app, open this page in Safari.</p>
 
 <div class="card">
   <h2>Star Catcher — new short</h2>
-  <p class="meta">34 s · 1080x1920 · 30 fps · spoken narration + score + captions · loops</p>
-  <a class="stage" href="floating-kingdom/out/star-catcher.mp4" target="_blank" rel="noopener" aria-label="Play Star Catcher">
-    <img src="floating-kingdom/out/preview/star2-pip.jpg" alt="Star Catcher preview">
-    <span class="play"><span>▶</span></span>
+  <p class="meta">34 s · 1080x1920 · 30 fps · narration + score + captions · loops</p>
+  <a class="stage" href="floating-kingdom/out/star-catcher.mp4" target="_blank" rel="noopener">
+    <img src="previews/star-catcher.gif" alt="Star Catcher preview"
+         onerror="this.onerror=null;this.src='floating-kingdom/out/preview/star2-pip.jpg'">
   </a>
+  <p class="tag">Silent preview · tap it to open the full video</p>
   <div class="row">
-    <a class="btn" href="floating-kingdom/out/star-catcher.mp4" target="_blank" rel="noopener">▶ Play</a>
+    <a class="btn" href="floating-kingdom/out/star-catcher.mp4" target="_blank" rel="noopener">▶ Play with sound</a>
     <a class="btn" href="floating-kingdom/out/star-catcher.mp4" download>Download MP4</a>
     <a class="btn ghost" href="floating-kingdom/metadata/star-catcher-posting.txt" target="_blank" rel="noopener">TikTok package</a>
   </div>
@@ -64,13 +57,14 @@
 
 <div class="card">
   <h2>Iron Boots — floating-island story</h2>
-  <p class="meta">40 s · 1080x1920 · 30 fps · spoken voices + score + captions</p>
-  <a class="stage" href="floating-kingdom/out/iron-boots-story.mp4" target="_blank" rel="noopener" aria-label="Play Iron Boots story">
-    <img src="floating-kingdom/out/preview/story4-ambush.jpg" alt="Story preview">
-    <span class="play"><span>▶</span></span>
+  <p class="meta">40 s · 1080x1920 · 30 fps · four spoken character voices + score + captions</p>
+  <a class="stage" href="floating-kingdom/out/iron-boots-story.mp4" target="_blank" rel="noopener">
+    <img src="previews/iron-boots-story.gif" alt="Iron Boots preview"
+         onerror="this.onerror=null;this.src='floating-kingdom/out/preview/story4-ambush.jpg'">
   </a>
+  <p class="tag">Silent preview · tap it to open the full video</p>
   <div class="row">
-    <a class="btn" href="floating-kingdom/out/iron-boots-story.mp4" target="_blank" rel="noopener">▶ Play</a>
+    <a class="btn" href="floating-kingdom/out/iron-boots-story.mp4" target="_blank" rel="noopener">▶ Play with sound</a>
     <a class="btn" href="floating-kingdom/out/iron-boots-story.mp4" download>Download MP4</a>
     <a class="btn ghost" href="floating-kingdom/metadata/story-posting.txt" target="_blank" rel="noopener">Posting text</a>
   </div>
@@ -79,12 +73,13 @@
 <div class="card">
   <h2>Floating Kingdom — POV shot</h2>
   <p class="meta">8 s · 1080x1920 · 30 fps · hands lift off a balcony, camera tilts up to the islands</p>
-  <a class="stage" href="floating-kingdom/out/floating-kingdom.mp4" target="_blank" rel="noopener" aria-label="Play Floating Kingdom POV">
-    <img src="floating-kingdom/out/preview/key4-vista.jpg" alt="Floating kingdom preview">
-    <span class="play"><span>▶</span></span>
+  <a class="stage" href="floating-kingdom/out/floating-kingdom.mp4" target="_blank" rel="noopener">
+    <img src="previews/floating-kingdom.gif" alt="Floating Kingdom preview"
+         onerror="this.onerror=null;this.src='floating-kingdom/out/preview/key4-vista.jpg'">
   </a>
+  <p class="tag">Silent preview · tap it to open the full video</p>
   <div class="row">
-    <a class="btn" href="floating-kingdom/out/floating-kingdom.mp4" target="_blank" rel="noopener">▶ Play</a>
+    <a class="btn" href="floating-kingdom/out/floating-kingdom.mp4" target="_blank" rel="noopener">▶ Play with sound</a>
     <a class="btn" href="floating-kingdom/out/floating-kingdom.mp4" download>Download MP4</a>
     <a class="btn ghost" href="floating-kingdom/metadata/suggested-caption.txt" target="_blank" rel="noopener">Caption</a>
   </div>
@@ -93,12 +88,13 @@
 <div class="card">
   <h2>Make It in This World — hopecore short</h2>
   <p class="meta">18 s · 1080x1920 · 60 fps · forest, ocean, rainy city, shooting star</p>
-  <a class="stage" href="hopecore/out/make-it-in-this-world.mp4" target="_blank" rel="noopener" aria-label="Play Make It in This World">
-    <img src="hopecore/out/preview/scene2.jpg" alt="Sunset ocean preview">
-    <span class="play"><span>▶</span></span>
+  <a class="stage" href="hopecore/out/make-it-in-this-world.mp4" target="_blank" rel="noopener">
+    <img src="previews/hopecore-short.gif" alt="Make It in This World preview"
+         onerror="this.onerror=null;this.src='hopecore/out/preview/scene2.jpg'">
   </a>
+  <p class="tag">Silent preview · tap it to open the full video</p>
   <div class="row">
-    <a class="btn" href="hopecore/out/make-it-in-this-world.mp4" target="_blank" rel="noopener">▶ Play</a>
+    <a class="btn" href="hopecore/out/make-it-in-this-world.mp4" target="_blank" rel="noopener">▶ Play with sound</a>
     <a class="btn" href="hopecore/out/make-it-in-this-world.mp4" download>Download MP4</a>
     <a class="btn ghost" href="hopecore/metadata/publishing-settings.md" target="_blank" rel="noopener">Posting checklist</a>
   </div>
