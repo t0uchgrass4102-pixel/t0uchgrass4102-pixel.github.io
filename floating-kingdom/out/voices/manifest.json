@@ -1,0 +1,74 @@
+[
+ {
+  "id": "v1",
+  "speaker": "NARRATOR",
+  "t0": 0.3,
+  "t1": 4.85,
+  "file": "v1.wav",
+  "dur": 4.46
+ },
+ {
+  "id": "v2",
+  "speaker": "NARRATOR",
+  "t0": 5.25,
+  "t1": 10.8,
+  "file": "v2.wav",
+  "dur": 5.5
+ },
+ {
+  "id": "v3",
+  "speaker": "MAYA",
+  "t0": 11.15,
+  "t1": 14.2,
+  "file": "v3.wav",
+  "dur": 2.95
+ },
+ {
+  "id": "v4",
+  "speaker": "LEO",
+  "t0": 14.35,
+  "t1": 16.95,
+  "file": "v4.wav",
+  "dur": 2.5
+ },
+ {
+  "id": "v5",
+  "speaker": "NARRATOR",
+  "t0": 17.2,
+  "t1": 20.1,
+  "file": "v5.wav",
+  "dur": 2.83
+ },
+ {
+  "id": "v6",
+  "speaker": "WARDEN",
+  "t0": 20.3,
+  "t1": 23.7,
+  "file": "v6.wav",
+  "dur": 3.22
+ },
+ {
+  "id": "v7",
+  "speaker": "MAYA",
+  "t0": 24.2,
+  "t1": 27.15,
+  "file": "v7.wav",
+  "dur": 2.83
+ },
+ {
+  "id": "v8",
+  "speaker": "LEO",
+  "t0": 27.4,
+  "t1": 30.7,
+  "file": "v8.wav",
+  "dur": 1.99
+ },
+ {
+  "id": "v9",
+  "speaker": "NARRATOR",
+  "t0": 31.25,
+  "t1": 39.1,
+  "file": "v9.wav",
+  "dur": 7.44
+ }
+]
