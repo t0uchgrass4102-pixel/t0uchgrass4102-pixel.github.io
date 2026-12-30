@@ -93,7 +93,7 @@ def _init_a():
     rng = np.random.default_rng(1101)
     sky = grad([(0.0, (0.05, 0.07, 0.22)), (0.30, (0.26, 0.22, 0.46)), (0.55, (0.82, 0.42, 0.38)),
                 (0.72, (1.00, 0.68, 0.38)), (0.86, (1.00, 0.80, 0.50)), (1.0, (0.42, 0.26, 0.28))])
-    cloud = hc.noise(W, H, 3, 9, rng) * 0.6 + hc.noise(W, H, 7, 16, rng) * 0.4
+    cloud = hc.noise(2 * W, H, 7, 9, rng) * 0.6 + hc.noise(2 * W, H, 15, 16, rng) * 0.4
 
     def skyline(seed, seg, h0, h1):
         r2 = np.random.default_rng(seed)
@@ -134,7 +134,8 @@ def scene_a(u, t):
     d = np.sqrt((PX - sx) ** 2 + (PY - sy) ** 2) / H
     img += (np.exp(-(d / 0.055) ** 2) * 1.25 + np.exp(-(d / 0.26) ** 2) * 0.55)[..., None] \
         * np.asarray([1.0, 0.78, 0.46], np.float32)
-    cl = np.roll(c["cloud"], (0, int(t * 4.0) % W), axis=1)
+    s_cl = int(t * 4.0) % W
+    cl = c["cloud"][:, s_cl:s_cl + W]
     m = SMOOTH(0.52, 0.78, cl) * SMOOTH(0.08, 0.22, NY) * SMOOTH(0.64, 0.48, NY) * 0.85
     lit = np.exp(-np.clip(d, 0.0, 1.0) / 0.5)[..., None]
     ccol = np.asarray([0.16, 0.13, 0.28], np.float32) * (1.0 - lit) + np.asarray([1.0, 0.56, 0.34], np.float32) * lit
