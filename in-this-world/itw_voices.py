@@ -24,7 +24,7 @@ LINES = [
     ("n6", "NARRATOR", 15.40, 18.35, "Fires that only exist because someone stayed."),
     ("n7", "NARRATOR", 18.80, 21.55, "And mornings that keep coming back."),
     ("n8", "NARRATOR", 22.00, 24.40, "Maybe we really are going to make it in this world."),
-    ("n9", "NARRATOR", 24.55, 25.50, "Follow for part two."),
+    ("n9", "NARRATOR", 24.55, 26.25, "Follow for part two."),
 ]
 
 

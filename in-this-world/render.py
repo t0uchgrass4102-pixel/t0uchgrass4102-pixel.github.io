@@ -44,13 +44,13 @@ _sp.loader.exec_module(hc)
 import itw_audio  # noqa: E402
 
 FPS = 30
-DURATION = 25.6
+DURATION = 26.4
 N_FRAMES = int(round(FPS * DURATION))
 W, H, FW, FH = hc.W, hc.H, hc.FW, hc.FH
 PX, PY, NX, NY = hc.PX, hc.PY, hc.NX, hc.NY
 SMOOTH = hc.smoothstep
 CACHE = {}
-BOUNDS = [0.0, 5.0, 8.4, 11.8, 15.2, 18.6, 21.8, 25.6]
+BOUNDS = [0.0, 5.0, 8.4, 11.8, 15.2, 18.6, 21.8, 26.4]
 XFADE = 0.42
 TEXT_COLOR = np.array([0.972, 0.952, 0.912], np.float32)
 CAPTIONS = [
@@ -62,7 +62,7 @@ CAPTIONS = [
     (15.40, 18.35, "fires that only exist because someone stayed"),
     (18.80, 21.55, "and mornings that keep coming back"),
     (22.00, 24.30, "maybe we really are going to make it in this world."),
-    (24.50, 25.45, "follow for part two"),
+    (24.50, 26.20, "follow for part two"),
 ]
 
 
@@ -128,7 +128,8 @@ def scene_a(u, t):
         _SA["d"] = _init_a()
     c = _SA["d"]
     img = c["sky"].copy()
-    rise = min(max(u / 4.6, 0.0), 1.0)
+    # the sun breathes in and out over the whole video so the clip loops cleanly
+    rise = 0.5 - 0.5 * math.cos(2.0 * math.pi * t / DURATION)
     sx, sy = 0.52 * W, H * (0.71 - 0.11 * rise)
     d = np.sqrt((PX - sx) ** 2 + (PY - sy) ** 2) / H
     img += (np.exp(-(d / 0.055) ** 2) * 1.25 + np.exp(-(d / 0.26) ** 2) * 0.55)[..., None] \
