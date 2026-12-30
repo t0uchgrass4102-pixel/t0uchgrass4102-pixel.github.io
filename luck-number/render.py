@@ -494,7 +494,7 @@ def camera(shot, u, t):
         z, cx, cy = 1.08 + 0.14 * k, 0.50, 0.50
     else:
         k = ss(0, 1.4, u)
-        z, cx, cy = 1.75 + 0.35 * k, 0.44, 0.425
+        z, cx, cy = 1.50 + 0.18 * k, 0.435, 0.50
     dt = t - BOOM_T
     if dt >= 0:
         amp = math.exp(-dt / 0.30) * 30.0 + 2.0
@@ -533,18 +533,21 @@ def render_frame(f):
     me_x, me_y = 430.0, 1420.0
     kids = [(760.0, 1330.0, 1.22, "kid_point"), (196.0, 1150.0, 0.86, "kid_laugh"),
             (920.0, 1170.0, 0.86, "kid_cap")]
+    crowd = [(332.0, 1180.0, 0.70, "kid_laugh"), (600.0, 1195.0, 0.66, "kid_point")]
     if shot == 0:
         # laughing kids pointing at the start (mid-action hook)
+        for i, (kx, ky, ks, sp) in enumerate(crowd):
+            draw(B[sp], kx, ky + 4.0 * math.sin(t * 3.0 + i), ks, 0.95)
         for i, (kx, ky, ks, sp) in enumerate(kids):
             bob = 10.0 * abs(math.sin(t * 5.0 + i * 1.3))
             draw(B[sp], kx, ky - bob, ks)
             num("100", B["n100"], kx, ky - 470 * ks + 60 * ks - bob, ks * 0.62, (0.20, 0.95, 0.42),
                 0.9 + 0.1 * math.sin(t * 6.0 + i), 0.03 * math.sin(t * 7.0 + i))
-        # banana easter egg at the far right edge
-        draw(B["kid_banana"], 1010.0, 1210.0, 0.66)
-        draw(B["banana"], 1046.0, 1120.0, 0.9, 1.0, 18.0)
+        # banana easter egg, front right corner
+        draw(B["kid_banana"], 1028.0, 1352.0, 0.80)
+        draw(B["banana"], 1070.0, 1212.0, 1.05, 1.0, 18.0)
         draw(B["me_norm"], me_x, me_y + 5.0 * math.sin(t * 2.2), 0.98, 1.0, 1.5 * math.sin(t * 1.8))
-        num("0", B["n0"], me_x, me_y - 470, 0.66, (1.0, 0.22, 0.20), 0.85 + 0.25 * math.sin(t * 4.0))
+        num("0", B["n0"], me_x, me_y - 482, 0.95, (1.0, 0.22, 0.20), 0.95 + 0.25 * math.sin(t * 4.0))
     elif shot == 1:
         # close on the red 0 and the nervous kid
         for i, (kx, ky, ks, sp) in enumerate(kids):
@@ -552,24 +555,26 @@ def render_frame(f):
             num("100", B["n100"], kx, ky - 425 * ks + 20, ks * 0.62, (0.20, 0.95, 0.42), 0.85)
         jit = 2.5 * math.sin(t * 38.0)
         draw(B["me_nerv"], me_x + jit, me_y, 1.0)
-        num("0", B["n0"], me_x, me_y - 480, 0.74 + 0.03 * math.sin(t * 9.0), (1.0, 0.22, 0.20),
-            0.9 + 0.30 * math.sin(t * 6.0), 0.02 * math.sin(t * 11.0))
+        num("0", B["n0"], me_x, me_y - 484, 1.05 + 0.04 * math.sin(t * 9.0), (1.0, 0.22, 0.20),
+            0.95 + 0.30 * math.sin(t * 6.0), 0.02 * math.sin(t * 11.0))
         sy_ = (u * 300.0) % 90.0
         draw(B["sweat"], me_x + 74.0, me_y - 400.0 + sy_, 0.9, 1.0 - 0.5 * (sy_ / 90.0))
     elif shot == 2:
         # sneeze build-up -> ACHOO -> glitch -> explosion
+        for i, (kx, ky, ks, sp) in enumerate(crowd):
+            draw(B[sp], kx, ky, ks, 0.95)
         for i, (kx, ky, ks, sp) in enumerate(kids):
             draw(B[sp], kx, ky, ks)
             num("100", B["n100"], kx, ky - 470 * ks + 60 * ks, ks * 0.62, (0.20, 0.95, 0.42), 0.85)
         build = ss(0.0, SNEEZE_T - 4.6, u)
         if t < SNEEZE_T:
             draw(B["me_nerv"], me_x, me_y - 10.0 * build, 0.98, 1.0, -3.0 * build)
-            num("0", B["n0"], me_x, me_y - 470 + 10 * build, 0.66 + 0.05 * build, (1.0, 0.22, 0.20),
+            num("0", B["n0"], me_x, me_y - 472 + 10 * build, 0.9 + 0.05 * build, (1.0, 0.22, 0.20),
                 0.9 + 0.4 * build, 0.03 * build * math.sin(u * 26.0))
         elif t < BOOM_T:
             k = (t - SNEEZE_T) / (BOOM_T - SNEEZE_T)
             draw(B["me_sneeze"], me_x, me_y - 6.0, 1.0, 1.0, -6.0 * math.sin(math.pi * k))
-            num("0", B["n0"], me_x, me_y - 470, 0.72 + 0.10 * k, (1.0, 0.30, 0.24),
+            num("0", B["n0"], me_x, me_y - 472, 0.95 + 0.10 * k, (1.0, 0.30, 0.24),
                 1.1 + 0.8 * k, 0.12 * k * math.sin(u * 48.0))
         else:
             draw(B["me_wow"], me_x, me_y, 1.0)
@@ -590,13 +595,15 @@ def render_frame(f):
                         arr[..., c] += up[:FH, :FW] * col[c]
     elif shot == 3:
         # everyone frozen and staring; the golden 9999 hangs over the kid
+        for i, (kx, ky, ks, sp) in enumerate(crowd):
+            draw(B[sp], kx, ky, ks, 0.95)
         for i, (kx, ky, ks, sp) in enumerate(kids):
             sp2 = "kid_cap" if i == 2 else ("kid_laugh" if i == 0 else "kid_point")
             draw(B[sp2], kx, ky, ks * 1.06)
             num("100", B["n100"], kx, ky - 470 * ks + 60 * ks - 8.0, ks * 0.60, (0.20, 0.95, 0.42),
                 0.55 + 0.2 * math.sin(t * 7.0 + i), -0.02)
-        draw(B["kid_banana"], 1012.0, 1210.0, 0.66)
-        draw(B["banana"], 1046.0, 1120.0, 0.9, 1.0, 18.0)
+        draw(B["kid_banana"], 1028.0, 1352.0, 0.80)
+        draw(B["banana"], 1070.0, 1212.0, 1.05, 1.0, 18.0)
         draw(B["me_wow"], me_x, me_y)
         pop = 1.0 + 0.55 * math.exp(-u / 0.16)
         num("9999", B["n9999"], me_x + 10.0, me_y - 560.0, 0.86 * pop, (1.0, 0.80, 0.30),
@@ -604,7 +611,7 @@ def render_frame(f):
     else:
         # whip-pan zoom onto the shocked face
         draw(B["me_wow"], me_x, me_y, 1.02)
-        num("9999", B["n9999"], me_x + 6.0, me_y - 575.0, 0.80, (1.0, 0.80, 0.30),
+        num("9999", B["n9999"], me_x + 6.0, me_y - 590.0, 0.80, (1.0, 0.80, 0.30),
             1.2 + 0.2 * math.sin(t * 5.0))
 
     # ---- gold sparkles after the explosion
@@ -647,7 +654,6 @@ def render_frame(f):
         if a <= 0.0:
             continue
         seg = arr[y0:y1]
-        seg *= (1.0 - 0.35 * a)
         oa = o[..., 3:4] * a
         seg[:] = seg * (1.0 - oa) + o[..., :3] * oa
 
