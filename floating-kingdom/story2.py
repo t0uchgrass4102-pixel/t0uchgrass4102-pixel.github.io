@@ -721,8 +721,7 @@ def main():
 
     if args.full:
         render_video(out_dir / "star-catcher.mp4", wav_path, args.workers)
-    if args.stills or not args.full:
-        render_stills(out_dir)
+    render_stills(out_dir)
 
 
 if __name__ == "__main__":

@@ -67,6 +67,16 @@ jobs:
             echo "no MP4 in this run"
           fi
 
+      - name: Frame sheets
+        if: always()
+        run: |
+          MP4=floating-kingdom/out/star-catcher.mp4
+          if [ -f "$MP4" ]; then
+            ffmpeg -y -loglevel error -i "$MP4" -vf "fps=1/1.2,scale=270:480,tile=5x6:padding=4:margin=4:color=0x101018" -frames:v 1 floating-kingdom/out/preview/star-contact-sheet.jpg || true
+            ffmpeg -y -loglevel error -i "$MP4" -vf "select='eq(n,88)+eq(n,89)+eq(n,90)+eq(n,91)+eq(n,268)+eq(n,269)+eq(n,270)+eq(n,271)+eq(n,448)+eq(n,449)+eq(n,450)+eq(n,451)+eq(n,628)+eq(n,629)+eq(n,630)+eq(n,631)+eq(n,808)+eq(n,809)+eq(n,810)+eq(n,811)',scale=270:480,tile=5x4:padding=4:margin=4:color=0x101018" -fps_mode passthrough -frames:v 1 floating-kingdom/out/preview/star-cuts-sheet.jpg || true
+            ls -la floating-kingdom/out/preview/star*sheet.jpg || true
+          fi
+
       - name: Upload artifact
         if: always()
         uses: actions/upload-artifact@v4
