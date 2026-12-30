@@ -1,0 +1,97 @@
+name: Render In This World 2
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview (stills + soundtrack) or full (MP4)"
+        default: "full"
+  push:
+    paths:
+      - "in-this-world/*.py"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: in-this-world
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: "!contains(github.event.head_commit.message, '[itw-render]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg and Python deps
+        run: |
+          sudo timeout 180 apt-get update -qq || true
+          sudo timeout 180 apt-get install -y -qq ffmpeg || true
+          python3 -m pip install --quiet --upgrade numpy pillow edge-tts
+          ffmpeg -version | head -n 1
+
+      - name: Generate narrator voice
+        run: |
+          python3 in-this-world/itw_voices.py --out in-this-world/out/voices || true
+          ls -la in-this-world/out/voices || true
+
+      - name: Render
+        run: |
+          MODE="preview"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="${{ github.event.inputs.mode }}"
+          fi
+          if echo "${{ github.event.head_commit.message }}" | grep -q '\[render\]'; then
+            MODE="full"
+          fi
+          echo "render mode: $MODE"
+          if [ "$MODE" = "full" ]; then
+            python3 in-this-world/render.py --full --out in-this-world/out
+          else
+            python3 in-this-world/render.py --stills --out in-this-world/out
+          fi
+          ls -la in-this-world/out in-this-world/out/preview || true
+
+      - name: Verify video
+        if: always()
+        run: |
+          MP4=in-this-world/out/in-this-world-2.mp4
+          if [ -f "$MP4" ]; then
+            ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate,nb_frames,duration -of default=nw=1 "$MP4" | tee /tmp/probe.txt
+            ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,channels,sample_rate,duration -of default=nw=1 "$MP4"
+            grep -q "width=1080" /tmp/probe.txt
+            grep -q "height=1920" /tmp/probe.txt
+            grep -q "r_frame_rate=30/1" /tmp/probe.txt
+            ffmpeg -y -loglevel error -i "$MP4" -vf "fps=1/0.9,scale=270:480,tile=5x6:padding=4:margin=4:color=0x101018" -frames:v 1 in-this-world/out/preview/itw-contact-sheet.jpg || true
+            ffmpeg -y -loglevel error -i "$MP4" -vf "select='eq(n,148)+eq(n,149)+eq(n,150)+eq(n,151)+eq(n,250)+eq(n,251)+eq(n,252)+eq(n,253)+eq(n,352)+eq(n,353)+eq(n,354)+eq(n,355)+eq(n,454)+eq(n,455)+eq(n,456)+eq(n,457)+eq(n,556)+eq(n,557)+eq(n,558)+eq(n,559)+eq(n,652)+eq(n,653)+eq(n,654)+eq(n,655)',scale=270:480,tile=6x4:padding=4:margin=4:color=0x101018" -fps_mode passthrough -frames:v 1 in-this-world/out/preview/itw-cuts-sheet.jpg || true
+            ls -la in-this-world/out/preview/*sheet.jpg || true
+          else
+            echo "no MP4 in this run"
+          fi
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: in-this-world-2-out
+          path: |
+            in-this-world/out/in-this-world-2.mp4
+            in-this-world/out/preview/
+            in-this-world/out/itw2_soundtrack.wav
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Commit outputs
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add in-this-world/out
+          if git diff --cached --quiet; then
+            echo "No render changes to commit"
+          else
+            git commit -m "Render In This World 2 output [itw-render]"
+            git pull --rebase origin main
+            git push
+          fi
