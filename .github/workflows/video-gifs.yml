@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - "watch.html"
+      - "in-this-world/out/in-this-world-2.mp4"
       - "floating-kingdom/out/star-catcher.mp4"
       - "floating-kingdom/out/iron-boots-story.mp4"
       - "floating-kingdom/out/floating-kingdom.mp4"
@@ -41,6 +42,7 @@ jobs:
               echo "missing $1"
             fi
           }
+          mk in-this-world/out/in-this-world-2.mp4 previews/in-this-world-2.gif
           mk floating-kingdom/out/star-catcher.mp4 previews/star-catcher.gif
           mk floating-kingdom/out/iron-boots-story.mp4 previews/iron-boots-story.gif
           mk floating-kingdom/out/floating-kingdom.mp4 previews/floating-kingdom.gif

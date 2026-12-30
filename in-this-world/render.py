@@ -138,6 +138,11 @@ def scene_a(u, t):
     lit = np.exp(-np.clip(d, 0.0, 1.0) / 0.5)[..., None]
     ccol = np.asarray([0.16, 0.13, 0.28], np.float32) * (1.0 - lit) + np.asarray([1.0, 0.56, 0.34], np.float32) * lit
     img = img * (1.0 - m[..., None]) + ccol * m[..., None]
+    # ground below the horizon hides the sun glow
+    grd = SMOOTH(0.655, 0.668, NY)
+    gs = SMOOTH(0.66, 0.92, NY)[..., None]
+    gcol = np.asarray([0.105, 0.072, 0.105], np.float32) * (1.0 - gs) + np.asarray([0.032, 0.026, 0.052], np.float32) * gs
+    img = img * (1.0 - grd[..., None]) + gcol * grd[..., None]
     # far and near skyline silhouettes with warm rim
     far = c["far"]
     img = img * (1.0 - far[..., None]) + np.asarray([0.30, 0.22, 0.34], np.float32) * far[..., None]
@@ -148,12 +153,12 @@ def scene_a(u, t):
     img = img * (1.0 - near[..., None]) + near_col * near[..., None]
     tw = 0.65 + 0.35 * np.sin(t * c["rate"] + c["ph"])
     img += (c["win"] * tw * 0.9)[..., None] * np.asarray([1.0, 0.80, 0.46], np.float32)
-    # rooftop ledge + railing
-    roof = SMOOTH(0.865, 0.875, NY)
-    img = img * (1.0 - roof[..., None]) + np.asarray([0.050, 0.045, 0.085], np.float32) * roof[..., None]
-    rail = (((PX % 62.0) < 9.0) & (NY > 0.795) & (NY < 0.868)).astype(np.float32)
-    rail = np.maximum(rail, ((NY > 0.788) & (NY < 0.800)).astype(np.float32))
-    img = img * (1.0 - 0.9 * rail[..., None]) + 0.9 * rail[..., None] * np.asarray([0.06, 0.05, 0.09], np.float32)
+    # rooftop ledge + railing, silhouetted against the sunset
+    roof = SMOOTH(0.826, 0.836, NY)
+    img = img * (1.0 - roof[..., None]) + np.asarray([0.036, 0.030, 0.060], np.float32) * roof[..., None]
+    rail = (((PX % 62.0) < 9.0) & (NY > 0.752) & (NY < 0.828)).astype(np.float32)
+    rail = np.maximum(rail, ((NY > 0.744) & (NY < 0.757)).astype(np.float32))
+    img = img * (1.0 - 0.9 * rail[..., None]) + 0.9 * rail[..., None] * np.asarray([0.030, 0.026, 0.052], np.float32)
     return img
 
 
@@ -329,44 +334,48 @@ def scene_e(u, t):
     c = _SE["d"]
     img = c["base"].copy()
     rng_seed = np.random.default_rng(5506)
-    # dark forest silhouettes (consistent every frame)
-    for i in range(6):
-        tx = (0.06 + 0.17 * i + rng_seed.uniform(-0.03, 0.03)) * W
-        tw = rng_seed.uniform(16, 34)
+    # a few stars in the gap of sky
+    for i in range(26):
+        sx_ = float(rng_seed.uniform(0.0, W))
+        sy_ = float(rng_seed.uniform(0.02 * H, 0.30 * H))
+        tw_ = 0.5 + 0.5 * math.sin(t * rng_seed.uniform(0.8, 2.0) + rng_seed.uniform(0, 6.28))
+        hc.add_gauss(img, sx_, sy_, 1.8, (0.86, 0.90, 1.0), 0.5 * tw_)
+    # dark forest frame: trunk at each side plus a canopy band along the top
+    for base_x in (0.075, 0.165, 0.915):
+        tx = (base_x + rng_seed.uniform(-0.012, 0.012)) * W
+        tw = rng_seed.uniform(11, 19)
         m = np.abs(PX - tx) < tw
-        m &= PY > 0.05 * H
-        img = img * (1.0 - 0.92 * m[..., None]) + 0.92 * m[..., None] * np.asarray([0.020, 0.020, 0.042], np.float32)
-        for _ in range(4):
-            bx = tx + rng_seed.uniform(-0.10, 0.10) * W
-            by = rng_seed.uniform(0.05, 0.30) * H
-            cm = circle_mask(bx, by, rng_seed.uniform(0.07, 0.15) * W, feather=6.0)
-            img = img * (1.0 - 0.9 * cm[..., None]) + 0.9 * cm[..., None] * np.asarray([0.030, 0.040, 0.075], np.float32)
-    ground = SMOOTH(0.755 * H, 0.79 * H, PY)
-    img = img * (1.0 - ground[..., None]) + ground[..., None] * np.asarray([0.040, 0.028, 0.036], np.float32)
-    # two seated silhouettes
-    for (sx, sy, r) in ((0.33 * W, 0.625 * H, 30), (0.67 * W, 0.615 * H, 32)):
+        img = img * (1.0 - 0.93 * m[..., None]) + 0.93 * m[..., None] * np.asarray([0.018, 0.018, 0.038], np.float32)
+    can = SMOOTH(0.19 * H, 0.05 * H, PY) * (0.55 + 0.45 * np.sin(PX * 0.045 + 1.0))
+    img = img * (1.0 - 0.88 * can[..., None]) + 0.88 * can[..., None] * np.asarray([0.022, 0.028, 0.055], np.float32)
+    ground = SMOOTH(0.775 * H, 0.80 * H, PY)
+    img = img * (1.0 - ground[..., None]) + ground[..., None] * np.asarray([0.042, 0.028, 0.036], np.float32)
+    # two seated silhouettes flanking the fire
+    for (sx, sy, r) in ((0.295 * W, 0.605 * H, 35), (0.715 * W, 0.595 * H, 38)):
         cm = circle_mask(sx, sy, r, feather=2.0)
-        bm = (np.abs(PX - sx) < r * 1.55) & (PY > sy + r * 0.6) & (PY < 0.83 * H)
-        bm = bm.astype(np.float32)
-        mm = np.maximum(cm, SMOOTH(2.0, 0.0, np.abs(PX - sx) - r * 1.5) * bm)
-        img = img * (1.0 - 0.96 * mm[..., None]) + 0.96 * mm[..., None] * np.asarray([0.050, 0.034, 0.048], np.float32)
-    # flickering fire
+        bm = ((np.abs(PX - sx) < r * 1.6) & (PY > sy + r * 0.5) & (PY < 0.86 * H)).astype(np.float32)
+        mm = np.maximum(cm, SMOOTH(2.0, 0.0, np.abs(PX - sx) - r * 1.55) * bm)
+        img = img * (1.0 - 0.97 * mm[..., None]) + 0.97 * mm[..., None] * np.asarray([0.045, 0.030, 0.044], np.float32)
+    # flickering fire with a second tongue
     fl = 1.0 + 0.16 * math.sin(t * 9.0) + 0.09 * math.sin(t * 15.0 + 1.3) + 0.05 * math.sin(t * 23.0)
-    fx, fy = 0.50 * W, 0.745 * H
-    top = fy - (105.0 + 22.0 * math.sin(t * 8.2) + 14.0 * math.sin(t * 13.1 + 1.0)) * fl
+    fx, fy = 0.50 * W, 0.755 * H
+    top = fy - (92.0 + 20.0 * math.sin(t * 8.2) + 12.0 * math.sin(t * 13.1 + 1.0)) * fl
     s = (fy - PY) / np.maximum(fy - top, 1.0)
-    sway = 9.0 * np.sin(t * 7.0 + s * 5.0) * s
-    wid = (0.32 + 0.68 * (1.0 - s)) * 26.0 + 4.0
-    flame = np.exp(-(((PX - fx + sway) / wid) ** 2)) * (0.45 + 0.55 * (1.0 - np.clip(s, 0, 1)))
+    sc = np.clip(s, 0.0, 1.0)
+    sway = 10.0 * np.sin(t * 7.0 + sc * 5.0) * sc
+    wid = (0.26 + 0.74 * (1.0 - sc) ** 0.75) * 23.0 + 3.0
+    flame = np.exp(-(((PX - fx + sway) / wid) ** 2)) * (0.40 + 0.60 * (1.0 - sc))
     flame *= ((PY <= fy) & (s >= 0.0) & (s <= 1.0)).astype(np.float32)
-    core = np.exp(-(((PX - fx + sway * 0.5) / (wid * 0.45)) ** 2)) * np.clip(1.0 - s, 0, 1) * ((s >= 0) & (s <= 0.7))
-    img += (flame * 1.05 * fl)[..., None] * np.asarray([1.0, 0.44, 0.12], np.float32)
-    img += (core * 1.5 * fl)[..., None] * np.asarray([1.0, 0.86, 0.52], np.float32)
-    d = np.sqrt((PX - fx) ** 2 + (PY - (fy - 20)) ** 2) / H
-    img += ((np.exp(-(d / 0.075) ** 2) * 0.65 + np.exp(-(d / 0.26) ** 2) * 0.26) * fl)[..., None] \
+    core = np.exp(-(((PX - fx + sway * 0.4) / (wid * 0.42)) ** 2)) * np.clip(1.0 - s * 1.5, 0, 1) \
+        * ((s >= 0) & (s <= 0.68)).astype(np.float32)
+    tip = np.exp(-(((PX - fx - 10.0 * math.sin(t * 6.3)) / 9.0) ** 2 + ((PY - (top + 14.0)) / 26.0) ** 2))
+    img += ((flame * 1.0 + tip * 0.5) * fl)[..., None] * np.asarray([1.0, 0.42, 0.12], np.float32)
+    img += (core * 1.35 * fl)[..., None] * np.asarray([1.0, 0.86, 0.52], np.float32)
+    d = np.sqrt((PX - fx) ** 2 + (PY - (fy - 18)) ** 2) / H
+    img += ((np.exp(-(d / 0.085) ** 2) * 0.55 + np.exp(-(d / 0.24) ** 2) * 0.16) * fl)[..., None] \
         * np.asarray([1.0, 0.55, 0.24], np.float32)
     # warm pool on the ground and rim light on the two figures
-    pool = np.exp(-(((PX - fx) / (0.42 * W)) ** 2 + ((PY - 0.83 * H) / (0.06 * H)) ** 2))
+    pool = np.exp(-(((PX - fx) / (0.40 * W)) ** 2 + ((PY - 0.84 * H) / (0.055 * H)) ** 2))
     img += (pool * 0.42 * fl)[..., None] * np.asarray([1.0, 0.50, 0.20], np.float32)
     return img
 
@@ -376,7 +385,7 @@ _SF = {}
 
 def _init_f():
     rng = np.random.default_rng(6606)
-    sky = grad([(0.0, (1.0, 0.955, 0.86)), (0.45, (1.0, 0.93, 0.80)), (1.0, (0.93, 0.78, 0.60))])
+    sky = grad([(0.0, (0.96, 0.90, 0.80)), (0.5, (0.92, 0.84, 0.69)), (1.0, (0.78, 0.62, 0.45))])
     # green garden bokeh through the glass
     bok = np.zeros((H, W, 3), np.float32)
     for _ in range(46):
@@ -401,9 +410,9 @@ def scene_f(u, t):
     if "d" not in _SF:
         _SF["d"] = _init_f()
     c = _SF["d"]
-    img = c["sky"].copy() + c["bok"] * 0.75
+    img = c["sky"].copy() + c["bok"] * 0.40
     # soft sun shafts through the glass
-    img += (c["shaft"] * 0.22 * (1.0 - (c["cur"] * 0.75)))[..., None] * np.asarray([1.0, 0.86, 0.56], np.float32)
+    img += (c["shaft"] * 0.13 * (1.0 - (c["cur"] * 0.75)))[..., None] * np.asarray([1.0, 0.86, 0.56], np.float32)
     # curtains
     img = img * (1.0 - 0.62 * c["cur"][..., None]) + 0.62 * c["cur"][..., None] * \
         (np.asarray([1.0, 0.955, 0.86], np.float32) * (0.62 + 0.38 * c["fold"][..., None]))
@@ -622,7 +631,7 @@ def render_frame(f):
     g = grain[(f // 3) % len(grain)]
     if (f // 3) % 2:
         g = g[::-1, ::-1]
-    full += g[..., None] * 0.020
+    full += g[..., None] * 0.013
     # no fade in/out: the clip opens and closes on the same sunrise so it loops
     for t0, t1, mask, sh in B["texts"]:
         if t < t0 or t > t1:
@@ -670,7 +679,7 @@ def render_video(out_path, wav_path, workers):
         "ffmpeg", "-y", "-loglevel", "error", "-stats",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{FW}x{FH}", "-r", str(FPS), "-i", "-",
         "-i", str(wav_path),
-        "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "24", "-pix_fmt", "yuv420p",
         "-profile:v", "high", "-level", "4.2", "-x264-params", "keyint=90:min-keyint=30:ref=4",
         "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
         "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
