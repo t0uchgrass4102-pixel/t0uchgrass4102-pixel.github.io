@@ -177,10 +177,11 @@ def _init_b():
     frame = np.maximum(frame, ((PY > 0.795 * H)).astype(np.float32))
     sill = SMOOTH(0.80 * H, 0.815 * H, PY)
     # static droplets on the glass
-    drops = np.zeros((H, W), np.float32)
+    drops = np.zeros((H, W, 3), np.float32)
     for _ in range(90):
         hc.add_gauss(drops, rng.uniform(0.06 * W, 0.94 * W), rng.uniform(0.06 * H, 0.78 * H),
                      rng.uniform(1.2, 2.6), (1.0, 1.0, 1.0), rng.uniform(0.15, 0.4))
+    drops = drops[..., 0].copy()
     return dict(bok=bok, base=base, frame=frame, sill=sill, drops=drops, rng=rng)
 
 
